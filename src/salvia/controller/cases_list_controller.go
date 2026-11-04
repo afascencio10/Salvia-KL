@@ -26,8 +26,10 @@ func NewCasesListController(svc service.CasesListService) *CasesListController {
 //	GET /api/v1/cases/list?filter_key=&filter_value=&chip_filter=
 //	    &filter_riesgo=&filter_equipo=&filter_seguimientos_ejecutados=&filter_estado_caso=
 //	    &filter_barreras_activas=
-//	    &dropdown_filter_key=&dropdown_filter_value=&filter_fecha_registro=
-//	    &filter_fecha_ultimo_seguimiento=&search=&sort=&order=&page=&page_size=
+//	    &dropdown_filter_key=&dropdown_filter_value=
+//	    &filter_fecha_registro_desde=&filter_fecha_registro_hasta=
+//	    &filter_fecha_ultimo_seguimiento_desde=&filter_fecha_ultimo_seguimiento_hasta=
+//	    &search=&sort=&order=&page=&page_size=
 func (c *CasesListController) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/cases/list", c.List)
 }
@@ -39,23 +41,25 @@ func (c *CasesListController) List(ctx *gin.Context) {
 	pageSize := casesListQueryInt(ctx, "page_size", 20)
 
 	input := service.CasesListInput{
-		FilterKey:                    ctx.Query("filter_key"),
-		FilterValue:                  ctx.Query("filter_value"),
-		ChipFilter:                   ctx.Query("chip_filter"),
-		DropdownFilterKey:            ctx.Query("dropdown_filter_key"),
-		DropdownFilterValue:          ctx.Query("dropdown_filter_value"),
-		FilterRiesgo:                 ctx.Query("filter_riesgo"),
-		FilterEquipo:                 ctx.Query("filter_equipo"),
-		FilterSeguimientosEjecutados: ctx.Query("filter_seguimientos_ejecutados"),
-		FilterEstadoCaso:             ctx.Query("filter_estado_caso"),
-		FilterBarrerasActivas:        ctx.Query("filter_barreras_activas"),
-		FilterFechaRegistro:          ctx.Query("filter_fecha_registro"),
-		FilterFechaUltimoSeguimiento: ctx.Query("filter_fecha_ultimo_seguimiento"),
-		Search:                       ctx.Query("search"),
-		Sort:                         ctx.DefaultQuery("sort", "registration_date"),
-		Order:                        ctx.DefaultQuery("order", "desc"),
-		Page:                         page,
-		PageSize:                     pageSize,
+		FilterKey:                         ctx.Query("filter_key"),
+		FilterValue:                       ctx.Query("filter_value"),
+		ChipFilter:                        ctx.Query("chip_filter"),
+		DropdownFilterKey:                 ctx.Query("dropdown_filter_key"),
+		DropdownFilterValue:               ctx.Query("dropdown_filter_value"),
+		FilterRiesgo:                      ctx.Query("filter_riesgo"),
+		FilterEquipo:                      ctx.Query("filter_equipo"),
+		FilterSeguimientosEjecutados:      ctx.Query("filter_seguimientos_ejecutados"),
+		FilterEstadoCaso:                  ctx.Query("filter_estado_caso"),
+		FilterBarrerasActivas:             ctx.Query("filter_barreras_activas"),
+		FilterFechaRegistroDesde:          ctx.Query("filter_fecha_registro_desde"),
+		FilterFechaRegistroHasta:          ctx.Query("filter_fecha_registro_hasta"),
+		FilterFechaUltimoSeguimientoDesde: ctx.Query("filter_fecha_ultimo_seguimiento_desde"),
+		FilterFechaUltimoSeguimientoHasta: ctx.Query("filter_fecha_ultimo_seguimiento_hasta"),
+		Search:                            ctx.Query("search"),
+		Sort:                              ctx.DefaultQuery("sort", "registration_date"),
+		Order:                             ctx.DefaultQuery("order", "desc"),
+		Page:                              page,
+		PageSize:                          pageSize,
 	}
 
 	if s := casesListSession(ctx); s != nil && s.CurrentRole == "en" {

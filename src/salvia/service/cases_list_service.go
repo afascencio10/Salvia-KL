@@ -9,24 +9,26 @@ import (
 
 // CasesListInput parámetros de negocio para el listado de casos.
 type CasesListInput struct {
-	FilterKey                    string
-	FilterValue                  string
-	ChipFilter                   string
-	DropdownFilterKey            string
-	DropdownFilterValue          string
-	FilterRiesgo                 string
-	FilterEquipo                 string
-	FilterSeguimientosEjecutados string
-	FilterEstadoCaso             string
-	FilterBarrerasActivas        string
-	FilterFechaRegistro          string // filter_fecha_registro (E-17), YYYY-MM-DD
-	FilterFechaUltimoSeguimiento string // filter_fecha_ultimo_seguimiento (E-17)
-	AssignedDepartmentID         string // Scope servidor rol en; vacío = sin acotar
-	Search                       string
-	Sort                         string
-	Order                        string
-	Page                         int
-	PageSize                     int
+	FilterKey                         string
+	FilterValue                       string
+	ChipFilter                        string
+	DropdownFilterKey                 string
+	DropdownFilterValue               string
+	FilterRiesgo                      string
+	FilterEquipo                      string
+	FilterSeguimientosEjecutados      string
+	FilterEstadoCaso                  string
+	FilterBarrerasActivas             string
+	FilterFechaRegistroDesde          string // filter_fecha_registro_desde (E-17)
+	FilterFechaRegistroHasta          string // filter_fecha_registro_hasta (E-17)
+	FilterFechaUltimoSeguimientoDesde string // filter_fecha_ultimo_seguimiento_desde (E-17)
+	FilterFechaUltimoSeguimientoHasta string // filter_fecha_ultimo_seguimiento_hasta (E-17)
+	AssignedDepartmentID              string // Scope servidor rol en; vacío = sin acotar
+	Search                            string
+	Sort                              string
+	Order                             string
+	Page                              int
+	PageSize                          int
 }
 
 // CasesListResponse respuesta JSON de GET /api/v1/cases/list.
@@ -72,24 +74,26 @@ func (s *casesListService) List(ctx context.Context, input CasesListInput) (Case
 	}
 
 	result, err := s.repo.List(ctx, repository.CasesListFilters{
-		FilterKey:                    input.FilterKey,
-		FilterValue:                  input.FilterValue,
-		ChipFilter:                   input.ChipFilter,
-		DropdownFilterKey:            input.DropdownFilterKey,
-		DropdownFilterValue:          input.DropdownFilterValue,
-		FilterRiesgo:                 input.FilterRiesgo,
-		FilterEquipo:                 input.FilterEquipo,
-		FilterSeguimientosEjecutados: input.FilterSeguimientosEjecutados,
-		FilterEstadoCaso:             input.FilterEstadoCaso,
-		FilterBarrerasActivas:        input.FilterBarrerasActivas,
-		FilterFechaRegistro:          input.FilterFechaRegistro,
-		FilterFechaUltimoSeguimiento: input.FilterFechaUltimoSeguimiento,
-		AssignedDepartmentID:         strings.TrimSpace(input.AssignedDepartmentID),
-		Search:                       strings.TrimSpace(input.Search),
-		Sort:                         sort,
-		Order:                        order,
-		Page:                         page,
-		PageSize:                     pageSize,
+		FilterKey:                         input.FilterKey,
+		FilterValue:                       input.FilterValue,
+		ChipFilter:                        input.ChipFilter,
+		DropdownFilterKey:                 input.DropdownFilterKey,
+		DropdownFilterValue:               input.DropdownFilterValue,
+		FilterRiesgo:                      input.FilterRiesgo,
+		FilterEquipo:                      input.FilterEquipo,
+		FilterSeguimientosEjecutados:      input.FilterSeguimientosEjecutados,
+		FilterEstadoCaso:                  input.FilterEstadoCaso,
+		FilterBarrerasActivas:             input.FilterBarrerasActivas,
+		FilterFechaRegistroDesde:          input.FilterFechaRegistroDesde,
+		FilterFechaRegistroHasta:          input.FilterFechaRegistroHasta,
+		FilterFechaUltimoSeguimientoDesde: input.FilterFechaUltimoSeguimientoDesde,
+		FilterFechaUltimoSeguimientoHasta: input.FilterFechaUltimoSeguimientoHasta,
+		AssignedDepartmentID:              strings.TrimSpace(input.AssignedDepartmentID),
+		Search:                            strings.TrimSpace(input.Search),
+		Sort:                              sort,
+		Order:                             order,
+		Page:                              page,
+		PageSize:                          pageSize,
 	})
 	if err != nil {
 		return CasesListResponse{}, err

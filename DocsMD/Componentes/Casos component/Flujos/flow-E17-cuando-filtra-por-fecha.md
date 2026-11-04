@@ -4,22 +4,32 @@
    Código: E-17
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Disparado por: cambio de valor en un DateFilter
-               (`filter.type === 'date'`)
-               Handler: `setDateFilter(filter.key, value)`
+Disparado por: cambio de un extremo en un DateFilter
+               (`filter.type === 'date'`, inputs Desde y Hasta)
+               Handler: `setDateFilter(filter.key, 'desde' | 'hasta', value)`
 
 Solo Lista de casos declara estos filtros. Mis casos y las pantallas de
 reportes no los incluyen en `availableFilters`, así que el control no se pinta
 y el cliente no envía los query params.
 
-> **Definición de negocio:** cada filtro compara **un día calendario** en
-> `America/Bogota`. Valor vacío `""` quita ese filtro. Son combinables entre
-> sí y con chip, dropdowns, persona asignada, búsqueda y orden.
+> **Definición de negocio:** cada filtro es un rango de días calendario en
+> `America/Bogota`. Vaciar un extremo lo quita. Son combinables entre sí y
+> con chip, dropdowns, persona asignada, búsqueda y orden.
+>
+> | Extremos con valor | Cláusula |
+> |---|---|
+> | desde y hasta | `BETWEEN` |
+> | solo desde | `>=` |
+> | solo hasta | `<=` |
+> | ninguno | no se agrega cláusula |
+>
+> Si desde es posterior a hasta, la consulta se envía igual y no devuelve filas.
 
 INPUT: {
   filterKey:     'fecha_registro' | 'fecha_ultimo_seguimiento'
+  bound:         'desde' | 'hasta'
   filterValue:   'YYYY-MM-DD' del <input type="date">
-                 valor vacío "" → quitar filtro de activeDates[filterKey]
+                 valor vacío "" → quitar ese extremo de activeDates[filterKey]
 }
 
 
@@ -27,10 +37,10 @@ INPUT: {
   MAPEO FILTRO → DÍA
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-| `key` | Query param | Día que compara |
-|---|---|---|
-| `fecha_registro` | `filter_fecha_registro` | `(victim_case_creation_date AT TIME ZONE 'America/Bogota')::date`. Es el mismo día de la columna `registration_date` (`creationDateCO`). |
-| `fecha_ultimo_seguimiento` | `filter_fecha_ultimo_seguimiento` | Día en Colombia de `completed_at` del `follow_up_v2` más reciente con `status = 'REALIZADO'`, `deleted_at IS NULL` y `completed_at` no nulo. Es el mismo valor de la columna `last_executed_follow_up` (`lastExecutedFollowUpDateCO`). No usa `scheduled_date`. |
+| `key` | Desde | Hasta | Día que compara |
+|---|---|---|---|
+| `fecha_registro` | `filter_fecha_registro_desde` | `filter_fecha_registro_hasta` | `(victim_case_creation_date AT TIME ZONE 'America/Bogota')::date`. Es el mismo día de la columna `registration_date` (`creationDateCO`). |
+| `fecha_ultimo_seguimiento` | `filter_fecha_ultimo_seguimiento_desde` | `filter_fecha_ultimo_seguimiento_hasta` | Día en Colombia de `completed_at` del `follow_up_v2` más reciente con `status = 'REALIZADO'`, `deleted_at IS NULL` y `completed_at` no nulo. Es el mismo valor de la columna `last_executed_follow_up` (`lastExecutedFollowUpDateCO`). No usa `scheduled_date`. |
 
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -38,23 +48,23 @@ INPUT: {
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 
-PASO 1 — Verificar si el filtro ya está activo
+PASO 1 — Verificar si el extremo ya está activo
+
+  SI bound no es 'desde' ni 'hasta':
+    → No hacer nada
+    → TERMINAR ejecución
 
   SI value no está vacío Y no coincide con YYYY-MM-DD:
     → No hacer nada
     → TERMINAR ejecución
 
-  SI activeDates[filterKey] === filterValue:
+  SI activeDates[filterKey][bound] === filterValue:
     → No hacer nada
     → TERMINAR ejecución
 
-  SI filterValue === "":
-    → delete activeDates[filterKey]
-    → CONTINÚA PASO 2
-
-  SI NO:
-    → activeDates[filterKey] = filterValue
-    → CONTINÚA PASO 2
+  → activeDates[filterKey][bound] = filterValue
+  → SI desde y hasta quedan vacíos → delete activeDates[filterKey]
+  → CONTINÚA PASO 2
 
 
 PASO 2 — Resetear búsqueda y paginación
@@ -69,8 +79,11 @@ PASO 2 — Resetear búsqueda y paginación
 PASO 3 — Consultar backend
 
   GET /api/v1/cases/list
-    ?filter_fecha_registro=YYYY-MM-DD            // si ese date está activo
-    &filter_fecha_ultimo_seguimiento=YYYY-MM-DD  // si ese date está activo
+    ?filter_fecha_registro_desde=YYYY-MM-DD
+    &filter_fecha_registro_hasta=YYYY-MM-DD
+    &filter_fecha_ultimo_seguimiento_desde=YYYY-MM-DD
+    &filter_fecha_ultimo_seguimiento_hasta=YYYY-MM-DD
+    // solo se envían los extremos con un día válido
     &filter_key=persona_asignada                 // si prop agentId (Mis casos)
     &filter_value={agentId}
     &chip_filter=casos_nuevos                    // si chip activo (E-09)
@@ -108,17 +121,19 @@ PASO 4 — Actualizar vista
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 Un valor que no sea un día `YYYY-MM-DD` real (p. ej. `04/11/2026` o `2026-02-31`)
-se ignora: no se agrega la cláusula y no se bindea el argumento.
+se ignora: no entra en la cláusula y no se bindea.
 
 PASO 5 — Fecha de registro
 
-  CASO filter_fecha_registro válido:
+  expr = (vc.victim_case_creation_date AT TIME ZONE 'America/Bogota')::date
 
-    (vc.victim_case_creation_date AT TIME ZONE 'America/Bogota')::date = ?::date
+  CASO ambos extremos válidos → expr BETWEEN ?::date AND ?::date
+  CASO solo desde            → expr >= ?::date
+  CASO solo hasta            → expr <= ?::date
 
 PASO 6 — Fecha del último seguimiento ejecutado
 
-  La columna y el filtro usan la misma subconsulta:
+  La columna sigue siendo esta subconsulta (no cambia con el rango):
 
     SELECT TO_CHAR(fu.completed_at AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD')
     FROM salvia.follow_up_v2 fu
@@ -129,38 +144,9 @@ PASO 6 — Fecha del último seguimiento ejecutado
     ORDER BY fu.completed_at DESC
     LIMIT 1
 
-  CASO filter_fecha_ultimo_seguimiento válido:
-
-    (subconsulta) = ?
+  El filtro compara `(subconsulta)::date` con el mismo BETWEEN / >= / <= de PASO 5.
 
   Sin seguimiento REALIZADO, o con `completed_at` nulo:
     → la subconsulta es NULL
     → la celda muestra "—"
     → el caso no entra en el filtro
-
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  EXTENSIÓN FUTURA — rango desde / hasta
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Hoy cada filtro es un solo `<input type="date">` y una igualdad de día.
-Si más adelante se pide un rango, no cambia la columna ni la subconsulta.
-Cada filtro pasaría de un param a dos:
-
-| Filtro | Desde | Hasta |
-|---|---|---|
-| Fecha de registro | `filter_fecha_registro_desde` | `filter_fecha_registro_hasta` |
-| Fecha último seguimiento | `filter_fecha_ultimo_seguimiento_desde` | `filter_fecha_ultimo_seguimiento_hasta` |
-
-La UI sería dos inputs por filtro. Un valor vacío quita ese extremo.
-
-| Extremos con valor | Cláusula sobre el mismo día que ya compara E-17 |
-|---|---|
-| desde y hasta | `BETWEEN ?::date AND ?::date` |
-| solo desde | `>= ?::date` |
-| solo hasta | `<= ?::date` |
-| ninguno | no se agrega cláusula |
-
-El día del último seguimiento seguiría siendo el resultado de la subconsulta
-de PASO 6 (texto `YYYY-MM-DD`), comparado con `>=`, `<=` o `BETWEEN` en vez de `=`.
-Un día inválido se seguiría ignorando.

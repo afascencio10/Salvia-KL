@@ -51,7 +51,7 @@ E-02 se dividió en tres flujos independientes:
 | **E-12** | Seguimientos ejecutados (dropdown) | [flow-E12](./Flujos/flow-E12-cuando-filtra-seguimientos-ejecutados.md) |
 | **E-13** | Estado del caso (dropdown) | [flow-E13](./Flujos/flow-E13-cuando-filtra-estado-caso.md) |
 | **E-16** | Barreras activas (dropdown) | [flow-E16](./Flujos/flow-E16-cuando-filtra-barreras-activas.md) |
-| **E-17** | Fecha de registro y fecha del último seguimiento (date) | [flow-E17](./Flujos/flow-E17-cuando-filtra-por-fecha.md) |
+| **E-17** | Fecha de registro y fecha del último seguimiento (rango desde/hasta) | [flow-E17](./Flujos/flow-E17-cuando-filtra-por-fecha.md) |
 
 ---
 
@@ -159,12 +159,13 @@ Requerido:    Sí
 ```
 Evento:       Cuando filtra por fecha
 Tipo:         User Interaction
-Descripción:  Cambio en un input type="date". Lista de casos declara dos:
-              fecha de registro (día de victim_case_creation_date en
-              America/Bogota) y fecha del último seguimiento ejecutado
+Descripción:  Cambio en Desde o Hasta de un filtro de fecha. Lista de casos
+              declara dos: fecha de registro (día de victim_case_creation_date
+              en America/Bogota) y fecha del último seguimiento ejecutado
               (día de completed_at del follow_up_v2 REALIZADO más reciente).
-              Un día exacto. Vacío quita el filtro. Combinable. La columna
-              last_executed_follow_up muestra el mismo día del segundo filtro.
+              Con ambos extremos, BETWEEN; con uno solo, >= o <=. Vacío quita
+              ese extremo. Combinable. La columna last_executed_follow_up
+              muestra el día que acota el segundo filtro.
 Requerido:    Sí (solo si el padre declara type 'date')
 ```
 

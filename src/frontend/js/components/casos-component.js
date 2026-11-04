@@ -24,7 +24,7 @@
  *   E-12  setDropdownFilter — filtro dropdown seguimientos ejecutados 0–10 (combinable)
  *   E-13  setDropdownFilter — filtro dropdown estado del caso (combinable)
  *   E-16  setDropdownFilter — filtro dropdown barreras activas (combinable)
- *   E-17  setDateFilter     — filtro de un día (fecha de registro / último seguimiento)
+ *   E-17  setDateFilter     — rango desde/hasta (fecha de registro / último seguimiento)
  *   E-03  onSearchInput   — búsqueda con debounce
  *   E-04  onSortChange    — cambio de ordenamiento
  *   E-05  emitActionClicked
@@ -72,7 +72,7 @@
             activeFilter:    null,
             activeChipKey:   null,
             activeDropdowns:   {}, // { riesgo: 'alto', seguimientos_ejecutados: '2', ... } — combinables
-            activeDates:       {}, // { fecha_registro: 'YYYY-MM-DD', ... } — E-17, combinables
+            activeDates:       {}, // { fecha_registro: { desde, hasta }, ... } — E-17, combinables
             searchText:    '',
             sortBy:        'registration_date',
             sortOrder:     'desc',
@@ -665,11 +665,16 @@
 
             var dateParamKeys = ['fecha_registro', 'fecha_ultimo_seguimiento'];
             dateParamKeys.forEach(function(dk) {
-                var val = self.activeDates[dk];
-                if (!val) {
+                var range = self.activeDates[dk];
+                if (!range) {
                     return;
                 }
-                params.set('filter_' + dk, val);
+                if (range.desde && /^\d{4}-\d{2}-\d{2}$/.test(range.desde)) {
+                    params.set('filter_' + dk + '_desde', range.desde);
+                }
+                if (range.hasta && /^\d{4}-\d{2}-\d{2}$/.test(range.hasta)) {
+                    params.set('filter_' + dk + '_hasta', range.hasta);
+                }
             });
 
             var search = (self.searchText || '').trim();
@@ -782,26 +787,41 @@
             return this.activeDropdowns[filterKey] || '';
         },
 
-        dateFilterValue: function(filterKey) {
-            return this.activeDates[filterKey] || '';
+        dateFilterValue: function(filterKey, bound) {
+            var range = this.activeDates[filterKey];
+            if (!range) {
+                return '';
+            }
+            return range[bound] || '';
         },
 
-        // E-17 — Filtro de un día (fecha de registro, último seguimiento ejecutado).
-        // Vacío quita el filtro. Combinable con chip, dropdowns y el otro date.
-        setDateFilter: function(key, value) {
+        // E-17 — Rango desde/hasta (fecha de registro, último seguimiento ejecutado).
+        // Vacío quita ese extremo. Combinable con chip, dropdowns y el otro date.
+        setDateFilter: function(key, bound, value) {
+            if (bound !== 'desde' && bound !== 'hasta') {
+                return;
+            }
             value = (value || '').trim();
             if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
                 return;
             }
-            if ((this.activeDates[key] || '') === value) {
+
+            var current = this.activeDates[key] || { desde: '', hasta: '' };
+            if ((current[bound] || '') === value) {
                 return;
             }
 
+            var nextRange = {
+                desde: current.desde || '',
+                hasta: current.hasta || '',
+            };
+            nextRange[bound] = value;
+
             var next = Object.assign({}, this.activeDates);
-            if (value === '') {
+            if (!nextRange.desde && !nextRange.hasta) {
                 delete next[key];
             } else {
-                next[key] = value;
+                next[key] = nextRange;
             }
             this.activeDates = next;
 

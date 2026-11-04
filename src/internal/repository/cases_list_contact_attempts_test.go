@@ -80,22 +80,40 @@ func TestEmptyCaseStatusBindsToActive(t *testing.T) {
 
 func TestBuildCasesListWhereDateFilters(t *testing.T) {
 	where, args := buildCasesListWhere(CasesListFilters{
-		FilterFechaRegistro:          "2026-11-04",
-		FilterFechaUltimoSeguimiento: "2026-10-01",
+		FilterFechaRegistroDesde:          "2026-11-01",
+		FilterFechaRegistroHasta:          "2026-11-04",
+		FilterFechaUltimoSeguimientoDesde: "2026-10-01",
+		FilterFechaUltimoSeguimientoHasta: "2026-10-15",
 	})
-	if !strings.Contains(where, registrationDateEqualsClause) {
-		t.Fatalf("el día de registro debe filtrar creation_date en Colombia:\n%s", where)
+	if !strings.Contains(where, registrationDateExpr+" BETWEEN ?::date AND ?::date") {
+		t.Fatalf("el rango de registro debe ser BETWEEN:\n%s", where)
 	}
-	if !strings.Contains(where, lastExecutedFollowUpDateCOSubquery+" = ?") {
-		t.Fatalf("el último seguimiento debe reutilizar la subconsulta de la columna:\n%s", where)
+	if !strings.Contains(where, lastExecutedFollowUpDateExpr+" BETWEEN ?::date AND ?::date") {
+		t.Fatalf("el rango de seguimiento debe reutilizar la subconsulta:\n%s", where)
 	}
-	if len(args) != 2 || args[0] != "2026-11-04" || args[1] != "2026-10-01" {
-		t.Fatalf("los días válidos deben viajar como args, obtuvo %#v", args)
+	if len(args) != 4 || args[0] != "2026-11-01" || args[1] != "2026-11-04" || args[2] != "2026-10-01" || args[3] != "2026-10-15" {
+		t.Fatalf("los extremos válidos deben viajar como args, obtuvo %#v", args)
+	}
+
+	where, args = buildCasesListWhere(CasesListFilters{FilterFechaRegistroDesde: "2026-11-01"})
+	if !strings.Contains(where, registrationDateExpr+" >= ?::date") || strings.Contains(where, "BETWEEN") {
+		t.Fatalf("solo desde debe ser >=:\n%s", where)
+	}
+	if len(args) != 1 || args[0] != "2026-11-01" {
+		t.Fatalf("solo desde debe bindear un arg, obtuvo %#v", args)
+	}
+
+	where, args = buildCasesListWhere(CasesListFilters{FilterFechaUltimoSeguimientoHasta: "2026-10-15"})
+	if !strings.Contains(where, lastExecutedFollowUpDateExpr+" <= ?::date") || strings.Contains(where, "BETWEEN") {
+		t.Fatalf("solo hasta debe ser <=:\n%s", where)
+	}
+	if len(args) != 1 || args[0] != "2026-10-15" {
+		t.Fatalf("solo hasta debe bindear un arg, obtuvo %#v", args)
 	}
 
 	where, args = buildCasesListWhere(CasesListFilters{
-		FilterFechaRegistro:          "04/11/2026",
-		FilterFechaUltimoSeguimiento: "2026-02-31",
+		FilterFechaRegistroDesde:          "04/11/2026",
+		FilterFechaUltimoSeguimientoHasta: "2026-02-31",
 	})
 	if strings.Contains(where, "victim_case_creation_date AT TIME ZONE") || strings.Contains(where, "completed_at") {
 		t.Fatalf("un día inválido no debe entrar al WHERE:\n%s", where)

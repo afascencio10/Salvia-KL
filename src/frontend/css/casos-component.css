@@ -249,6 +249,24 @@
     font-weight: 600;
 }
 
+.cc-date-range {
+    display: flex;
+    gap: 8px;
+}
+
+.cc-date-bound {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cc-date-bound-label {
+    font-size: 0.72rem;
+    color: #666;
+    font-family: 'Nunito Sans', sans-serif;
+}
+
 .cc-date-input {
     padding: 6px 10px;
     border: 1.5px solid #d1c4e9;

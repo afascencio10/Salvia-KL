@@ -18,24 +18,26 @@ const casesListTimezone = "America/Bogota"
 // CasesListFilters parámetros de consulta para el listado de casos del componente casos-component.
 // Los filtros chip y dropdown son aditivos (combinables entre sí).
 type CasesListFilters struct {
-	FilterKey                    string
-	FilterValue                  string
-	ChipFilter                   string // Filtro chip aditivo (p. ej. casos_nuevos) combinable con FilterKey
-	DropdownFilterKey            string // Legacy: un solo dropdown (filter_* preferido)
-	DropdownFilterValue          string
-	FilterRiesgo                 string // filter_riesgo (E-10)
-	FilterEquipo                 string // filter_equipo (E-11)
-	FilterSeguimientosEjecutados string // filter_seguimientos_ejecutados (E-12)
-	FilterEstadoCaso             string // filter_estado_caso (E-13)
-	FilterBarrerasActivas        string // filter_barreras_activas (E-16)
-	FilterFechaRegistro          string // filter_fecha_registro (E-17), YYYY-MM-DD
-	FilterFechaUltimoSeguimiento string // filter_fecha_ultimo_seguimiento (E-17)
-	AssignedDepartmentID         string // Scope servidor rol en (city.department_id); vacío = sin acotar
-	Search                       string
-	Sort                         string
-	Order                        string
-	Page                         int
-	PageSize                     int
+	FilterKey                         string
+	FilterValue                       string
+	ChipFilter                        string // Filtro chip aditivo (p. ej. casos_nuevos) combinable con FilterKey
+	DropdownFilterKey                 string // Legacy: un solo dropdown (filter_* preferido)
+	DropdownFilterValue               string
+	FilterRiesgo                      string // filter_riesgo (E-10)
+	FilterEquipo                      string // filter_equipo (E-11)
+	FilterSeguimientosEjecutados      string // filter_seguimientos_ejecutados (E-12)
+	FilterEstadoCaso                  string // filter_estado_caso (E-13)
+	FilterBarrerasActivas             string // filter_barreras_activas (E-16)
+	FilterFechaRegistroDesde          string // filter_fecha_registro_desde (E-17)
+	FilterFechaRegistroHasta          string // filter_fecha_registro_hasta (E-17)
+	FilterFechaUltimoSeguimientoDesde string // filter_fecha_ultimo_seguimiento_desde (E-17)
+	FilterFechaUltimoSeguimientoHasta string // filter_fecha_ultimo_seguimiento_hasta (E-17)
+	AssignedDepartmentID              string // Scope servidor rol en (city.department_id); vacío = sin acotar
+	Search                            string
+	Sort                              string
+	Order                             string
+	Page                              int
+	PageSize                          int
 }
 
 // CasesListResult respuesta paginada del listado de casos.
@@ -197,8 +199,11 @@ const lastExecutedFollowUpDateCOSubquery = `(
     LIMIT 1
 )`
 
-// registrationDateEqualsClause día de alta del caso en America/Bogota (E-17).
-const registrationDateEqualsClause = `(vc.victim_case_creation_date AT TIME ZONE '` + casesListTimezone + `')::date = ?::date`
+// registrationDateExpr día de alta del caso en America/Bogota (E-17).
+const registrationDateExpr = `(vc.victim_case_creation_date AT TIME ZONE '` + casesListTimezone + `')::date`
+
+// lastExecutedFollowUpDateExpr mismo día de la columna, como fecha para el rango E-17.
+const lastExecutedFollowUpDateExpr = `(` + lastExecutedFollowUpDateCOSubquery + `)::date`
 
 // currentContactAttemptsSubquery attempts del seguimiento en curso: el más antiguo
 // con status PENDIENTE o REPROGRAMADO, incluidas fechas vencidas. NULL si no hay.
@@ -378,16 +383,10 @@ func buildCasesListWhere(filters CasesListFilters) (string, []interface{}) {
 		}
 	}
 
-	// E-17: día exacto de registro y del último seguimiento REALIZADO (America/Bogota).
-	// Un valor que no sea YYYY-MM-DD válido se ignora.
-	if day, ok := calendarDateFromFilterValue(filters.FilterFechaRegistro); ok {
-		clauses = append(clauses, registrationDateEqualsClause)
-		args = append(args, day)
-	}
-	if day, ok := calendarDateFromFilterValue(filters.FilterFechaUltimoSeguimiento); ok {
-		clauses = append(clauses, lastExecutedFollowUpDateCOSubquery+" = ?")
-		args = append(args, day)
-	}
+	// E-17: rango desde/hasta del día de registro y del último seguimiento REALIZADO.
+	// Un valor que no sea YYYY-MM-DD válido se ignora. Sin extremos, no hay cláusula.
+	clauses, args = appendCalendarRange(clauses, args, registrationDateExpr, filters.FilterFechaRegistroDesde, filters.FilterFechaRegistroHasta)
+	clauses, args = appendCalendarRange(clauses, args, lastExecutedFollowUpDateExpr, filters.FilterFechaUltimoSeguimientoDesde, filters.FilterFechaUltimoSeguimientoHasta)
 
 	// E-16: casos con al menos una barrera en el status indicado (p. ej. OPEN)
 	if barrerasStatus := casesListBarrerasActivasFilterValue(filters); barrerasStatus != "" {
@@ -586,6 +585,24 @@ func calendarDateFromFilterValue(value string) (string, bool) {
 		return "", false
 	}
 	return day, true
+}
+
+// appendCalendarRange agrega BETWEEN, >= o <= según los extremos válidos.
+func appendCalendarRange(clauses []string, args []interface{}, expr, desde, hasta string) ([]string, []interface{}) {
+	from, fromOK := calendarDateFromFilterValue(desde)
+	to, toOK := calendarDateFromFilterValue(hasta)
+	switch {
+	case fromOK && toOK:
+		clauses = append(clauses, expr+" BETWEEN ?::date AND ?::date")
+		args = append(args, from, to)
+	case fromOK:
+		clauses = append(clauses, expr+" >= ?::date")
+		args = append(args, from)
+	case toOK:
+		clauses = append(clauses, expr+" <= ?::date")
+		args = append(args, to)
+	}
+	return clauses, args
 }
 
 // seguimientosCountFromFilterValue valida el entero 0–10 del dropdown E-12.
