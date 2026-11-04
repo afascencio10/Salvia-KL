@@ -100,6 +100,20 @@
                         </div>
                     </template>
 
+                    <!-- Date (un día; E-17). Solo se pinta si el padre lo declara. -->
+                    <template v-else-if="filter.type === 'date'">
+                        <div class="cc-filter-dropdown">
+                            <label class="cc-filter-label">${ filter.label }</label>
+                            <input
+                                type="date"
+                                class="cc-date-input"
+                                :class="{ 'cc-date-input--active': !!activeDates[filter.key] }"
+                                :value="dateFilterValue(filter.key)"
+                                @change="setDateFilter(filter.key, $event.target.value)"
+                            />
+                        </div>
+                    </template>
+
                     <!-- Search -->
                     <template v-else-if="filter.type === 'search'">
                         <div class="cc-search-filter">
@@ -310,6 +324,14 @@
                                 <td v-else-if="col.key === 'next_follow_up_date'" class="cc-cell-follow-up">
                                     <span v-if="caseObj.nextFollowUpDate" class="cc-follow-up-date">
                                         ${ formatScheduledDate(caseObj.nextFollowUpDate) }
+                                    </span>
+                                    <span v-else class="cc-follow-up-none">—</span>
+                                </td>
+
+                                <!-- last_executed_follow_up -->
+                                <td v-else-if="col.key === 'last_executed_follow_up'" class="cc-cell-follow-up">
+                                    <span v-if="caseObj.lastExecutedFollowUpDateCO" class="cc-follow-up-date">
+                                        ${ formatFechaCO(caseObj.lastExecutedFollowUpDateCO) }
                                     </span>
                                     <span v-else class="cc-follow-up-none">—</span>
                                 </td>

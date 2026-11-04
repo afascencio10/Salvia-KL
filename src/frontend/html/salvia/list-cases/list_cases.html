@@ -27,6 +27,7 @@
             :available-filters="casosAvailableFilters"
             :columns="casosColumns"
             :buttons="casosButtons"
+            :page-size="200"
             :reasignacion="canReasignarCasos"
             @action-clicked="onCasoActionClicked"
             @reasignar-casos="onReasignarCasos"
@@ -103,6 +104,8 @@
                     { key: 'barreras_activas', type: 'dropdown', label: 'Barreras', options: [
                         { value: 'OPEN', label: 'Abierta' },
                     ]},
+                    { key: 'fecha_registro', type: 'date', label: 'Fecha de registro' },
+                    { key: 'fecha_ultimo_seguimiento', type: 'date', label: 'Fecha último seguimiento' },
                 ],
                 casosColumns: [
                     { key: 'victim_info',          label: 'Víctima'               },
@@ -113,6 +116,7 @@
                     { key: 'assigned_person',      label: 'Persona asignada'      },
                     { key: 'barriers',             label: 'Barreras'              },
                     { key: 'next_follow_up_date',  label: 'Próximo seguimiento'   },
+                    { key: 'last_executed_follow_up', label: 'Último seguimiento ejecutado' },
                     { key: 'completed_follow_ups', label: 'Seguimientos ejecutados' },
                     { key: 'contact_attempts_3x3', label: 'Intentos de contacto (3x3)' },
                 ],

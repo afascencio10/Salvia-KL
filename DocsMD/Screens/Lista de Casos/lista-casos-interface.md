@@ -32,7 +32,7 @@ list_cases  (.salvia-main > .container)
 │   └── "Tu usuario no tiene un departamento asignado..."
 │
 └── [v-else]
-    ├── casos-component
+    ├── casos-component  (:page-size="200")
     ├── [v-if canReasignarCasos]  reasignar-casos-modal
     └── [v-if canDescargarReporte]  consolidated-report-modal
 ```

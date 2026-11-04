@@ -31,7 +31,7 @@ casos-component  (.cc-wrapper)
     ├── FilterBar  (.cc-filter-bar)
     │   │  // Extensible: agregar filtros nuevos al prop :availableFilters
     │   │  // sin cambiar el template. Tipos soportados:
-    │   │  //   'chip' | 'dropdown' | 'search' | 'autocomplete'
+    │   │  //   'chip' | 'dropdown' | 'search' | 'autocomplete' | 'date'
     │   │  // Cada tipo de filtro siempre llama al backend al activarse.
     │   │
     │   ├── FilterGroup  (.cc-filter-group)
@@ -99,6 +99,17 @@ casos-component  (.cc-wrapper)
     │   │       │                && !autocompleteLoading[filter.key]
     │   │       │                && autocompleteText[filter.key] !== ""]
     │   │       │           NoResults  (.cc-autocomplete-empty)  "Sin resultados"
+    │   │       │
+    │   │       ├── [filter.type === 'date']
+    │   │       │   // Un día calendario (YYYY-MM-DD). Llama al backend (→ E-17).
+    │   │       │   // Lista de casos: "Fecha de registro", "Fecha último seguimiento".
+    │   │       │   DateFilter  (.cc-filter-dropdown)
+    │   │       │   ├── Label  (.cc-filter-label)  filter.label
+    │   │       │   └── <input type="date">  (.cc-date-input)
+    │   │       │       :class="cc-date-input--active" si activeDates[filter.key]
+    │   │       │       → setDateFilter(filter.key, value)
+    │   │       │           SI value === "" → quita activeDates[filter.key] + llama backend
+    │   │       │           SI value es un día → activeDates[filter.key] = value + llama backend
     │   │       │
     │   │       └── [filter.type === 'search']
     │   │           // Input de texto libre — busca casos por ID o teléfono.
@@ -207,6 +218,15 @@ casos-component  (.cc-wrapper)
             │           │   └── [v-else]
             │           │       NoPending  (.cc-follow-up-none)  "—"
             │           │
+            │           ├── [col.key === 'last_executed_follow_up']
+            │           │   <td>  (.cc-cell-follow-up)
+            │           │   ├── [case.lastExecutedFollowUpDateCO]
+            │           │   │   DateText  (.cc-follow-up-date)
+            │           │   │   formatFechaCO → DD/MM/YYYY
+            │           │   │   // día en Colombia de completed_at del REALIZADO más reciente
+            │           │   └── [v-else]
+            │           │       NoExecuted  (.cc-follow-up-none)  "—"
+            │           │
             │           ├── [col.key === 'completed_follow_ups']
             │           │   <td>  (.cc-cell)
             │           │   └── case.completedFollowUpsCount  (entero; "0" si es 0)
@@ -271,6 +291,7 @@ casos-component  (.cc-wrapper)
 | `buttons` | `Array<Object>` | No | `[]` | Botones de acción por fila. Cada objeto: `{ id: string, label: string }` |
 | `reasignacion` | `Boolean` | No | `false` | Activa el modo de reasignación masiva. Si es `true`, muestra una columna de checkbox en la tabla y permite seleccionar uno o varios casos para reasignarlos. |
 | `agentId` | `String` | No | `''` | Modo "Mis …" (Mis Casos, Mis Reportes). Si trae valor: fuerza `filter_key=persona_asignada&filter_value={agentId}` en cada consulta, oculta el filtro `equipo` (E-11) y bloquea el autocomplete de persona asignada (E-07/E-08), de modo que el scope "solo los míos" no se puede quitar desde la UI. |
+| `pageSize` | `Number` | No | `20` | Registros por página. Viaja como `page_size` en E-01 y en cada recarga (filtros, búsqueda, orden y cambio de página). Lista de casos pasa `200`. Mis casos y las pantallas de reportes no lo pasan y siguen en 20. El backend usa 20 solo si el query param falta o no es un entero positivo. |
 
 Props de la extensión de reportes (`listEndpoint`, `sortOptions`, `itemLabelPlural`): ver *Extensión: Gestión de reportes* al final de este documento.
 
@@ -291,7 +312,7 @@ Props de la extensión de reportes (`listEndpoint`, `sortOptions`, `itemLabelPlu
 | Campo | Tipo | Requerido | Descripción |
 |---|---|---|---|
 | `key` | `string` | Sí | Identificador único del filtro. El backend lo recibe como `filter_key`. |
-| `type` | `'chip' \| 'dropdown' \| 'search' \| 'autocomplete'` | Sí | Tipo de control a renderizar. |
+| `type` | `'chip' \| 'dropdown' \| 'search' \| 'autocomplete' \| 'date'` | Sí | Tipo de control a renderizar. |
 | `label` | `string` | Sí | Texto visible en la UI (label y placeholder). |
 | `options` | `Array<{ value, label }>` | Solo si `type === 'dropdown'` | Opciones del select. Puede pasarse vacío si las opciones se cargan del backend al montar (E-01). |
 
@@ -304,6 +325,7 @@ Props de la extensión de reportes (`listEndpoint`, `sortOptions`, `itemLabelPlu
 | `autocomplete` | Escribe en el input | Sí — busca agentes | E-07 |
 | `autocomplete` | Selecciona/limpia sugerencia | Sí — recarga casos | E-08 |
 | `search` | Escribe en el input | Sí — busca casos (debounce 400ms) | E-03 |
+| `date` | Elige o limpia un día | Sí — recarga casos | E-17 |
 
 ### Filtros actualmente definidos
 
@@ -317,6 +339,8 @@ Props de la extensión de reportes (`listEndpoint`, `sortOptions`, `itemLabelPlu
 | `barreras_activas` | `dropdown` | `"Barreras activas"` | Fija: `{ value:'OPEN', label:'Abierta' }` (→ E-16) |
 | `persona_asignada` | `autocomplete` | `"Persona asignada"` | — (se buscan on-demand al escribir → E-07) |
 | `busqueda` | `search` | `"Buscar por ID o teléfono"` | — |
+| `fecha_registro` | `date` | `"Fecha de registro"` | — (un día, solo Lista de casos → E-17) |
+| `fecha_ultimo_seguimiento` | `date` | `"Fecha último seguimiento"` | — (un día, solo Lista de casos → E-17) |
 
 ---
 
@@ -372,6 +396,7 @@ Ejemplo: caso con dos barreras OPEN (salud + proteccion) → `Abierta → Sector
 | `team` | `AgentLight.team` (del agente asignado vía `rel_case_owner`) | Equipo del profesional asignado al caso |
 | `assigned_person` | `rel_case_owner_victim_case` (status=`'a'`) → perfil del agente | Persona con el caso asignado |
 | `next_follow_up_date` | `FollowUpV2.scheduled_date` (status=`PENDIENTE`, más próximo, día UTC ≥ hoy UTC) | Fecha del próximo seguimiento. El día es el mismo que `formatFecha` del detalle (sin conversión a America/Bogota) |
+| `last_executed_follow_up` | `follow_up_v2.completed_at` del `REALIZADO` más reciente (`deleted_at` nulo). `CaseListItem.lastExecutedFollowUpDateCO` es `YYYY-MM-DD` en America/Bogota | Día en que se ejecutó el último seguimiento. `—` si no hay `completed_at`. La declara solo Lista de casos. Mismo día que el filtro `fecha_ultimo_seguimiento` (→ E-17) |
 | `completed_follow_ups` | `COUNT(follow_up_v2)` donde `status = 'REALIZADO'` y `case_id = victim_case_i_code` | Número de seguimientos ya realizados del caso |
 | `contact_attempts_3x3` | `follow_up_v2.attempts` del seguimiento en curso (`PENDIENTE` o `REPROGRAMADO` más antiguo, incluidas fechas vencidas). `null` si no hay seguimiento abierto | Progreso 3x3: `{attempts}/9`. Gris si es menor a 3, naranja si es 3 o más, rojo si es 9 o más. `—` si no hay seguimiento abierto |
 | `case_status` | `victim_case.victim_case_status` (código) → etiqueta vía `caseStatusLabel` | Estado del caso (Activo, Cerrado, etc.) |

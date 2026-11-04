@@ -45,7 +45,8 @@ PASO 3 — Resolver variante por rol
 
 PASO 4 — Montar casos-component
 
-  → E-01 del componente: GET /api/v1/cases/list
+  → :page-size="200" (esta pantalla; Mis casos sigue en 20)
+  → E-01 del componente: GET /api/v1/cases/list?page_size=200
   → Si sesión en, el API aplica AssignedDepartmentID de sesión
      (victim_case_victim_town_code → town → city.department_id)
   → Si API 403, casos-component muestra loadError

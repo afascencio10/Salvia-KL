@@ -51,6 +51,7 @@ E-02 se dividió en tres flujos independientes:
 | **E-12** | Seguimientos ejecutados (dropdown) | [flow-E12](./Flujos/flow-E12-cuando-filtra-seguimientos-ejecutados.md) |
 | **E-13** | Estado del caso (dropdown) | [flow-E13](./Flujos/flow-E13-cuando-filtra-estado-caso.md) |
 | **E-16** | Barreras activas (dropdown) | [flow-E16](./Flujos/flow-E16-cuando-filtra-barreras-activas.md) |
+| **E-17** | Fecha de registro y fecha del último seguimiento (date) | [flow-E17](./Flujos/flow-E17-cuando-filtra-por-fecha.md) |
 
 ---
 
@@ -147,6 +148,24 @@ Descripción:  Cambio en el dropdown "Barreras activas". Única opción: OPEN
               Un caso puede tener varias barreras abiertas. Combinable con
               otros filtros. Llama al backend con filter_barreras_activas=OPEN.
 Requerido:    Sí
+```
+
+---
+
+### E-17 — Cuando filtra por fecha
+
+📄 [Ver flujo → flow-E17-cuando-filtra-por-fecha.md](./Flujos/flow-E17-cuando-filtra-por-fecha.md)
+
+```
+Evento:       Cuando filtra por fecha
+Tipo:         User Interaction
+Descripción:  Cambio en un input type="date". Lista de casos declara dos:
+              fecha de registro (día de victim_case_creation_date en
+              America/Bogota) y fecha del último seguimiento ejecutado
+              (día de completed_at del follow_up_v2 REALIZADO más reciente).
+              Un día exacto. Vacío quita el filtro. Combinable. La columna
+              last_executed_follow_up muestra el mismo día del segundo filtro.
+Requerido:    Sí (solo si el padre declara type 'date')
 ```
 
 ---
@@ -307,7 +326,7 @@ Requerido:    Condicional (solo si :reasignacion === true)
 ## Checklist de completitud
 
 - [x] ¿El ciclo de vida inicial (carga de datos) está cubierto? → E-01
-- [x] ¿Toda acción del usuario sobre la UI propia del componente está cubierta? → E-09, E-10, E-11, E-12, E-13, E-16, E-03, E-04, E-05, E-06, E-07, E-08, E-14, E-15
+- [x] ¿Toda acción del usuario sobre la UI propia del componente está cubierta? → E-09, E-10, E-11, E-12, E-13, E-16, E-17, E-03, E-04, E-05, E-06, E-07, E-08, E-14, E-15
 - [x] ¿Los eventos emitidos hacia el padre están cubiertos? → E-05, E-15
 - [x] ¿Hay lógica de backend desacoplada de la respuesta HTTP? → No
 - [x] ¿Hay scheduled tasks o webhooks? → No
@@ -327,6 +346,7 @@ Requerido:    Condicional (solo si :reasignacion === true)
 | E-12 | Cuando filtra por seguimientos ejecutados | User Interaction | No (solo lee) |
 | E-13 | Cuando filtra por estado del caso | User Interaction | No (solo lee) |
 | E-16 | Cuando filtra por barreras activas | User Interaction | No (solo lee) |
+| E-17 | Cuando filtra por fecha | User Interaction | No (solo lee) |
 | E-03 | Cuando el usuario escribe en el buscador | User Interaction | No (solo lee) |
 | E-04 | Cuando el usuario cambia el ordenamiento | User Interaction | No (solo lee, ORDER BY en servidor) |
 | E-05 | Cuando el usuario presiona un botón de acción | User Interaction | No (emite hacia padre) |
@@ -336,7 +356,7 @@ Requerido:    Condicional (solo si :reasignacion === true)
 | E-14 | Cuando el usuario selecciona o deselecciona un caso para reasignación | User Interaction | No (estado interno) |
 | E-15 | Cuando el usuario presiona "Reasignar Casos" | User Interaction | No (emite hacia padre) |
 
-**Total: 16 eventos — 1 Lifecycle, 14 User Interaction, 1 Índice**  
+**Total: 17 eventos — 1 Lifecycle, 15 User Interaction, 1 Índice**  
 **Ningún evento escribe en el backend desde este componente.**  
 **Las acciones resultantes de E-05 y E-15 son responsabilidad del componente padre que consume `casos-component`.**
 

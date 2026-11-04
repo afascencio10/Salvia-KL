@@ -10,6 +10,7 @@
  *   :hiddenColumns    Array<string>                      — keys de columnas a ocultar
  *   :buttons          Array<{ id, label }>               — botones de acción por fila
  *   :reasignacion     boolean                            — modo reasignación masiva
+ *   :pageSize         number (opcional, default 20)     — registros por página; Lista de casos pasa 200
  *
  * Emite:
  *   action-clicked    { buttonId, case }                 — botón de fila presionado
@@ -23,6 +24,7 @@
  *   E-12  setDropdownFilter — filtro dropdown seguimientos ejecutados 0–10 (combinable)
  *   E-13  setDropdownFilter — filtro dropdown estado del caso (combinable)
  *   E-16  setDropdownFilter — filtro dropdown barreras activas (combinable)
+ *   E-17  setDateFilter     — filtro de un día (fecha de registro / último seguimiento)
  *   E-03  onSearchInput   — búsqueda con debounce
  *   E-04  onSortChange    — cambio de ordenamiento
  *   E-05  emitActionClicked
@@ -53,6 +55,7 @@
         hiddenColumns:    { type: Array,   default: function() { return []; } },
         buttons:          { type: Array,   default: function() { return []; } },
         reasignacion:     { type: Boolean, default: false },
+        pageSize:         { type: Number,  default: 20 },
         // listEndpoint / sortOptions — extensión para Gestión de reportes (2026-10-12).
         // Default preserva el comportamiento actual para los 3 consumidores existentes
         // (get_my_cases.html, list_cases.html, case_component.html).
@@ -69,11 +72,11 @@
             activeFilter:    null,
             activeChipKey:   null,
             activeDropdowns:   {}, // { riesgo: 'alto', seguimientos_ejecutados: '2', ... } — combinables
+            activeDates:       {}, // { fecha_registro: 'YYYY-MM-DD', ... } — E-17, combinables
             searchText:    '',
             sortBy:        'registration_date',
             sortOrder:     'desc',
             currentPage:   1,
-            pageSize:      20,
             totalCases:    0,
             cases:         [],
             loading:       true,
@@ -660,6 +663,15 @@
                 params.set('filter_' + dk, val);
             });
 
+            var dateParamKeys = ['fecha_registro', 'fecha_ultimo_seguimiento'];
+            dateParamKeys.forEach(function(dk) {
+                var val = self.activeDates[dk];
+                if (!val) {
+                    return;
+                }
+                params.set('filter_' + dk, val);
+            });
+
             var search = (self.searchText || '').trim();
             if (search) {
                 params.set('search', search);
@@ -768,6 +780,35 @@
 
         dropdownSelectValue: function(filterKey) {
             return this.activeDropdowns[filterKey] || '';
+        },
+
+        dateFilterValue: function(filterKey) {
+            return this.activeDates[filterKey] || '';
+        },
+
+        // E-17 — Filtro de un día (fecha de registro, último seguimiento ejecutado).
+        // Vacío quita el filtro. Combinable con chip, dropdowns y el otro date.
+        setDateFilter: function(key, value) {
+            value = (value || '').trim();
+            if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                return;
+            }
+            if ((this.activeDates[key] || '') === value) {
+                return;
+            }
+
+            var next = Object.assign({}, this.activeDates);
+            if (value === '') {
+                delete next[key];
+            } else {
+                next[key] = value;
+            }
+            this.activeDates = next;
+
+            this.searchText = '';
+            this.currentPage = 1;
+            this.cases = [];
+            this.fetchCases({ errorMessage: 'Error al aplicar el filtro' });
         },
 
         ownerFullName: function(caseObj) {

@@ -77,3 +77,30 @@ func TestEmptyCaseStatusBindsToActive(t *testing.T) {
 		t.Fatalf("Cerrado debe seguir siendo igualdad exacta, where=%s args=%#v", where, args)
 	}
 }
+
+func TestBuildCasesListWhereDateFilters(t *testing.T) {
+	where, args := buildCasesListWhere(CasesListFilters{
+		FilterFechaRegistro:          "2026-11-04",
+		FilterFechaUltimoSeguimiento: "2026-10-01",
+	})
+	if !strings.Contains(where, registrationDateEqualsClause) {
+		t.Fatalf("el día de registro debe filtrar creation_date en Colombia:\n%s", where)
+	}
+	if !strings.Contains(where, lastExecutedFollowUpDateCOSubquery+" = ?") {
+		t.Fatalf("el último seguimiento debe reutilizar la subconsulta de la columna:\n%s", where)
+	}
+	if len(args) != 2 || args[0] != "2026-11-04" || args[1] != "2026-10-01" {
+		t.Fatalf("los días válidos deben viajar como args, obtuvo %#v", args)
+	}
+
+	where, args = buildCasesListWhere(CasesListFilters{
+		FilterFechaRegistro:          "04/11/2026",
+		FilterFechaUltimoSeguimiento: "2026-02-31",
+	})
+	if strings.Contains(where, "victim_case_creation_date AT TIME ZONE") || strings.Contains(where, "completed_at") {
+		t.Fatalf("un día inválido no debe entrar al WHERE:\n%s", where)
+	}
+	if len(args) != 0 {
+		t.Fatalf("un día inválido no debe bindear args, obtuvo %#v", args)
+	}
+}

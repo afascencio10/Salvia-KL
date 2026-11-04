@@ -28,6 +28,8 @@ type CasesListFilters struct {
 	FilterSeguimientosEjecutados string // filter_seguimientos_ejecutados (E-12)
 	FilterEstadoCaso             string // filter_estado_caso (E-13)
 	FilterBarrerasActivas        string // filter_barreras_activas (E-16)
+	FilterFechaRegistro          string // filter_fecha_registro (E-17), YYYY-MM-DD
+	FilterFechaUltimoSeguimiento string // filter_fecha_ultimo_seguimiento (E-17)
 	AssignedDepartmentID         string // Scope servidor rol en (city.department_id); vacío = sin acotar
 	Search                       string
 	Sort                         string
@@ -58,24 +60,25 @@ func NewCasesListRepository(db *gorm.DB) CasesListRepository {
 }
 
 type caseListRow struct {
-	ID                      int64         `gorm:"column:victim_case_id"`
-	ICode                   string        `gorm:"column:victim_case_i_code"`
-	Names                   string        `gorm:"column:victim_case_victim_names"`
-	LastNames               string        `gorm:"column:victim_case_victim_last_names"`
-	DocNumber               string        `gorm:"column:victim_case_victim_doc_number"`
-	VictimPhone             string        `gorm:"column:victim_phone"`
-	CreationDate            time.Time     `gorm:"column:victim_case_creation_date"`
-	CreationDateCO          string        `gorm:"column:creation_date_co"`
-	Status                  string        `gorm:"column:victim_case_status"`
-	OwnerNames              string        `gorm:"column:owner_names"`
-	OwnerLastNames          string        `gorm:"column:owner_last_names"`
-	OwnerTeam               string        `gorm:"column:owner_team"`
-	CaseTeam                string        `gorm:"column:case_team"`
-	RiskStatus              *string       `gorm:"column:risk_status"`
-	NextFollowUpDate        *time.Time    `gorm:"column:next_follow_up_date"`
-	NextFollowUpDateCO      string        `gorm:"column:next_follow_up_date_co"`
-	CompletedFollowUpsCount int           `gorm:"column:completed_follow_ups_count"`
-	CurrentContactAttempts  sql.NullInt64 `gorm:"column:current_contact_attempts"`
+	ID                         int64         `gorm:"column:victim_case_id"`
+	ICode                      string        `gorm:"column:victim_case_i_code"`
+	Names                      string        `gorm:"column:victim_case_victim_names"`
+	LastNames                  string        `gorm:"column:victim_case_victim_last_names"`
+	DocNumber                  string        `gorm:"column:victim_case_victim_doc_number"`
+	VictimPhone                string        `gorm:"column:victim_phone"`
+	CreationDate               time.Time     `gorm:"column:victim_case_creation_date"`
+	CreationDateCO             string        `gorm:"column:creation_date_co"`
+	Status                     string        `gorm:"column:victim_case_status"`
+	OwnerNames                 string        `gorm:"column:owner_names"`
+	OwnerLastNames             string        `gorm:"column:owner_last_names"`
+	OwnerTeam                  string        `gorm:"column:owner_team"`
+	CaseTeam                   string        `gorm:"column:case_team"`
+	RiskStatus                 *string       `gorm:"column:risk_status"`
+	NextFollowUpDate           *time.Time    `gorm:"column:next_follow_up_date"`
+	NextFollowUpDateCO         string        `gorm:"column:next_follow_up_date_co"`
+	CompletedFollowUpsCount    int           `gorm:"column:completed_follow_ups_count"`
+	LastExecutedFollowUpDateCO string        `gorm:"column:last_executed_follow_up_date_co"`
+	CurrentContactAttempts     sql.NullInt64 `gorm:"column:current_contact_attempts"`
 }
 
 // contactAttemptsPtr distingue NULL (sin seguimiento abierto) de 0 intentos.
@@ -167,6 +170,7 @@ const casesListSelectCols = `
         LIMIT 1
     ) AS next_follow_up_date_co,
     (` + completedFollowUpsCountSubquery + `) AS completed_follow_ups_count,
+    (` + lastExecutedFollowUpDateCOSubquery + `) AS last_executed_follow_up_date_co,
     (` + currentContactAttemptsSubquery + `) AS current_contact_attempts
 `
 
@@ -178,6 +182,23 @@ const completedFollowUpsCountSubquery = `(
       AND fu.status = 'REALIZADO'
       AND fu.deleted_at IS NULL
 )`
+
+// lastExecutedFollowUpDateCOSubquery día en Colombia (YYYY-MM-DD) del seguimiento
+// REALIZADO más reciente, por completed_at. La columna y el filtro E-17 usan
+// la misma expresión. NULL si no hay completed_at.
+const lastExecutedFollowUpDateCOSubquery = `(
+    SELECT TO_CHAR(fu.completed_at AT TIME ZONE '` + casesListTimezone + `', 'YYYY-MM-DD')
+    FROM salvia.follow_up_v2 fu
+    WHERE fu.case_id = vc.victim_case_i_code
+      AND fu.status = 'REALIZADO'
+      AND fu.deleted_at IS NULL
+      AND fu.completed_at IS NOT NULL
+    ORDER BY fu.completed_at DESC
+    LIMIT 1
+)`
+
+// registrationDateEqualsClause día de alta del caso en America/Bogota (E-17).
+const registrationDateEqualsClause = `(vc.victim_case_creation_date AT TIME ZONE '` + casesListTimezone + `')::date = ?::date`
 
 // currentContactAttemptsSubquery attempts del seguimiento en curso: el más antiguo
 // con status PENDIENTE o REPROGRAMADO, incluidas fechas vencidas. NULL si no hay.
@@ -241,25 +262,26 @@ func (r *casesListRepository) List(ctx context.Context, filters CasesListFilters
 			barriers = []models.OpenBarrierItem{}
 		}
 		items[i] = models.CaseListItem{
-			ID:                      row.ID,
-			ICode:                   row.ICode,
-			Names:                   row.Names,
-			LastNames:               row.LastNames,
-			DocNumber:               row.DocNumber,
-			VictimPhone:             row.VictimPhone,
-			CreationDate:            row.CreationDate,
-			CreationDateCO:          row.CreationDateCO,
-			Status:                  row.Status,
-			OwnerNames:              row.OwnerNames,
-			OwnerLastNames:          row.OwnerLastNames,
-			OwnerTeam:               row.OwnerTeam,
-			CaseTeam:                row.CaseTeam,
-			RiskStatus:              row.RiskStatus,
-			NextFollowUpDate:        row.NextFollowUpDate,
-			NextFollowUpDateCO:      row.NextFollowUpDateCO,
-			CompletedFollowUpsCount: row.CompletedFollowUpsCount,
-			CurrentContactAttempts:  contactAttemptsPtr(row.CurrentContactAttempts),
-			OpenBarriers:            barriers,
+			ID:                         row.ID,
+			ICode:                      row.ICode,
+			Names:                      row.Names,
+			LastNames:                  row.LastNames,
+			DocNumber:                  row.DocNumber,
+			VictimPhone:                row.VictimPhone,
+			CreationDate:               row.CreationDate,
+			CreationDateCO:             row.CreationDateCO,
+			Status:                     row.Status,
+			OwnerNames:                 row.OwnerNames,
+			OwnerLastNames:             row.OwnerLastNames,
+			OwnerTeam:                  row.OwnerTeam,
+			CaseTeam:                   row.CaseTeam,
+			RiskStatus:                 row.RiskStatus,
+			NextFollowUpDate:           row.NextFollowUpDate,
+			NextFollowUpDateCO:         row.NextFollowUpDateCO,
+			CompletedFollowUpsCount:    row.CompletedFollowUpsCount,
+			LastExecutedFollowUpDateCO: row.LastExecutedFollowUpDateCO,
+			CurrentContactAttempts:     contactAttemptsPtr(row.CurrentContactAttempts),
+			OpenBarriers:               barriers,
 		}
 	}
 
@@ -354,6 +376,17 @@ func buildCasesListWhere(filters CasesListFilters) (string, []interface{}) {
 				args = append(args, estadoCode)
 			}
 		}
+	}
+
+	// E-17: día exacto de registro y del último seguimiento REALIZADO (America/Bogota).
+	// Un valor que no sea YYYY-MM-DD válido se ignora.
+	if day, ok := calendarDateFromFilterValue(filters.FilterFechaRegistro); ok {
+		clauses = append(clauses, registrationDateEqualsClause)
+		args = append(args, day)
+	}
+	if day, ok := calendarDateFromFilterValue(filters.FilterFechaUltimoSeguimiento); ok {
+		clauses = append(clauses, lastExecutedFollowUpDateCOSubquery+" = ?")
+		args = append(args, day)
 	}
 
 	// E-16: casos con al menos una barrera en el status indicado (p. ej. OPEN)
@@ -544,6 +577,15 @@ func casesListBarrerasActivasFilterValue(filters CasesListFilters) string {
 		return filters.FilterValue
 	}
 	return ""
+}
+
+// calendarDateFromFilterValue acepta solo un día calendario YYYY-MM-DD (E-17).
+func calendarDateFromFilterValue(value string) (string, bool) {
+	day := strings.TrimSpace(value)
+	if _, err := time.Parse("2006-01-02", day); err != nil {
+		return "", false
+	}
+	return day, true
 }
 
 // seguimientosCountFromFilterValue valida el entero 0–10 del dropdown E-12.
