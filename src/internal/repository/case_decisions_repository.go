@@ -1,0 +1,186 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"gorm.io/gorm"
+)
+
+// CaseDecisionExportRow es una fila de la hoja Casos del Excel de decisiones.
+type CaseDecisionExportRow struct {
+	ICode                      string `gorm:"column:i_code"`
+	VictimName                 string `gorm:"column:victim_name"`
+	DocNumber                  string `gorm:"column:doc_number"`
+	CreationDateCO             string `gorm:"column:creation_date_co"`
+	LastExecutedFollowUpDateCO string `gorm:"column:last_executed_follow_up_date_co"`
+	Status                     string `gorm:"column:status"`
+	AgentID                    string `gorm:"column:agent_id"`
+	AgentName                  string `gorm:"column:agent_name"`
+}
+
+// CaseDecisionAgentRow es una fila de la hoja Agentes (catálogo, no se importa).
+type CaseDecisionAgentRow struct {
+	ICode    string `gorm:"column:i_code"`
+	FullName string `gorm:"column:full_name"`
+	Team     string `gorm:"column:team"`
+}
+
+// CaseDecisionCurrentRow es el estado y el agente guardados, para comparar el Excel.
+type CaseDecisionCurrentRow struct {
+	ICode   string `gorm:"column:i_code"`
+	Status  string `gorm:"column:status"`
+	AgentID string `gorm:"column:agent_id"`
+}
+
+// CaseDecisionAgentRecord es el agente que trae el Excel, activo o no.
+type CaseDecisionAgentRecord struct {
+	ICode    string `gorm:"column:i_code"`
+	FullName string `gorm:"column:full_name"`
+	Team     string `gorm:"column:team"`
+	Status   string `gorm:"column:status"`
+}
+
+// CaseDecisionsRepository lee casos y agentes para la descarga e importación de decisiones.
+type CaseDecisionsRepository interface {
+	ListForExport(ctx context.Context, filters CasesListFilters, limit int) ([]CaseDecisionExportRow, error)
+	ListActiveOperators(ctx context.Context) ([]CaseDecisionAgentRow, error)
+	LoadCurrent(ctx context.Context, caseICodes []string) ([]CaseDecisionCurrentRow, error)
+	FindAgentsByICodes(ctx context.Context, agentICodes []string) ([]CaseDecisionAgentRecord, error)
+}
+
+type caseDecisionsRepository struct {
+	db *gorm.DB
+}
+
+func NewCaseDecisionsRepository(db *gorm.DB) CaseDecisionsRepository {
+	return &caseDecisionsRepository{db: db}
+}
+
+const decisionExportSelect = `
+    vc.victim_case_i_code AS i_code,
+    TRIM(COALESCE(vc.victim_case_victim_names, '') || ' ' || COALESCE(vc.victim_case_victim_last_names, '')) AS victim_name,
+    COALESCE(vc.victim_case_victim_doc_number, '') AS doc_number,
+    TO_CHAR(vc.victim_case_creation_date AT TIME ZONE '` + casesListTimezone + `', 'YYYY-MM-DD') AS creation_date_co,
+    (` + lastExecutedFollowUpDateCOSubquery + `) AS last_executed_follow_up_date_co,
+    (` + caseStatusSelect + `) AS status,
+    COALESCE(vc.agent_id, '') AS agent_id,
+    TRIM(COALESCE(gup.general_user_profile_names, '') || ' ' || COALESCE(gup.general_user_profile_last_names, '')) AS agent_name
+`
+
+// decisionNextFollowUpExpr es el mismo próximo seguimiento que ordena el listado
+// (día UTC, igual que el detalle). Solo se usa en ORDER BY de la exportación.
+const decisionNextFollowUpExpr = `(
+    SELECT scheduled_date
+    FROM salvia.follow_up_v2
+    WHERE case_id = vc.victim_case_i_code
+      AND status = 'PENDIENTE'
+      AND deleted_at IS NULL
+      AND (scheduled_date AT TIME ZONE 'UTC')::date >= (NOW() AT TIME ZONE 'UTC')::date
+    ORDER BY scheduled_date ASC
+    LIMIT 1
+)`
+
+func decisionExportOrder(filters CasesListFilters) string {
+	orderDir := "DESC"
+	if strings.EqualFold(filters.Order, "asc") {
+		orderDir = "ASC"
+	}
+	if filters.Sort == "next_follow_up" {
+		return fmt.Sprintf("ORDER BY %s %s NULLS LAST", decisionNextFollowUpExpr, orderDir)
+	}
+	return fmt.Sprintf("ORDER BY vc.victim_case_creation_date %s", orderDir)
+}
+
+func (r *caseDecisionsRepository) ListForExport(ctx context.Context, filters CasesListFilters, limit int) ([]CaseDecisionExportRow, error) {
+	if limit <= 0 {
+		limit = 1
+	}
+	whereSQL, args := buildCasesListWhere(filters)
+	fromSQL := casesListBaseFrom
+	if strings.TrimSpace(filters.AssignedDepartmentID) != "" {
+		fromSQL += casesListDepartmentJoins
+	}
+	dataSQL := fmt.Sprintf(
+		"SELECT %s %s %s %s LIMIT %d",
+		decisionExportSelect, fromSQL, whereSQL, decisionExportOrder(filters), limit,
+	)
+	var rows []CaseDecisionExportRow
+	if err := r.db.WithContext(ctx).Raw(dataSQL, args...).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		rows = []CaseDecisionExportRow{}
+	}
+	return rows, nil
+}
+
+func (r *caseDecisionsRepository) ListActiveOperators(ctx context.Context) ([]CaseDecisionAgentRow, error) {
+	var rows []CaseDecisionAgentRow
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT DISTINCT gu.general_user_i_code AS i_code,
+		       TRIM(COALESCE(gup.general_user_profile_names, '') || ' ' || COALESCE(gup.general_user_profile_last_names, '')) AS full_name,
+		       COALESCE(gu.general_user_team, '') AS team
+		FROM security.general_user gu
+		LEFT JOIN security.general_user_profile gup
+		       ON gup.general_user_profile_id = gu.general_user_general_user_profile
+		JOIN security.rel_role_general_user rr ON rr.general_user_id = gu.general_user_id
+		JOIN security.role r ON r.role_id = rr.role_id
+		WHERE r.role_code = 'ro'
+		  AND gu.general_user_status = 'e'
+		ORDER BY full_name ASC
+	`).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		rows = []CaseDecisionAgentRow{}
+	}
+	return rows, nil
+}
+
+func (r *caseDecisionsRepository) LoadCurrent(ctx context.Context, caseICodes []string) ([]CaseDecisionCurrentRow, error) {
+	if len(caseICodes) == 0 {
+		return []CaseDecisionCurrentRow{}, nil
+	}
+	var rows []CaseDecisionCurrentRow
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT victim_case_i_code AS i_code,
+		       COALESCE(victim_case_status, '') AS status,
+		       COALESCE(agent_id, '') AS agent_id
+		FROM salvia.victim_case
+		WHERE victim_case_i_code IN ?
+	`, caseICodes).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		rows = []CaseDecisionCurrentRow{}
+	}
+	return rows, nil
+}
+
+func (r *caseDecisionsRepository) FindAgentsByICodes(ctx context.Context, agentICodes []string) ([]CaseDecisionAgentRecord, error) {
+	if len(agentICodes) == 0 {
+		return []CaseDecisionAgentRecord{}, nil
+	}
+	var rows []CaseDecisionAgentRecord
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT gu.general_user_i_code AS i_code,
+		       TRIM(COALESCE(gup.general_user_profile_names, '') || ' ' || COALESCE(gup.general_user_profile_last_names, '')) AS full_name,
+		       COALESCE(gu.general_user_team, '') AS team,
+		       COALESCE(gu.general_user_status, '') AS status
+		FROM security.general_user gu
+		LEFT JOIN security.general_user_profile gup
+		       ON gup.general_user_profile_id = gu.general_user_general_user_profile
+		WHERE gu.general_user_i_code IN ?
+	`, agentICodes).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		rows = []CaseDecisionAgentRecord{}
+	}
+	return rows, nil
+}

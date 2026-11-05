@@ -37,30 +37,7 @@ func (c *CasesListController) RegisterRoutes(rg *gin.RouterGroup) {
 // List devuelve casos paginados con filtros para casos-component.
 // El departamento de un usuario en (Enlace territorial) se toma siempre de la sesión, nunca de query params.
 func (c *CasesListController) List(ctx *gin.Context) {
-	page := casesListQueryInt(ctx, "page", 1)
-	pageSize := casesListQueryInt(ctx, "page_size", 20)
-
-	input := service.CasesListInput{
-		FilterKey:                         ctx.Query("filter_key"),
-		FilterValue:                       ctx.Query("filter_value"),
-		ChipFilter:                        ctx.Query("chip_filter"),
-		DropdownFilterKey:                 ctx.Query("dropdown_filter_key"),
-		DropdownFilterValue:               ctx.Query("dropdown_filter_value"),
-		FilterRiesgo:                      ctx.Query("filter_riesgo"),
-		FilterEquipo:                      ctx.Query("filter_equipo"),
-		FilterSeguimientosEjecutados:      ctx.Query("filter_seguimientos_ejecutados"),
-		FilterEstadoCaso:                  ctx.Query("filter_estado_caso"),
-		FilterBarrerasActivas:             ctx.Query("filter_barreras_activas"),
-		FilterFechaRegistroDesde:          ctx.Query("filter_fecha_registro_desde"),
-		FilterFechaRegistroHasta:          ctx.Query("filter_fecha_registro_hasta"),
-		FilterFechaUltimoSeguimientoDesde: ctx.Query("filter_fecha_ultimo_seguimiento_desde"),
-		FilterFechaUltimoSeguimientoHasta: ctx.Query("filter_fecha_ultimo_seguimiento_hasta"),
-		Search:                            ctx.Query("search"),
-		Sort:                              ctx.DefaultQuery("sort", "registration_date"),
-		Order:                             ctx.DefaultQuery("order", "desc"),
-		Page:                              page,
-		PageSize:                          pageSize,
-	}
+	input := casesListInputFromQuery(ctx)
 
 	if s := casesListSession(ctx); s != nil && s.CurrentRole == "en" {
 		if s.AssignedDepartmentID == "" {

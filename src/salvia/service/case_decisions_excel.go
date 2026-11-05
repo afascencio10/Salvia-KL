@@ -1,0 +1,607 @@
+package service
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"strings"
+
+	"bitsflow/internal/repository"
+
+	"github.com/xuri/excelize/v2"
+)
+
+const (
+	DecisionMaxRows = 5000
+
+	decisionSheetCases  = "Casos"
+	decisionSheetAgents = "Agentes"
+
+	decisionColCaseID     = "ID caso"
+	decisionColVictim     = "Víctima"
+	decisionColDoc        = "Documento"
+	decisionColRegistered = "Fecha de registro"
+	decisionColLastFollow = "Último seguimiento ejecutado"
+	decisionColAgentName  = "Nombre agente"
+	decisionColStatus     = "Estado"
+	decisionColAgentID    = "ID agente"
+
+	decisionSheetPassword = "salvia-decisiones"
+	decisionErrorCap      = 100
+)
+
+// DecisionSheetRow es una fila de datos de la hoja Casos, ya leída.
+type DecisionSheetRow struct {
+	Row     int
+	CaseID  string
+	Status  string
+	AgentID string
+}
+
+// DecisionCurrent es lo que hoy tiene el caso en la base.
+type DecisionCurrent struct {
+	Status  string
+	AgentID string
+}
+
+// DecisionAgent es el usuario al que apunta el ID agente del Excel.
+type DecisionAgent struct {
+	FullName string
+	Team     string
+	Active   bool
+}
+
+// DecisionChange es una fila válida que sí modifica agente, estado o ambos.
+type DecisionChange struct {
+	Row        int
+	CaseID     string
+	StatusFrom string
+	StatusTo   string
+	AgentFrom  string
+	AgentTo    string
+	AgentName  string
+	AgentTeam  string
+}
+
+// DecisionRowError es un rechazo de una fila. Row es el número de fila de Excel.
+type DecisionRowError struct {
+	Row     int    `json:"row"`
+	CaseID  string `json:"idCaso,omitempty"`
+	Message string `json:"message"`
+}
+
+// DecisionPlan es el resultado de contrastar el Excel con la base, sin escribir.
+type DecisionPlan struct {
+	AgentChanges     int
+	StatusChanges    int
+	ClosingToCerrado int
+	Skipped          int
+	Valid            int
+	ErrorCount       int
+	Errors           []DecisionRowError
+	Changes          []DecisionChange
+}
+
+// DecisionPreview es la respuesta de POST /cases/decisions/preview.
+type DecisionPreview struct {
+	AgentChanges     int                `json:"agentChanges"`
+	StatusChanges    int                `json:"statusChanges"`
+	ClosingToCerrado int                `json:"closingToCerrado"`
+	Skipped          int                `json:"skipped"`
+	Valid            int                `json:"valid"`
+	ErrorCount       int                `json:"errorCount"`
+	Errors           []DecisionRowError `json:"errors"`
+}
+
+// DecisionApplyResult es la respuesta de POST /cases/decisions/apply.
+type DecisionApplyResult struct {
+	Updated    int                `json:"updated"`
+	Skipped    int                `json:"skipped"`
+	ErrorCount int                `json:"errorCount"`
+	Errors     []DecisionRowError `json:"errors"`
+}
+
+// DecisionsFileError es un problema del archivo completo, no de una fila.
+type DecisionsFileError struct {
+	Message string
+}
+
+func (e *DecisionsFileError) Error() string { return e.Message }
+
+var decisionCaseHeaders = []string{
+	decisionColCaseID,
+	decisionColVictim,
+	decisionColDoc,
+	decisionColRegistered,
+	decisionColLastFollow,
+	decisionColAgentName,
+	decisionColStatus,
+	decisionColAgentID,
+}
+
+var decisionEditableLabels = []string{
+	"Activo",
+	"Con novedad",
+	"Cerrado",
+	"Vencido",
+	"Por aprobar",
+	"Recontacto",
+	"Completado",
+	"Inválido",
+}
+
+var decisionStatusByKey = map[string]string{
+	"ra":          "ra",
+	"activo":      "ra",
+	"is":          "is",
+	"con novedad": "is",
+	"cd":          "cd",
+	"cerrado":     "cd",
+	"ex":          "ex",
+	"vencido":     "ex",
+	"r":           "r",
+	"por aprobar": "r",
+	"fc":          "fc",
+	"recontacto":  "fc",
+	"c":           "c",
+	"completado":  "c",
+	"iv":          "iv",
+	"invalido":    "iv",
+	"bo":          "bo",
+	"borrador":    "bo",
+	"in":          "in",
+	"iniciado":    "in",
+	"te":          "te",
+	"terminado":   "te",
+}
+
+func DecisionStatusLabel(code string) string {
+	switch normalizeStoredStatus(code) {
+	case "ra":
+		return "Activo"
+	case "is":
+		return "Con novedad"
+	case "cd":
+		return "Cerrado"
+	case "ex":
+		return "Vencido"
+	case "r":
+		return "Por aprobar"
+	case "fc":
+		return "Recontacto"
+	case "c":
+		return "Completado"
+	case "iv":
+		return "Inválido"
+	case "bo":
+		return "Borrador"
+	case "in":
+		return "Iniciado"
+	case "te":
+		return "Terminado"
+	default:
+		code = strings.TrimSpace(code)
+		if code == "" {
+			return "Activo"
+		}
+		return code
+	}
+}
+
+func normalizeStoredStatus(code string) string {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return "ra"
+	}
+	return code
+}
+
+func isWorkflowStatus(code string) bool {
+	switch code {
+	case "bo", "in", "te":
+		return true
+	default:
+		return false
+	}
+}
+
+func parseDecisionStatus(raw string) (string, bool) {
+	code, ok := decisionStatusByKey[foldDecisionKey(raw)]
+	return code, ok
+}
+
+func foldDecisionKey(s string) string {
+	s = strings.TrimSpace(strings.ToLower(s))
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch r {
+		case 'á', 'à', 'ä':
+			b.WriteRune('a')
+		case 'é', 'è', 'ë':
+			b.WriteRune('e')
+		case 'í', 'ì', 'ï':
+			b.WriteRune('i')
+		case 'ó', 'ò', 'ö':
+			b.WriteRune('o')
+		case 'ú', 'ù', 'ü':
+			b.WriteRune('u')
+		case 'ñ':
+			b.WriteRune('n')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func formatDecisionDate(iso string) string {
+	iso = strings.TrimSpace(iso)
+	if len(iso) < 10 {
+		return ""
+	}
+	iso = iso[:10]
+	if iso[4] != '-' || iso[7] != '-' {
+		return ""
+	}
+	return iso[8:10] + "/" + iso[5:7] + "/" + iso[0:4]
+}
+
+// BuildDecisionExcel arma la hoja Casos (ida y vuelta) y la hoja Agentes (solo consulta).
+func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repository.CaseDecisionAgentRow) (*excelize.File, error) {
+	f := excelize.NewFile()
+	f.SetSheetName("Sheet1", decisionSheetCases)
+	if _, err := f.NewSheet(decisionSheetAgents); err != nil {
+		f.Close()
+		return nil, err
+	}
+
+	headerStyle, err := f.NewStyle(&excelize.Style{
+		Fill:      excelize.Fill{Type: "pattern", Color: []string{"#1E293B"}, Pattern: 1},
+		Font:      &excelize.Font{Bold: true, Color: "FFFFFF", Size: 11},
+		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center"},
+	})
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	lockedStyle, err := f.NewStyle(&excelize.Style{
+		Protection: &excelize.Protection{Locked: true},
+		NumFmt:     49,
+	})
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	editableStyle, err := f.NewStyle(&excelize.Style{
+		Protection: &excelize.Protection{Locked: false},
+		NumFmt:     49,
+		Fill:       excelize.Fill{Type: "pattern", Color: []string{"#ECFDF5"}, Pattern: 1},
+	})
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+
+	for i, header := range decisionCaseHeaders {
+		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
+		if err := f.SetCellStr(decisionSheetCases, cell, header); err != nil {
+			f.Close()
+			return nil, err
+		}
+	}
+	if err := f.SetCellStyle(decisionSheetCases, "A1", "H1", headerStyle); err != nil {
+		f.Close()
+		return nil, err
+	}
+	if err := f.SetRowHeight(decisionSheetCases, 1, 22); err != nil {
+		f.Close()
+		return nil, err
+	}
+
+	for i, row := range cases {
+		excelRow := i + 2
+		values := []string{
+			row.ICode,
+			strings.TrimSpace(row.VictimName),
+			row.DocNumber,
+			formatDecisionDate(row.CreationDateCO),
+			formatDecisionDate(row.LastExecutedFollowUpDateCO),
+			strings.TrimSpace(row.AgentName),
+			DecisionStatusLabel(row.Status),
+			strings.TrimSpace(row.AgentID),
+		}
+		for col, value := range values {
+			cell, _ := excelize.CoordinatesToCellName(col+1, excelRow)
+			if err := f.SetCellStr(decisionSheetCases, cell, value); err != nil {
+				f.Close()
+				return nil, err
+			}
+		}
+	}
+
+	if len(cases) > 0 {
+		last := len(cases) + 1
+		start, _ := excelize.CoordinatesToCellName(1, 2)
+		lockedEnd, _ := excelize.CoordinatesToCellName(6, last)
+		editStart, _ := excelize.CoordinatesToCellName(7, 2)
+		editEnd, _ := excelize.CoordinatesToCellName(8, last)
+		if err := f.SetCellStyle(decisionSheetCases, start, lockedEnd, lockedStyle); err != nil {
+			f.Close()
+			return nil, err
+		}
+		if err := f.SetCellStyle(decisionSheetCases, editStart, editEnd, editableStyle); err != nil {
+			f.Close()
+			return nil, err
+		}
+		dv := excelize.NewDataValidation(true)
+		dv.Sqref = fmt.Sprintf("G2:G%d", last)
+		if err := dv.SetDropList(decisionEditableLabels); err != nil {
+			f.Close()
+			return nil, err
+		}
+		dv.SetError(excelize.DataValidationErrorStyleStop, "Estado", "Elija un estado de la lista.")
+		if err := f.AddDataValidation(decisionSheetCases, dv); err != nil {
+			f.Close()
+			return nil, err
+		}
+	}
+
+	widths := map[string]float64{"A": 38, "B": 32, "C": 18, "D": 20, "E": 30, "F": 32, "G": 18, "H": 38}
+	for col, width := range widths {
+		if err := f.SetColWidth(decisionSheetCases, col, col, width); err != nil {
+			f.Close()
+			return nil, err
+		}
+	}
+
+	agentHeaders := []string{"ID agente", "Nombre", "Equipo"}
+	for i, header := range agentHeaders {
+		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
+		if err := f.SetCellStr(decisionSheetAgents, cell, header); err != nil {
+			f.Close()
+			return nil, err
+		}
+	}
+	if err := f.SetCellStyle(decisionSheetAgents, "A1", "C1", headerStyle); err != nil {
+		f.Close()
+		return nil, err
+	}
+	for i, agent := range agents {
+		excelRow := i + 2
+		values := []string{agent.ICode, strings.TrimSpace(agent.FullName), agent.Team}
+		for col, value := range values {
+			cell, _ := excelize.CoordinatesToCellName(col+1, excelRow)
+			if err := f.SetCellStr(decisionSheetAgents, cell, value); err != nil {
+				f.Close()
+				return nil, err
+			}
+		}
+	}
+	if len(agents) > 0 {
+		end, _ := excelize.CoordinatesToCellName(3, len(agents)+1)
+		if err := f.SetCellStyle(decisionSheetAgents, "A2", end, lockedStyle); err != nil {
+			f.Close()
+			return nil, err
+		}
+	}
+	_ = f.SetColWidth(decisionSheetAgents, "A", "A", 38)
+	_ = f.SetColWidth(decisionSheetAgents, "B", "B", 36)
+	_ = f.SetColWidth(decisionSheetAgents, "C", "C", 28)
+
+	protection := &excelize.SheetProtectionOptions{
+		Password:            decisionSheetPassword,
+		SelectLockedCells:   true,
+		SelectUnlockedCells: true,
+	}
+	if err := f.ProtectSheet(decisionSheetCases, protection); err != nil {
+		f.Close()
+		return nil, err
+	}
+	if err := f.ProtectSheet(decisionSheetAgents, protection); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// ParseDecisionWorkbook lee la hoja Casos. Ignora el resto de columnas.
+func ParseDecisionWorkbook(r io.Reader) ([]DecisionSheetRow, error) {
+	f, err := excelize.OpenReader(r)
+	if err != nil {
+		return nil, &DecisionsFileError{Message: "Archivo Excel inválido."}
+	}
+	defer f.Close()
+
+	rows, err := f.GetRows(decisionSheetCases)
+	if err != nil || len(rows) == 0 {
+		return nil, &DecisionsFileError{Message: "No se encontró la hoja Casos."}
+	}
+
+	colCase, colStatus, colAgent, ok := decisionHeaderIndexes(rows[0])
+	if !ok {
+		return nil, &DecisionsFileError{Message: "Faltan las columnas ID caso, Estado o ID agente."}
+	}
+
+	parsed := make([]DecisionSheetRow, 0, len(rows)-1)
+	for i, row := range rows[1:] {
+		if decisionRowBlank(row) {
+			continue
+		}
+		parsed = append(parsed, DecisionSheetRow{
+			Row:     i + 2,
+			CaseID:  decisionCell(row, colCase),
+			Status:  decisionCell(row, colStatus),
+			AgentID: decisionCell(row, colAgent),
+		})
+		if len(parsed) > DecisionMaxRows {
+			return nil, &DecisionsFileError{Message: "El archivo supera las 5000 filas. Divida la importación."}
+		}
+	}
+	return parsed, nil
+}
+
+func decisionHeaderIndexes(header []string) (caseCol, statusCol, agentCol int, ok bool) {
+	caseCol, statusCol, agentCol = -1, -1, -1
+	for i, cell := range header {
+		switch foldDecisionKey(cell) {
+		case foldDecisionKey(decisionColCaseID):
+			caseCol = i
+		case foldDecisionKey(decisionColStatus):
+			statusCol = i
+		case foldDecisionKey(decisionColAgentID):
+			agentCol = i
+		}
+	}
+	if caseCol < 0 || statusCol < 0 || agentCol < 0 {
+		return 0, 0, 0, false
+	}
+	return caseCol, statusCol, agentCol, true
+}
+
+func decisionCell(row []string, idx int) string {
+	if idx < 0 || idx >= len(row) {
+		return ""
+	}
+	return strings.TrimSpace(row[idx])
+}
+
+func decisionRowBlank(row []string) bool {
+	for _, cell := range row {
+		if strings.TrimSpace(cell) != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// ClassifyDecisionRows contrasta el Excel con el estado actual. No escribe.
+func ClassifyDecisionRows(rows []DecisionSheetRow, current map[string]DecisionCurrent, agents map[string]DecisionAgent) DecisionPlan {
+	idCount := make(map[string]int, len(rows))
+	for _, row := range rows {
+		if id := strings.TrimSpace(row.CaseID); id != "" {
+			idCount[id]++
+		}
+	}
+
+	plan := DecisionPlan{Errors: []DecisionRowError{}}
+	for _, row := range rows {
+		change, skipped, message := classifyDecisionRow(row, idCount, current, agents)
+		switch {
+		case message != "":
+			plan.Errors = append(plan.Errors, DecisionRowError{
+				Row:     row.Row,
+				CaseID:  strings.TrimSpace(row.CaseID),
+				Message: message,
+			})
+		case skipped:
+			plan.Skipped++
+		case change != nil:
+			if change.StatusTo != "" {
+				plan.StatusChanges++
+				if change.StatusTo == "cd" {
+					plan.ClosingToCerrado++
+				}
+			}
+			if change.AgentTo != "" {
+				plan.AgentChanges++
+			}
+			plan.Changes = append(plan.Changes, *change)
+		}
+	}
+	plan.Valid = len(plan.Changes)
+	plan.ErrorCount = len(plan.Errors)
+	return plan
+}
+
+func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current map[string]DecisionCurrent, agents map[string]DecisionAgent) (*DecisionChange, bool, string) {
+	caseID := strings.TrimSpace(row.CaseID)
+	statusRaw := strings.TrimSpace(row.Status)
+	agentID := strings.TrimSpace(row.AgentID)
+
+	if caseID == "" {
+		return nil, false, "Falta el ID caso."
+	}
+	if idCount[caseID] > 1 {
+		return nil, false, "El ID caso está repetido en el archivo."
+	}
+	cur, found := current[caseID]
+	if !found {
+		return nil, false, "No se encontró el caso."
+	}
+	origin := normalizeStoredStatus(cur.Status)
+	if isWorkflowStatus(origin) {
+		return nil, false, "El caso está en Borrador, Iniciado o Terminado. Esos estados los cambia el formulario y no esta importación."
+	}
+	if statusRaw == "" {
+		return nil, false, "Falta el estado."
+	}
+	code, known := parseDecisionStatus(statusRaw)
+	if !known {
+		return nil, false, fmt.Sprintf("Estado no reconocido: %s.", statusRaw)
+	}
+	if isWorkflowStatus(code) {
+		return nil, false, "Borrador, Iniciado y Terminado no se pueden asignar desde este archivo."
+	}
+	if agentID == "" {
+		return nil, false, "Falta el ID agente. No se deja un caso sin agente."
+	}
+	agent, ok := agents[agentID]
+	if !ok || !agent.Active {
+		return nil, false, "El ID agente no corresponde a un agente activo."
+	}
+
+	statusChanges := code != origin
+	agentChanges := agentID != strings.TrimSpace(cur.AgentID)
+	if !statusChanges && !agentChanges {
+		return nil, true, ""
+	}
+
+	change := &DecisionChange{Row: row.Row, CaseID: caseID}
+	if statusChanges {
+		change.StatusFrom = origin
+		change.StatusTo = code
+	}
+	if agentChanges {
+		name := strings.TrimSpace(agent.FullName)
+		if name == "" {
+			name = agentID
+		}
+		change.AgentFrom = strings.TrimSpace(cur.AgentID)
+		change.AgentTo = agentID
+		change.AgentName = name
+		change.AgentTeam = agent.Team
+	}
+	return change, false, ""
+}
+
+func (p DecisionPlan) preview() DecisionPreview {
+	shown, count := capDecisionErrors(p.Errors)
+	return DecisionPreview{
+		AgentChanges:     p.AgentChanges,
+		StatusChanges:    p.StatusChanges,
+		ClosingToCerrado: p.ClosingToCerrado,
+		Skipped:          p.Skipped,
+		Valid:            p.Valid,
+		ErrorCount:       count,
+		Errors:           shown,
+	}
+}
+
+func capDecisionErrors(errs []DecisionRowError) ([]DecisionRowError, int) {
+	count := len(errs)
+	if errs == nil {
+		return []DecisionRowError{}, 0
+	}
+	if len(errs) > decisionErrorCap {
+		shown := make([]DecisionRowError, decisionErrorCap)
+		copy(shown, errs[:decisionErrorCap])
+		return shown, count
+	}
+	return errs, count
+}
+
+// parseDecisionBytes abre el xlsx ya cargado en memoria.
+func parseDecisionBytes(file []byte) ([]DecisionSheetRow, error) {
+	return ParseDecisionWorkbook(bytes.NewReader(file))
+}

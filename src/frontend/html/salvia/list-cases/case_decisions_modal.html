@@ -1,0 +1,80 @@
+{{ define "salvia/list-cases/case_decisions_modal.html" }}
+<link rel="stylesheet" href="/static/css/case-decisions-modal.css">
+
+<script type="text/x-template" id="tpl-case-decisions-modal">
+<div v-if="visible" class="cdm-backdrop" @click.self="onBackdropClick">
+    <div class="cdm-dialog" role="dialog" aria-modal="true" aria-labelledby="cdm-title">
+        <div class="cdm-header">
+            <h3 id="cdm-title" class="cdm-title">Importar decisiones</h3>
+            <button type="button" class="cdm-close" aria-label="Cerrar" :disabled="loading" @click="close">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <div class="cdm-body">
+            <p class="cdm-lead">
+                Suba el Excel descargado en esta pantalla. Solo se leen el estado y el ID del agente.
+                El resto de columnas sirve para reconocer el caso.
+            </p>
+
+            <label class="cdm-file">
+                <input
+                    type="file"
+                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    :disabled="loading"
+                    @change="onFileChange"
+                >
+                <span>${ file ? file.name : 'Elegir archivo .xlsx' }</span>
+            </label>
+
+            <p v-if="errorMessage" class="cdm-error">${ errorMessage }</p>
+
+            <div v-if="preview && !result" class="cdm-summary">
+                <p><strong>${ preview.valid }</strong> casos se actualizarían.</p>
+                <ul>
+                    <li>Cambian de agente: ${ preview.agentChanges }</li>
+                    <li>Cambian de estado: ${ preview.statusChanges }</li>
+                    <li>Sin cambios: ${ preview.skipped }</li>
+                    <li>Con error: ${ preview.errorCount }</li>
+                </ul>
+                <p v-if="preview.closingToCerrado > 0" class="cdm-warning">
+                    ${ preview.closingToCerrado } casos pasarán a Cerrado. Solo cambia la etiqueta:
+                    los seguimientos pendientes siguen abiertos y no se registra el motivo del cierre formal.
+                </p>
+            </div>
+
+            <div v-if="result" class="cdm-summary">
+                <p><strong>${ result.updated }</strong> casos actualizados.</p>
+                <p v-if="result.skipped">Sin cambios: ${ result.skipped }.</p>
+                <p v-if="result.errorCount">Filas no escritas: ${ result.errorCount }.</p>
+            </div>
+
+            <ul v-if="visibleErrors.length" class="cdm-errors">
+                <li v-for="item in visibleErrors" :key="item.row + '-' + item.message">
+                    Fila ${ item.row }${ item.idCaso ? ' (' + item.idCaso + ')' : '' }: ${ item.message }
+                </li>
+            </ul>
+            <p v-if="hiddenErrorCount > 0" class="cdm-more">Y ${ hiddenErrorCount } errores más.</p>
+        </div>
+
+        <div class="cdm-footer">
+            <button type="button" class="cdm-btn" :disabled="loading" @click="close">Cerrar</button>
+            <button
+                v-if="!result"
+                type="button"
+                class="cdm-btn"
+                :disabled="loading || !file"
+                @click="review"
+            >Revisar archivo</button>
+            <button
+                v-if="preview && !result"
+                type="button"
+                class="cdm-btn cdm-btn--primary"
+                :disabled="loading || !preview.valid"
+                @click="apply"
+            >Aplicar cambios</button>
+        </div>
+    </div>
+</div>
+</script>
+{{ end }}

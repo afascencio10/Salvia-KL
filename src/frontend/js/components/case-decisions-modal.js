@@ -1,0 +1,112 @@
+(function() {
+    var vueApp = (typeof app !== 'undefined') ? app : (typeof home !== 'undefined' ? home : null);
+    if (!vueApp) {
+        console.error('[case-decisions-modal] No se encontró app/home.');
+        return;
+    }
+
+    vueApp.component('case-decisions-modal', {
+        template: window.__caseDecisionsModalTpl || '#tpl-case-decisions-modal',
+        delimiters: ['${', '}'],
+        data: function() {
+            return {
+                visible: false,
+                file: null,
+                loading: false,
+                errorMessage: '',
+                preview: null,
+                result: null,
+            };
+        },
+        computed: {
+            errorSource: function() {
+                if (this.result && this.result.errors) {
+                    return this.result.errors;
+                }
+                if (this.preview && this.preview.errors) {
+                    return this.preview.errors;
+                }
+                return [];
+            },
+            visibleErrors: function() {
+                return this.errorSource.slice(0, 30);
+            },
+            hiddenErrorCount: function() {
+                var total = 0;
+                if (this.result && this.result.errorCount) {
+                    total = this.result.errorCount;
+                } else if (this.preview && this.preview.errorCount) {
+                    total = this.preview.errorCount;
+                }
+                return Math.max(0, total - this.visibleErrors.length);
+            },
+        },
+        methods: {
+            open: function() {
+                this.file = null;
+                this.loading = false;
+                this.errorMessage = '';
+                this.preview = null;
+                this.result = null;
+                this.visible = true;
+            },
+            close: function() {
+                if (this.loading) {
+                    return;
+                }
+                this.visible = false;
+            },
+            onBackdropClick: function() {
+                this.close();
+            },
+            onFileChange: function(event) {
+                var files = event.target.files;
+                this.file = files && files.length ? files[0] : null;
+                this.preview = null;
+                this.result = null;
+                this.errorMessage = '';
+            },
+            review: function() {
+                this.sendFile('/api/v1/cases/decisions/preview', false);
+            },
+            apply: function() {
+                this.sendFile('/api/v1/cases/decisions/apply', true);
+            },
+            sendFile: function(url, isApply) {
+                var self = this;
+                if (!self.file || self.loading) {
+                    return;
+                }
+                self.loading = true;
+                self.errorMessage = '';
+                var body = new FormData();
+                body.append('file', self.file);
+                fetch(url, { method: 'POST', body: body })
+                    .then(function(res) {
+                        return res.json().then(function(data) {
+                            return { ok: res.ok, data: data };
+                        });
+                    })
+                    .then(function(response) {
+                        self.loading = false;
+                        if (!response.ok) {
+                            self.errorMessage = (response.data && response.data.error) || 'No se pudo procesar el archivo.';
+                            return;
+                        }
+                        if (isApply) {
+                            self.result = response.data;
+                            if (response.data.updated > 0) {
+                                self.$emit('applied');
+                            }
+                            return;
+                        }
+                        self.preview = response.data;
+                    })
+                    .catch(function() {
+                        self.loading = false;
+                        self.errorMessage = 'No se pudo procesar el archivo.';
+                    });
+            },
+        },
+    });
+})();

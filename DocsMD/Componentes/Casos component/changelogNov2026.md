@@ -1,3 +1,21 @@
+## 2026-11-05 — Lista de casos: descargar e importar decisiones
+
+El supervisor (`sv`) puede descargar los casos que coinciden con los filtros actuales y volver a subir el Excel para cambiar el agente asignado o el estado. El componente expone `listQueryParams()` para armar esa descarga con los mismos query params del listado, sin página. Mis casos y los reportes no llaman ese método.
+
+El archivo admite hasta 5.000 filas. El estado se escribe como etiqueta administrativa: no ejecuta el cierre formal ni modifica seguimientos. Borrador, Iniciado y Terminado quedan fuera. Pasar a Cerrado no cierra los seguimientos pendientes. El agente se actualiza con la misma escritura de la reasignación masiva y tiene que ser un usuario activo.
+
+### Archivos modificados
+
+| Archivo | Cambio |
+|---|---|
+| `src/frontend/html/salvia/list-cases/list_cases.html` | Botones Descargar casos e Importar decisiones, solo `sv` |
+| `src/frontend/html/salvia/list-cases/case_decisions_modal.html` | Vista previa y confirmación de la importación |
+| `src/frontend/js/components/case-decisions-modal.js` | Preview y apply del Excel |
+| `src/frontend/js/components/casos-component.js` | `listQueryParams()` con los filtros actuales |
+| `src/salvia/controller/case_decisions_controller.go` | Export, preview y apply; solo rol `sv` |
+| `src/salvia/service/case_decisions_service.go` | Reasignación por fila y cambio de estado con timeline |
+| `src/internal/repository/case_decisions_repository.go` | Lectura con los mismos filtros del listado |
+
 ## 2026-11-04 — Lista de casos: filtros de fecha por rango
 
 Los filtros `fecha_registro` y `fecha_ultimo_seguimiento` dejan de ser un día exacto. Cada uno tiene Desde y Hasta. Con ambos extremos el listado usa `BETWEEN`; con uno solo, `>=` o `<=`. La columna «Último seguimiento ejecutado» no cambia.

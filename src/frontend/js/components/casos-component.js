@@ -11,6 +11,7 @@
  *   :buttons          Array<{ id, label }>               — botones de acción por fila
  *   :reasignacion     boolean                            — modo reasignación masiva
  *   :pageSize         number (opcional, default 20)     — registros por página; Lista de casos pasa 200
+ *   listQueryParams() string                          — query de los filtros actuales, sin página (descarga de decisiones)
  *
  * Emite:
  *   action-clicked    { buttonId, case }                 — botón de fila presionado
@@ -614,19 +615,20 @@
             this.fetchCases({ errorMessage: 'Error al recargar los casos' });
         },
 
-        fetchCases: function(options) {
-            options = options || {};
-            var self = this;
-            self.clearSelectedCases();
-            self.loading = true;
-            self.loadError = null;
+        listQueryParams: function() {
+            return this.buildListParams(false).toString();
+        },
 
+        buildListParams: function(includePage) {
+            var self = this;
             var params = new URLSearchParams({
-                sort:      self.sortBy,
-                order:     self.sortOrder,
-                page:      String(self.currentPage),
-                page_size: String(self.pageSize),
+                sort:  self.sortBy,
+                order: self.sortOrder,
             });
+            if (includePage) {
+                params.set('page', String(self.currentPage));
+                params.set('page_size', String(self.pageSize));
+            }
 
             if (self.agentId) {
                 params.set('filter_key', 'persona_asignada');
@@ -681,6 +683,18 @@
             if (search) {
                 params.set('search', search);
             }
+
+            return params;
+        },
+
+        fetchCases: function(options) {
+            options = options || {};
+            var self = this;
+            self.clearSelectedCases();
+            self.loading = true;
+            self.loadError = null;
+
+            var params = self.buildListParams(true);
 
             fetch(self.listEndpoint + '?' + params.toString())
                 .then(function(res) {
