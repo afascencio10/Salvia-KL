@@ -319,6 +319,9 @@ var PermissionsByRole map[string]map[string]bool = map[string]map[string]bool{
 	// ── Dashboard KPIs (Salvia_KPIs_v1) ──────────────────────────────────────
 	"get_kpis": {"sv": true, "ad": true},
 
+	// Reporte por agentes: matriz de casos por agente de seguimiento. Solo sv.
+	"get_reporte_agentes": {"sv": true},
+
 	// ── Historial de Remisiones (Atención Psicosocial) ─────────────────────
 	"get_historial_remisiones": {"sv": true},
 

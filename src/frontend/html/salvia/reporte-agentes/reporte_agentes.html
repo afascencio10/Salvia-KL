@@ -1,0 +1,236 @@
+<main class="salvia-main">
+<div class="container ra-page">
+    <link rel="stylesheet" href="/static/css/reporte-agentes.css">
+
+    <div class="welcome-section">
+        <div>
+            <h2><b>Reporte por agentes</b></h2>
+            <p class="text-muted mb-0">Casos asignados a cada agente de seguimiento, según la variable que elijas.</p>
+        </div>
+    </div>
+
+    <form class="ra-filters" @submit.prevent="aplicar">
+        <label class="ra-field">
+            <span class="ra-label">Variable de columnas</span>
+            <select class="ra-control" v-model="dimension">
+                <option value="estado_caso">Estado del caso</option>
+                <option value="riesgo">Nivel de riesgo</option>
+                <option value="seguimientos">Seguimientos ejecutados</option>
+                <option value="equipo">Equipo del caso</option>
+            </select>
+        </label>
+
+        <label class="ra-field">
+            <span class="ra-label">Estado del caso</span>
+            <select class="ra-control" v-model="estado">
+                <option value="">Todos</option>
+                <option value="ra">Activo</option>
+                <option value="is">Con novedad</option>
+                <option value="cd">Cerrado</option>
+                <option value="ex">Vencido</option>
+                <option value="r">Por aprobar</option>
+                <option value="fc">Recontacto</option>
+                <option value="bo">Borrador</option>
+                <option value="in">Iniciado</option>
+                <option value="te">Terminado</option>
+                <option value="c">Completado</option>
+                <option value="iv">Inválido</option>
+            </select>
+        </label>
+
+        <label class="ra-field">
+            <span class="ra-label">Nivel de riesgo</span>
+            <select class="ra-control" v-model="riesgo">
+                <option value="">Todos</option>
+                <option value="bajo">Bajo</option>
+                <option value="moderado">Moderado</option>
+                <option value="alto">Alto</option>
+                <option value="extremo">Extremo</option>
+            </select>
+        </label>
+
+        <label class="ra-field">
+            <span class="ra-label">Equipo</span>
+            <select class="ra-control" v-model="equipo">
+                <option value="">Todos</option>
+                <option value="Riesgo bajo">Equipo de seguimiento general</option>
+                <option value="Riesgo alto">Equipo de seguimiento de riesgo</option>
+                <option value="Hombres">Hombres</option>
+            </select>
+        </label>
+
+        <div class="ra-field ra-field--range">
+            <span class="ra-label">Fecha de registro</span>
+            <div class="ra-range">
+                <input class="ra-date" type="date" v-model="registroDesde" aria-label="Fecha de registro desde">
+                <input class="ra-date" type="date" v-model="registroHasta" aria-label="Fecha de registro hasta">
+            </div>
+        </div>
+
+        <div class="ra-field ra-field--range">
+            <span class="ra-label">Fecha último seguimiento</span>
+            <div class="ra-range">
+                <input class="ra-date" type="date" v-model="seguimientoDesde" aria-label="Fecha último seguimiento desde">
+                <input class="ra-date" type="date" v-model="seguimientoHasta" aria-label="Fecha último seguimiento hasta">
+            </div>
+        </div>
+
+        <button type="submit" class="ra-apply" :disabled="loading">Aplicar</button>
+    </form>
+
+    <p v-if="error" class="ra-error" role="alert">${ error }</p>
+
+    <div v-if="loading" class="ra-loading">
+        <span class="ra-spinner" aria-hidden="true"></span>
+        Cargando reporte…
+    </div>
+
+    <p v-else-if="loaded && rows.length === 0" class="ra-empty">No hay agentes de seguimiento activos.</p>
+
+    <div v-else-if="loaded" class="ra-table-scroll">
+        <table class="ra-table">
+            <thead>
+                <tr>
+                    <th class="ra-agent" scope="col">Agente</th>
+                    <th v-for="col in columns" :key="col.key" scope="col">${ col.label }</th>
+                    <th class="ra-total" scope="col">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="row in rows" :key="row.agentId">
+                    <th class="ra-agent" scope="row">
+                        <span class="ra-name">${ row.agentName }</span>
+                        <span v-if="teamLabel(row.team)" class="ra-team">${ teamLabel(row.team) }</span>
+                    </th>
+                    <td
+                        v-for="col in columns"
+                        :key="row.agentId + '-' + col.key"
+                        class="ra-num"
+                        :class="{ 'ra-zero': cellCount(row, col.key) === 0 }"
+                    >${ cellCount(row, col.key) }</td>
+                    <td class="ra-num ra-total">${ row.total }</td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th class="ra-agent" scope="row">Total</th>
+                    <td v-for="col in columns" :key="'total-' + col.key" class="ra-num">${ columnTotal(col.key) }</td>
+                    <td class="ra-num ra-total">${ grandTotal }</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <p v-if="loaded && casosSinAgenteActivo > 0" class="ra-note">
+        ${ casosSinAgenteActivo } casos del filtro no están asignados a un agente de seguimiento activo.
+    </p>
+</div>
+</main>
+
+{{ template "standard_scripts.html" . }}
+{{ template "overlay.html" . }}
+
+<script>
+    var home = Vue.createApp({
+        delimiters: ['${', '}'],
+        data: function() {
+            return {
+                windowTitle: {{.windowTitle}},
+                currentUser: "{{.currentUser}}",
+                currentRole: "{{.currentRole}}",
+                menu: {{.menu}},
+                dimension: 'estado_caso',
+                estado: '',
+                riesgo: '',
+                equipo: '',
+                registroDesde: '',
+                registroHasta: '',
+                seguimientoDesde: '',
+                seguimientoHasta: '',
+                columns: [],
+                rows: [],
+                columnTotals: {},
+                grandTotal: 0,
+                casosSinAgenteActivo: 0,
+                loading: false,
+                loaded: false,
+                error: '',
+            };
+        },
+        mounted: function() {
+            document.title = {{.windowTitle}};
+            document.getElementById('app').style.display = 'block';
+            this.aplicar();
+        },
+        methods: {
+            teamLabel: function(team) {
+                var t = (team || '').trim();
+                if (!t) return '';
+                var map = {
+                    'riesgo bajo': 'Equipo de seguimiento general',
+                    'riesgo alto': 'Equipo de seguimiento de riesgo',
+                };
+                return map[t.toLowerCase()] || t;
+            },
+            cellCount: function(row, key) {
+                if (!row || !row.counts) return 0;
+                var n = row.counts[key];
+                return typeof n === 'number' ? n : 0;
+            },
+            columnTotal: function(key) {
+                var n = this.columnTotals[key];
+                return typeof n === 'number' ? n : 0;
+            },
+            aplicar: function() {
+                var self = this;
+                self.loading = true;
+                self.loaded = false;
+                self.error = '';
+                var params = new URLSearchParams();
+                params.set('dimension', self.dimension || 'estado_caso');
+                if (self.estado) params.set('filter_estado_caso', self.estado);
+                if (self.riesgo) params.set('filter_riesgo', self.riesgo);
+                if (self.equipo) params.set('filter_equipo', self.equipo);
+                if (self.registroDesde) params.set('filter_fecha_registro_desde', self.registroDesde);
+                if (self.registroHasta) params.set('filter_fecha_registro_hasta', self.registroHasta);
+                if (self.seguimientoDesde) params.set('filter_fecha_ultimo_seguimiento_desde', self.seguimientoDesde);
+                if (self.seguimientoHasta) params.set('filter_fecha_ultimo_seguimiento_hasta', self.seguimientoHasta);
+
+                fetch('/api/v1/reporte-agentes?' + params.toString())
+                    .then(function(res) {
+                        if (res.status === 401) {
+                            throw new Error('No tienes permiso para ver este reporte.');
+                        }
+                        if (!res.ok) {
+                            throw new Error('No se pudo cargar el reporte.');
+                        }
+                        return res.json();
+                    })
+                    .then(function(data) {
+                        self.columns = data.columns || [];
+                        self.rows = data.rows || [];
+                        self.columnTotals = data.columnTotals || {};
+                        self.grandTotal = data.grandTotal || 0;
+                        self.casosSinAgenteActivo = data.casosSinAgenteActivo || 0;
+                        self.loaded = true;
+                        self.loading = false;
+                    })
+                    .catch(function(err) {
+                        self.columns = [];
+                        self.rows = [];
+                        self.columnTotals = {};
+                        self.grandTotal = 0;
+                        self.casosSinAgenteActivo = 0;
+                        self.loaded = false;
+                        self.loading = false;
+                        self.error = (err && err.message) ? err.message : 'No se pudo cargar el reporte.';
+                    });
+            },
+            logout: function() {
+                logout("/seguridad/logout");
+            },
+        },
+    });
+
+    home.mount("#app");
+</script>

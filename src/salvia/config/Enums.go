@@ -9,6 +9,7 @@ var HTML_Templates map[string]string = map[string]string{
 	"get_my_follow_ups":            "get_my_follow_ups.html",
 	"get_my_cases":                 "get_my_cases.html",
 	"list_cases":                   "list_cases.html",
+	"reporte_agentes":              "reporte_agentes.html",
 	"list_reportes":                "list_reportes.html",
 	"registro_v3":                  "registro_v3.html",
 	"get_my_reportes":              "get_my_reportes.html",

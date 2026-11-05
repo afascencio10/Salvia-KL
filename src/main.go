@@ -315,6 +315,7 @@ func main() {
 	caseInfoSvc := service.NewCaseInfoService(caseInfoRepo)
 	reportSvc := service.NewReportService(reportRepo)
 	casesListSvc := service.NewCasesListService(casesListRepo)
+	agentReportSvc := service.NewAgentReportService(casesListRepo)
 	casesReassignSvc := service.NewCasesReassignService(casesReassignRepo, caseTimelineRepo, appLogRepo, gormDB)
 	agentsSearchSvc := service.NewAgentsSearchService(agentLightRepo)
 	psychosocialSupportSvc := service.NewPsychosocialSupportService(psRepo)
@@ -398,6 +399,7 @@ func main() {
 
 	entityBranchAPICtrl := salvia_ctrl.NewEntityBranchAPIController(gormDB)
 	casesListCtrl := salvia_ctrl.NewCasesListController(casesListSvc)
+	agentReportCtrl := salvia_ctrl.NewAgentReportController(agentReportSvc)
 	casesReassignCtrl := salvia_ctrl.NewCasesReassignController(casesReassignSvc)
 	agentsSearchCtrl := salvia_ctrl.NewAgentsSearchController(agentsSearchSvc)
 	psychosocialSupportManualCtrl := salvia_ctrl.NewPsychosocialSupportGinController(psychosocialSupportSvc, victimCaseLightRepo, caseTaskRepo)
@@ -462,6 +464,7 @@ func main() {
 	locationCtrl.RegisterRoutes(api)
 	directoryCtrl.RegisterRoutes(api)
 	casesListCtrl.RegisterRoutes(api)
+	agentReportCtrl.RegisterRoutes(api)
 	casesReassignCtrl.RegisterRoutes(api)
 	agentsSearchCtrl.RegisterRoutes(api)
 	psychosocialSupportManualCtrl.RegisterRoutes(api)

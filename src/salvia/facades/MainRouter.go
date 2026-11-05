@@ -223,6 +223,11 @@ func StartRouter(router *gin.Engine) {
 		secRouter.GET("/lista-casos", ListCasesGET)
 
 		/*
+			Reporte por agentes (solo sv)
+		*/
+		secRouter.GET("/reporte-agentes", ReporteAgentesGET)
+
+		/*
 			Gestión de reportes (FigJam l25jrzyf) — Listado Reportes / Mis Reportes
 		*/
 		secRouter.GET("/reportes", ListReportsGET)

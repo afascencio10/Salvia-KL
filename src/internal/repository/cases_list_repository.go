@@ -48,9 +48,45 @@ type CasesListResult struct {
 	PageSize int
 }
 
-// CasesListRepository acceso a datos para GET /api/v1/cases/list.
+// CasesListRepository acceso a datos para GET /api/v1/cases/list
+// y para la matriz de GET /api/v1/reporte-agentes.
 type CasesListRepository interface {
 	List(ctx context.Context, filters CasesListFilters) (CasesListResult, error)
+	AggregateByAgent(ctx context.Context, filters AgentReportFilters) (AgentReportAggregate, error)
+}
+
+// AgentReportFilters acota los casos de la matriz y elige el cubo de las columnas.
+// Los filtros se traducen con buildCasesListWhere, igual que Lista de casos.
+type AgentReportFilters struct {
+	Dimension                         string
+	FilterRiesgo                      string
+	FilterEquipo                      string
+	FilterEstadoCaso                  string
+	FilterFechaRegistroDesde          string
+	FilterFechaRegistroHasta          string
+	FilterFechaUltimoSeguimientoDesde string
+	FilterFechaUltimoSeguimientoHasta string
+}
+
+// AgentReportAgent agente de seguimiento activo (rol ro, status e).
+type AgentReportAgent struct {
+	AgentID   string
+	AgentName string
+	Team      string
+}
+
+// AgentReportCount casos de un agente en un cubo de la variable elegida.
+type AgentReportCount struct {
+	AgentID string
+	Bucket  string
+	Count   int64
+}
+
+// AgentReportAggregate filas de agentes, conteos por cubo y casos fuera de un ro activo.
+type AgentReportAggregate struct {
+	Agents               []AgentReportAgent
+	Counts               []AgentReportCount
+	CasosSinAgenteActivo int64
 }
 
 type casesListRepository struct {
