@@ -154,7 +154,15 @@ type CaseTaskServiceDeps struct {
 	EntityLetterRepo repository.EntityLetterRepository
 	EntityCaseSvc    EntityCaseService
 	MechanismRepo    repository.CaseArticulatingMechanismRepository
-	DB               *gorm.DB
+	// MechanismSvc reutiliza la lógica probada de escalamiento al mecanismo
+	// articulador (validación de scope/ubicación/usuario mc + creación del
+	// CaseArticulatingMechanism + timeline) para que la decisión
+	// "mecanismo_articulador" del comité cree el mismo registro que el flujo
+	// dedicado (case-mecanismos.js → POST /casos/:id/mecanismos). Se inyecta el
+	// servicio ya construido en main.go (sin ciclo: el mechanismSvc no depende
+	// de caseTaskService).
+	MechanismSvc CaseArticulatingMechanismService
+	DB           *gorm.DB
 }
 
 type caseTaskService struct {
@@ -165,6 +173,7 @@ type caseTaskService struct {
 	entityLetterRepo repository.EntityLetterRepository
 	entityCaseSvc    EntityCaseService
 	mechanismRepo    repository.CaseArticulatingMechanismRepository
+	mechanismSvc     CaseArticulatingMechanismService
 	db               *gorm.DB
 }
 
@@ -177,6 +186,7 @@ func NewCaseTaskService(deps CaseTaskServiceDeps) CaseTaskService {
 		entityLetterRepo: deps.EntityLetterRepo,
 		entityCaseSvc:    deps.EntityCaseSvc,
 		mechanismRepo:    deps.MechanismRepo,
+		mechanismSvc:     deps.MechanismSvc,
 		db:               deps.DB,
 	}
 }
@@ -2520,6 +2530,24 @@ func (s *caseTaskService) CompleteWithFormData(ctx context.Context, id string, u
 		go s.sideEffectsGestionLlamada(context.Background(), task, fd, userId, now)
 
 	case "comite_caso":
+		// FIABILIDAD (decisión "mecanismo_articulador"): enrutar el caso al
+		// mecanismo articulador es una acción crítica ("enviar al mecanismo"). Si
+		// se hiciera dentro de la goroutine fire-and-forget de
+		// sideEffectsComiteCaso y el Create fallara (p. ej. usuario mc inválido o
+		// fuera de la geografía), el usuario vería "tarea completada" pero el caso
+		// NO quedaría enrutado. Por eso, cuando el comité marca
+		// "mecanismo_articulador", creamos el CaseArticulatingMechanism de forma
+		// SÍNCRONA ANTES de marcar la tarea Done: si falla, devolvemos el error al
+		// controller (que lo propaga al modal) y la tarea queda intacta. El resto
+		// de efectos (enlace, oficio, recomendaciones, timeline genérico) siguen
+		// siendo best-effort en la goroutine, y sideEffectsComiteCaso ya no vuelve
+		// a crear el mecanismo (evitamos duplicar el registro y su timeline).
+		if comiteDecisiones(fd)["mecanismo_articulador"] {
+			if _, err := s.createMecanismoFromComite(ctx, task, fd, userId); err != nil {
+				return nil, err
+			}
+		}
+
 		// La tarea comite_caso nace en el pool del Equipo Técnico (assigned_user_id
 		// vacío). Al completarla, el integrante 'te' que la gestionó la "reclama":
 		// se registra su icode en assigned_user_id para dejar constancia de quién la
@@ -3528,8 +3556,64 @@ func (s *caseTaskService) sideEffectsGestionLlamada(ctx context.Context, task *m
 	}
 }
 
+// comiteDecisiones devuelve el conjunto de decisiones marcadas en el form_data
+// del comité (fd["decisiones"] es un []string serializado como []interface{}).
+func comiteDecisiones(fd map[string]interface{}) map[string]bool {
+	out := map[string]bool{}
+	decisiones, _ := fd["decisiones"].([]interface{})
+	for _, d := range decisiones {
+		if s, ok := d.(string); ok {
+			out[strings.TrimSpace(s)] = true
+		}
+	}
+	return out
+}
+
+// createMecanismoFromComite crea el CaseArticulatingMechanism cuando el comité
+// marca la decisión "mecanismo_articulador", reutilizando la misma lógica
+// probada del flujo dedicado (CaseArticulatingMechanismService.Create: valida
+// scope/ubicación y que el usuario mc pertenezca a la geografía, crea el
+// registro active + el evento de timeline de escalamiento). Se llama de forma
+// SÍNCRONA desde CompleteWithFormData, antes de marcar la tarea Done, para que
+// cualquier error de validación (usuario mc faltante o fuera de la geografía,
+// ubicación incompleta, etc.) llegue al usuario y la tarea NO quede completada
+// si el caso no se pudo enrutar. Las claves leídas de fd son EXACTAMENTE las que
+// envía el modal (case-task-modal.js): nivelMecanismo (scope), assignedUserId,
+// departmentId, cityId, townCode, salviaCommitment.
+func (s *caseTaskService) createMecanismoFromComite(ctx context.Context, task *models.CaseTask, fd map[string]interface{}, userId string) (*models.CaseArticulatingMechanism, error) {
+	if s.mechanismSvc == nil {
+		return nil, fmt.Errorf("CompleteWithFormData: servicio de mecanismo no disponible")
+	}
+	scope, _ := fd["nivelMecanismo"].(string)
+	assignedUserID, _ := fd["assignedUserId"].(string)
+	departmentID, _ := fd["departmentId"].(string)
+	cityID, _ := fd["cityId"].(string)
+	townCode, _ := fd["townCode"].(string)
+	salviaCommitment, _ := fd["salviaCommitment"].(string)
+
+	input := CreateArticulatingMechanismInput{
+		CaseID:           task.CaseID,
+		Scope:            scope,
+		AssignedUserID:   assignedUserID,
+		DepartmentID:     departmentID,
+		CityID:           cityID,
+		TownCode:         townCode,
+		SalviaCommitment: salviaCommitment,
+		CreatedByID:      userId,
+	}
+	row, err := s.mechanismSvc.Create(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	return row, nil
+}
+
 // sideEffectsComiteCaso ejecuta los efectos de lado de una tarea comite_caso
 // de forma asíncrona (fire-and-forget). Los errores se loguean pero no abortan.
+// NOTA: la decisión "mecanismo_articulador" NO se procesa aquí: se crea de forma
+// síncrona en CompleteWithFormData (ver createMecanismoFromComite) para que el
+// error de escalamiento llegue al usuario; aquí solo se registra en el default
+// que ya fue atendido para no perderla en silencio.
 func (s *caseTaskService) sideEffectsComiteCaso(ctx context.Context, task *models.CaseTask, fd map[string]interface{}, userId string, now time.Time) {
 	decisiones, _ := fd["decisiones"].([]interface{})
 
@@ -3616,6 +3700,52 @@ func (s *caseTaskService) sideEffectsComiteCaso(ctx context.Context, task *model
 			}
 			if err := s.repo.Create(ctx, newTask); err != nil {
 				log.Printf("[CaseTaskService] WARN: comite_caso no pudo crear task proyectar_oficio para tarea %s: %v", task.ID, err)
+			}
+
+		case "recomendaciones_agente":
+			// Opción 2 (visible, NO accionable): el texto ya queda guardado en
+			// form_data.recomendacionesAgente (lo persiste CompleteWithFormData, igual
+			// que el análisis de la mesa técnica) y el detalle del caso lo lee de ahí.
+			// Aquí solo dejamos rastro en el timeline con el contenido; NO se crea
+			// ninguna case_task nueva. Si no hay texto, no se registra nada.
+			texto, _ := fd["recomendacionesAgente"].(string)
+			texto = strings.TrimSpace(texto)
+			if texto == "" {
+				log.Printf("[CaseTaskService] WARN: comite_caso recomendaciones_agente sin texto para tarea %s", task.ID)
+				break
+			}
+			recBarrierID := ""
+			if task.BarrierID != nil {
+				recBarrierID = *task.BarrierID
+			}
+			recEvent := &models.CaseTimelineEvent{
+				CaseID:      task.CaseID,
+				Category:    models.TimelineCategoryGeneral,
+				Type:        "Recomendaciones al agente",
+				EventType:   "COMITE_CASO",
+				Icon:        "users",
+				Color:       models.TimelineColorPurple,
+				Date:        now,
+				Description: texto,
+				EventUserID: userId,
+				BarrierID:   recBarrierID,
+				TaskID:      task.ID,
+			}
+			if err := s.timelineRepo.Create(ctx, recEvent); err != nil {
+				log.Printf("[CaseTaskService] WARN: comite_caso no pudo crear timeline event de recomendaciones para case %s: %v", task.CaseID, err)
+			}
+
+		case "mecanismo_articulador":
+			// Ya se procesó de forma SÍNCRONA en CompleteWithFormData
+			// (createMecanismoFromComite creó el CaseArticulatingMechanism y su
+			// evento de timeline de escalamiento). No se repite aquí para no
+			// duplicar el registro ni el evento.
+
+		default:
+			// Decisión no manejada: la dejamos registrada en WARN para que futuras
+			// decisiones del comité no se pierdan en silencio.
+			if decision != "" {
+				log.Printf("[CaseTaskService] WARN: comite_caso decisión no manejada '%s' para tarea %s", decision, task.ID)
 			}
 		}
 	}

@@ -429,11 +429,29 @@ app.component('case-task-history', {
                         <label class="cth-field-label">Nivel del mecanismo</label>
                         <div class="cth-field-value">\${ tarea.formData.nivelMecanismoTexto || tarea.formData.nivelMecanismo }</div>
                     </div>
+                    <div class="cth-field" v-if="tarea.formData.assignedUserNombre">
+                        <label class="cth-field-label">Mecanismo destino</label>
+                        <div class="cth-field-value">\${ tarea.formData.assignedUserNombre }</div>
+                    </div>
+                    <div class="cth-field" v-if="tarea.formData.departmentNombre || tarea.formData.cityNombre || tarea.formData.townNombre">
+                        <label class="cth-field-label">Ubicación del mecanismo</label>
+                        <div class="cth-field-value">\${ [tarea.formData.townNombre, tarea.formData.cityNombre, tarea.formData.departmentNombre].filter(Boolean).join(', ') }</div>
+                    </div>
+                    <div class="cth-field" v-if="tarea.formData.salviaCommitment">
+                        <label class="cth-field-label">Compromiso de Salvia</label>
+                        <div class="cth-field-value">\${ tarea.formData.salviaCommitment }</div>
+                    </div>
                 </template>
                 <template v-if="tarea.formData.gestionaOficioTexto">
                     <div class="cth-field">
                         <label class="cth-field-label">Gestión del oficio</label>
                         <div class="cth-field-value">\${ tarea.formData.gestionaOficioTexto }</div>
+                    </div>
+                </template>
+                <template v-if="tarea.formData.recomendacionesAgente">
+                    <div class="cth-field">
+                        <label class="cth-field-label">Recomendaciones al agente</label>
+                        <div class="cth-field-value">\${ tarea.formData.recomendacionesAgente }</div>
                     </div>
                 </template>
             </template>

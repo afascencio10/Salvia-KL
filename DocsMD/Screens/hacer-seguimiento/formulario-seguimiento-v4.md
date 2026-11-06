@@ -42,7 +42,7 @@ El formulario nuevo es otro registro.
 | Seed | `src/internal/seed/seguimiento_v4_form.sql`, generado por `scripts/gen_seguimiento_v4_seed.js` |
 | Arranque | `seed.EnsureSeguimientoV4Form` lo crea si falta. Si la descripción no es la de esta versión, reemplaza la definición. Si ya coincide, no lo reescribe. Si el formulario tiene envíos, el reemplazo aborta. `seed.EnsureSeguimientoV4Medidas` agrega la sección de medidas cuando el formulario ya existe y la sección todavía no está, sin borrar envíos. `seed.EnsureSeguimientoV4RiesgoInminente` agrega la pregunta de riesgo inminente si falta |
 
-Completarlo no crea barreras, entidades, remisiones ni cambia el riesgo. Ese id no está en `OnEndFormSubmission`, así que el guardado deja solo las respuestas.
+Al completar todas las secciones visibles, `OnEndFormSubmission` llama a `completeFollowUpV4`. Qué pregunta crea qué registro está en [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md). Guardar una sección intermedia solo persiste respuestas.
 
 Son seis secciones: Valoración del riesgo, Seguimiento a medidas de emergencia, Seguimiento a entidades, Identificación de entidades, Seguimiento al plan de acción y Conclusión del ciclo de atención. Las listas cerradas están en `salvia.option`. Departamento, municipio, ciudad, entidad, obligaciones, entidades del caso y barreras de la entidad no tienen opciones fijas: la pantalla las entrega por `state_options_path` o por `state_items`.
 

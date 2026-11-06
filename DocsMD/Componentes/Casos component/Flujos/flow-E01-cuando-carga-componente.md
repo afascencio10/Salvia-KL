@@ -11,6 +11,8 @@ INPUT: {
   hiddenColumns:   columnas ocultas → prop :hiddenColumns (Array<string>) del padre (opcional)
   buttons:         botones de fila  → prop :buttons (Array<{ id, label }>) del padre
   reasignacion:    modo reasignación → prop :reasignacion (Boolean) del padre (opcional, default false)
+  pageSize:        registros/página → prop :pageSize (Number) del padre (opcional, default 20)
+                                      Lista de casos pasa 200; el resto de pantallas no lo pasa
 }
 
 
@@ -26,7 +28,7 @@ PASO 1 — Inicializar estado interno del componente
   sortBy         = "registration_date"        // criterio de orden por defecto
   sortOrder      = "desc"
   currentPage    = 1
-  pageSize       = 20                         // registros por página
+  pageSize       = prop pageSize || 20        // Lista de casos: 200; demás pantallas: 20
   totalCases     = 0
   cases          = []
   loading        = true
@@ -364,7 +366,7 @@ PASO 9 — Construir y retornar response
 | Códigos de estado fuera del mapa labelEstado (¿mostrar "—" o el código?)                                  | PASO 4, E-13  |
 | ¿Incluir más códigos en el filtro además de ra/is/cd/ex/r/fc? (p. ej. vacío, legacy)                      | E-13          |
 | Valores exactos del enum riskStatus en follow_up_v2 (¿'alto','medio','bajo'?)                              | PASO 6, 9     |
-| Tamaño de página por defecto: ¿20 registros es correcto?                                                   | PASO 1, 8     |
+| Tamaño de página por defecto: 20. Lista de casos pasa `:page-size="200"` (2026-11-04).                     | PASO 1, 8     |
 | ¿El campo agent_id en victim_case puede ser NULL? Si es NULL, el caso no tiene agente asignado             | PASO 5, 6     |
 | Key de columna barreras: ¿`barriers`? Label: "Barreras". ¿Celda vacía sin OPEN o mostrar "—"?            | PASO 4        |
 | Mapeo sector BD → etiqueta UI (salud→Salud, proteccion→Protección, … form-barreras-repeater Q1)          | PASO 4, 9     |

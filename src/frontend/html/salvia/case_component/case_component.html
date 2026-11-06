@@ -100,6 +100,35 @@
                         </div>
                     </template>
 
+                    <!-- Date range (desde/hasta; E-17). Solo se pinta si el padre lo declara. -->
+                    <template v-else-if="filter.type === 'date'">
+                        <div class="cc-filter-dropdown">
+                            <label class="cc-filter-label">${ filter.label }</label>
+                            <div class="cc-date-range">
+                                <label class="cc-date-bound">
+                                    <span class="cc-date-bound-label">Desde</span>
+                                    <input
+                                        type="date"
+                                        class="cc-date-input"
+                                        :class="{ 'cc-date-input--active': !!dateFilterValue(filter.key, 'desde') }"
+                                        :value="dateFilterValue(filter.key, 'desde')"
+                                        @change="setDateFilter(filter.key, 'desde', $event.target.value)"
+                                    />
+                                </label>
+                                <label class="cc-date-bound">
+                                    <span class="cc-date-bound-label">Hasta</span>
+                                    <input
+                                        type="date"
+                                        class="cc-date-input"
+                                        :class="{ 'cc-date-input--active': !!dateFilterValue(filter.key, 'hasta') }"
+                                        :value="dateFilterValue(filter.key, 'hasta')"
+                                        @change="setDateFilter(filter.key, 'hasta', $event.target.value)"
+                                    />
+                                </label>
+                            </div>
+                        </div>
+                    </template>
+
                     <!-- Search -->
                     <template v-else-if="filter.type === 'search'">
                         <div class="cc-search-filter">
@@ -310,6 +339,14 @@
                                 <td v-else-if="col.key === 'next_follow_up_date'" class="cc-cell-follow-up">
                                     <span v-if="caseObj.nextFollowUpDate" class="cc-follow-up-date">
                                         ${ formatScheduledDate(caseObj.nextFollowUpDate) }
+                                    </span>
+                                    <span v-else class="cc-follow-up-none">—</span>
+                                </td>
+
+                                <!-- last_executed_follow_up -->
+                                <td v-else-if="col.key === 'last_executed_follow_up'" class="cc-cell-follow-up">
+                                    <span v-if="caseObj.lastExecutedFollowUpDateCO" class="cc-follow-up-date">
+                                        ${ formatFechaCO(caseObj.lastExecutedFollowUpDateCO) }
                                     </span>
                                     <span v-else class="cc-follow-up-none">—</span>
                                 </td>

@@ -25,6 +25,7 @@
 | [`form-seguimiento-data.md`](form-seguimiento-data.md) | Datos y estructura del formulario dinámico de seguimiento (desactualizado respecto a la BD) |
 | [`reporte-formulario-actual.md`](reporte-formulario-actual.md) | Reporte de lo que el formulario hace hoy: preguntas visibles, render y registros que crea al completar |
 | [`formulario-seguimiento-v4.md`](formulario-seguimiento-v4.md) | Nueva versión (Excel V.4), revisiones del prototipo y formulario sembrado `c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f` |
+| [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md) | Pregunta, respuesta y registro que crea el formulario vigente y el V.4 al completar |
 
 ### Resumen de eventos
 

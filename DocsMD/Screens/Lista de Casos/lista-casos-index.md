@@ -50,7 +50,7 @@ victim_case.victim_case_victim_town_code → town → city
 |---|---|---|---|
 | E01 | Cuando carga la pantalla | Lifecycle | [flow-E01-cuando-carga-pantalla.md](./Flujos/flow-E01-cuando-carga-pantalla.md) |
 
-Los filtros, paginación, búsqueda y acciones de fila viven en el componente (E-01, E-03–E-16, E-05).
+Los filtros, paginación, búsqueda y acciones de fila viven en el componente (E-01, E-03–E-17, E-05). Esta pantalla pide **200** registros por página (`:page-size="200"`). También declara los filtros por rango `fecha_registro` y `fecha_ultimo_seguimiento` (desde/hasta), y la columna «Último seguimiento ejecutado». Mis casos no pasa el tamaño de página ni esos filtros, y sigue en 20.
 
 ---
 

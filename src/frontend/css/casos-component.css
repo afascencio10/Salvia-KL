@@ -249,6 +249,48 @@
     font-weight: 600;
 }
 
+.cc-date-range {
+    display: flex;
+    gap: 8px;
+}
+
+.cc-date-bound {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.cc-date-bound-label {
+    font-size: 0.72rem;
+    color: #666;
+    font-family: 'Nunito Sans', sans-serif;
+}
+
+.cc-date-input {
+    padding: 6px 10px;
+    border: 1.5px solid #d1c4e9;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 0.82rem;
+    font-family: 'Nunito Sans', sans-serif;
+    color: #444;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    min-width: 0;
+}
+
+.cc-date-input:focus {
+    outline: none;
+    border-color: #5106A7;
+}
+
+.cc-date-input--active {
+    border-color: #5106A7;
+    color: #5106A7;
+    font-weight: 600;
+}
+
 /* ---- Sort selector ---- */
 .cc-sort-selector {
     display: flex;
@@ -1022,6 +1064,13 @@
     background: #dbeafe;
     color: #1d4ed8;
     border-color: #93c5fd;
+}
+
+/* borrador_iniciado */
+.cc-report-status-borrador_iniciado {
+    background: #fef3c7;
+    color: #b45309;
+    border-color: #fcd34d;
 }
 
 /* cerrado_valido */

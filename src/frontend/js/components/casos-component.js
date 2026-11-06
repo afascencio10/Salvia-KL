@@ -10,6 +10,8 @@
  *   :hiddenColumns    Array<string>                      — keys de columnas a ocultar
  *   :buttons          Array<{ id, label }>               — botones de acción por fila
  *   :reasignacion     boolean                            — modo reasignación masiva
+ *   :pageSize         number (opcional, default 20)     — registros por página; Lista de casos pasa 200
+ *   listQueryParams() string                          — query de los filtros actuales, sin página (descarga de decisiones)
  *
  * Emite:
  *   action-clicked    { buttonId, case }                 — botón de fila presionado
@@ -23,6 +25,7 @@
  *   E-12  setDropdownFilter — filtro dropdown seguimientos ejecutados 0–10 (combinable)
  *   E-13  setDropdownFilter — filtro dropdown estado del caso (combinable)
  *   E-16  setDropdownFilter — filtro dropdown barreras activas (combinable)
+ *   E-17  setDateFilter     — rango desde/hasta (fecha de registro / último seguimiento)
  *   E-03  onSearchInput   — búsqueda con debounce
  *   E-04  onSortChange    — cambio de ordenamiento
  *   E-05  emitActionClicked
@@ -53,6 +56,7 @@
         hiddenColumns:    { type: Array,   default: function() { return []; } },
         buttons:          { type: Array,   default: function() { return []; } },
         reasignacion:     { type: Boolean, default: false },
+        pageSize:         { type: Number,  default: 20 },
         // listEndpoint / sortOptions — extensión para Gestión de reportes (2026-10-12).
         // Default preserva el comportamiento actual para los 3 consumidores existentes
         // (get_my_cases.html, list_cases.html, case_component.html).
@@ -69,11 +73,11 @@
             activeFilter:    null,
             activeChipKey:   null,
             activeDropdowns:   {}, // { riesgo: 'alto', seguimientos_ejecutados: '2', ... } — combinables
+            activeDates:       {}, // { fecha_registro: { desde, hasta }, ... } — E-17, combinables
             searchText:    '',
             sortBy:        'registration_date',
             sortOrder:     'desc',
             currentPage:   1,
-            pageSize:      20,
             totalCases:    0,
             cases:         [],
             loading:       true,
@@ -611,19 +615,20 @@
             this.fetchCases({ errorMessage: 'Error al recargar los casos' });
         },
 
-        fetchCases: function(options) {
-            options = options || {};
-            var self = this;
-            self.clearSelectedCases();
-            self.loading = true;
-            self.loadError = null;
+        listQueryParams: function() {
+            return this.buildListParams(false).toString();
+        },
 
+        buildListParams: function(includePage) {
+            var self = this;
             var params = new URLSearchParams({
-                sort:      self.sortBy,
-                order:     self.sortOrder,
-                page:      String(self.currentPage),
-                page_size: String(self.pageSize),
+                sort:  self.sortBy,
+                order: self.sortOrder,
             });
+            if (includePage) {
+                params.set('page', String(self.currentPage));
+                params.set('page_size', String(self.pageSize));
+            }
 
             if (self.agentId) {
                 params.set('filter_key', 'persona_asignada');
@@ -660,10 +665,36 @@
                 params.set('filter_' + dk, val);
             });
 
+            var dateParamKeys = ['fecha_registro', 'fecha_ultimo_seguimiento'];
+            dateParamKeys.forEach(function(dk) {
+                var range = self.activeDates[dk];
+                if (!range) {
+                    return;
+                }
+                if (range.desde && /^\d{4}-\d{2}-\d{2}$/.test(range.desde)) {
+                    params.set('filter_' + dk + '_desde', range.desde);
+                }
+                if (range.hasta && /^\d{4}-\d{2}-\d{2}$/.test(range.hasta)) {
+                    params.set('filter_' + dk + '_hasta', range.hasta);
+                }
+            });
+
             var search = (self.searchText || '').trim();
             if (search) {
                 params.set('search', search);
             }
+
+            return params;
+        },
+
+        fetchCases: function(options) {
+            options = options || {};
+            var self = this;
+            self.clearSelectedCases();
+            self.loading = true;
+            self.loadError = null;
+
+            var params = self.buildListParams(true);
 
             fetch(self.listEndpoint + '?' + params.toString())
                 .then(function(res) {
@@ -770,6 +801,50 @@
             return this.activeDropdowns[filterKey] || '';
         },
 
+        dateFilterValue: function(filterKey, bound) {
+            var range = this.activeDates[filterKey];
+            if (!range) {
+                return '';
+            }
+            return range[bound] || '';
+        },
+
+        // E-17 — Rango desde/hasta (fecha de registro, último seguimiento ejecutado).
+        // Vacío quita ese extremo. Combinable con chip, dropdowns y el otro date.
+        setDateFilter: function(key, bound, value) {
+            if (bound !== 'desde' && bound !== 'hasta') {
+                return;
+            }
+            value = (value || '').trim();
+            if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                return;
+            }
+
+            var current = this.activeDates[key] || { desde: '', hasta: '' };
+            if ((current[bound] || '') === value) {
+                return;
+            }
+
+            var nextRange = {
+                desde: current.desde || '',
+                hasta: current.hasta || '',
+            };
+            nextRange[bound] = value;
+
+            var next = Object.assign({}, this.activeDates);
+            if (!nextRange.desde && !nextRange.hasta) {
+                delete next[key];
+            } else {
+                next[key] = nextRange;
+            }
+            this.activeDates = next;
+
+            this.searchText = '';
+            this.currentPage = 1;
+            this.cases = [];
+            this.fetchCases({ errorMessage: 'Error al aplicar el filtro' });
+        },
+
         ownerFullName: function(caseObj) {
             if (!caseObj.ownerNames) return '—';
             return (caseObj.ownerNames + ' ' + (caseObj.ownerLastNames || '')).trim();
@@ -824,6 +899,7 @@
             var map = {
                 sin_asignar: 'Sin asignar',
                 asignado: 'Asignado',
+                borrador_iniciado: 'Borrador iniciado',
                 cerrado_valido: 'Cerrado — válido',
                 cerrado_invalido: 'Cerrado — inválido',
             };
@@ -831,7 +907,7 @@
         },
 
         reportStatusBadgeClass: function(code) {
-            var known = { sin_asignar: true, asignado: true, cerrado_valido: true, cerrado_invalido: true };
+            var known = { sin_asignar: true, asignado: true, borrador_iniciado: true, cerrado_valido: true, cerrado_invalido: true };
             var slug = known[code] ? code : 'sin_asignar';
             return 'cc-report-status-badge cc-report-status-' + slug;
         },

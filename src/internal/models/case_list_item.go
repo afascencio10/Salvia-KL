@@ -32,6 +32,9 @@ type CaseListItem struct {
 	NextFollowUpDate        *time.Time `json:"nextFollowUpDate"`
 	NextFollowUpDateCO      string     `json:"nextFollowUpDateCO"`
 	CompletedFollowUpsCount int        `json:"completedFollowUpsCount"`
+	// LastExecutedFollowUpDateCO es el día en Colombia (YYYY-MM-DD) del follow_up_v2
+	// REALIZADO más reciente, según completed_at. Vacío si no hay.
+	LastExecutedFollowUpDateCO string `json:"lastExecutedFollowUpDateCO"`
 	// CurrentContactAttempts es el attempts del seguimiento en curso
 	// (PENDIENTE o REPROGRAMADO más antiguo). nil si no hay seguimiento abierto.
 	CurrentContactAttempts *int              `json:"currentContactAttempts"`

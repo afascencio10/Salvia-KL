@@ -1,0 +1,142 @@
+.cdm-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(17, 24, 39, 0.65);
+}
+
+.cdm-dialog {
+    width: 100%;
+    max-width: 560px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 25px 50px -12px rgba(81, 6, 167, 0.25);
+    overflow: hidden;
+    font-family: 'Nunito Sans', sans-serif;
+}
+
+.cdm-header,
+.cdm-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 18px;
+}
+
+.cdm-header {
+    justify-content: space-between;
+    border-bottom: 1px solid #eee;
+}
+
+.cdm-footer {
+    justify-content: flex-end;
+    border-top: 1px solid #eee;
+}
+
+.cdm-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #5106A7;
+}
+
+.cdm-close {
+    border: 0;
+    background: transparent;
+    color: #6b7280;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.cdm-body {
+    padding: 16px 18px;
+    overflow: auto;
+}
+
+.cdm-lead {
+    margin: 0 0 14px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: #374151;
+}
+
+.cdm-file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 0.86rem;
+    color: #111827;
+}
+
+.cdm-summary {
+    margin-top: 8px;
+    padding: 12px;
+    border-radius: 10px;
+    background: #faf8fd;
+    border: 1px solid #e8e4f0;
+    font-size: 0.86rem;
+}
+
+.cdm-summary p {
+    margin: 0 0 6px;
+}
+
+.cdm-summary ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.cdm-warning {
+    margin-top: 10px !important;
+    color: #9a3412;
+}
+
+.cdm-error {
+    margin: 0 0 8px;
+    color: #b91c1c;
+    font-size: 0.86rem;
+}
+
+.cdm-errors {
+    margin: 10px 0 0;
+    padding-left: 18px;
+    max-height: 180px;
+    overflow: auto;
+    font-size: 0.8rem;
+    color: #7f1d1d;
+}
+
+.cdm-more {
+    margin: 6px 0 0;
+    font-size: 0.78rem;
+    color: #6b7280;
+}
+
+.cdm-btn {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #374151;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.86rem;
+    cursor: pointer;
+}
+
+.cdm-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.cdm-btn--primary {
+    border-color: #5106A7;
+    background: #5106A7;
+    color: #fff;
+}

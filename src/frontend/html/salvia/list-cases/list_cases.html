@@ -5,15 +5,19 @@
             <h2><b>Lista de casos</b></h2>
             <p v-if="isEnDepartmentScope" class="text-muted mb-0">Casos del departamento asignado al usuario</p>
         </div>
-        <div style="display:flex; gap:8px; align-items:center;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+            <button v-if="canGestionarDecisiones" class="btn btn-secondary" :disabled="decisionsExporting" @click="onDescargarCasos">Descargar casos <i class="fas fa-download"></i></button>
+            <button v-if="canGestionarDecisiones" class="btn btn-secondary" @click="onImportarDecisiones">Importar decisiones <i class="fas fa-file-import"></i></button>
             <button v-if="canDescargarReporte" class="btn btn-secondary" @click="onDescargarReporte">Descargar reporte consolidado <i class="fas fa-file-excel"></i></button>
             <a v-if="canCrearCaso" href="/salvia/casos/nuevo"><button class="btn btn-primary">Crear Nuevo caso <i class="fas fa-plus-circle"></i></button></a>
         </div>
     </div>
+    <p v-if="decisionsExportError" class="text-danger mt-2 mb-0">${ decisionsExportError }</p>
 
     {{ template "salvia/case_component/case_component.html" . }}
     {{ template "salvia/list-cases/reasignar_casos_modal.html" . }}
     {{ template "salvia/list-cases/consolidated_report_modal.html" . }}
+    {{ template "salvia/list-cases/case_decisions_modal.html" . }}
 
     <div v-if="enMissingDepartment" class="alert alert-danger mt-4" role="alert">
         <i class="fas fa-exclamation-triangle"></i>
@@ -27,6 +31,7 @@
             :available-filters="casosAvailableFilters"
             :columns="casosColumns"
             :buttons="casosButtons"
+            :page-size="200"
             :reasignacion="canReasignarCasos"
             @action-clicked="onCasoActionClicked"
             @reasignar-casos="onReasignarCasos"
@@ -44,6 +49,12 @@
             ref="reporteModal"
             :current-role="currentRole"
         ></consolidated-report-modal>
+
+        <case-decisions-modal
+            v-if="canGestionarDecisiones"
+            ref="decisionesModal"
+            @applied="onDecisionesAplicadas"
+        ></case-decisions-modal>
     </div>
 </div>
 </main>
@@ -61,6 +72,8 @@
                 currentRole: "{{.currentRole}}",
                 assignedDepartmentId: "{{.assignedDepartmentId}}",
                 menu: {{.menu}},
+                decisionsExporting: false,
+                decisionsExportError: '',
 
                 casosDefaultFilter: {},
                 casosAvailableFilters: [
@@ -103,6 +116,8 @@
                     { key: 'barreras_activas', type: 'dropdown', label: 'Barreras', options: [
                         { value: 'OPEN', label: 'Abierta' },
                     ]},
+                    { key: 'fecha_registro', type: 'date', label: 'Fecha de registro' },
+                    { key: 'fecha_ultimo_seguimiento', type: 'date', label: 'Fecha último seguimiento' },
                 ],
                 casosColumns: [
                     { key: 'victim_info',          label: 'Víctima'               },
@@ -113,6 +128,7 @@
                     { key: 'assigned_person',      label: 'Persona asignada'      },
                     { key: 'barriers',             label: 'Barreras'              },
                     { key: 'next_follow_up_date',  label: 'Próximo seguimiento'   },
+                    { key: 'last_executed_follow_up', label: 'Último seguimiento ejecutado' },
                     { key: 'completed_follow_ups', label: 'Seguimientos ejecutados' },
                     { key: 'contact_attempts_3x3', label: 'Intentos de contacto (3x3)' },
                 ],
@@ -120,6 +136,9 @@
         },
         computed: {
             canReasignarCasos: function() {
+                return this.currentRole === 'sv';
+            },
+            canGestionarDecisiones: function() {
                 return this.currentRole === 'sv';
             },
             canDescargarReporte: function() {
@@ -203,6 +222,56 @@
                     this.$refs.reporteModal.open();
                 }
             },
+            onDescargarCasos: function() {
+                var self = this;
+                var comp = this.$refs.casosComponent;
+                if (!this.canGestionarDecisiones || !comp || !comp.listQueryParams || self.decisionsExporting) {
+                    return;
+                }
+                self.decisionsExporting = true;
+                self.decisionsExportError = '';
+                fetch('/api/v1/cases/decisions/export?' + comp.listQueryParams())
+                    .then(function(res) {
+                        if (!res.ok) {
+                            return res.text().then(function(text) {
+                                var message = 'No se pudo descargar el archivo.';
+                                try {
+                                    var data = JSON.parse(text);
+                                    if (data && data.error) {
+                                        message = data.error;
+                                    }
+                                } catch (e) {}
+                                throw new Error(message);
+                            });
+                        }
+                        return res.blob().then(function(blob) {
+                            var url = URL.createObjectURL(blob);
+                            var link = document.createElement('a');
+                            link.href = url;
+                            link.download = 'decisiones-casos.xlsx';
+                            document.body.appendChild(link);
+                            link.click();
+                            link.remove();
+                            URL.revokeObjectURL(url);
+                        });
+                    })
+                    .catch(function(err) {
+                        self.decisionsExportError = err.message || 'No se pudo descargar el archivo.';
+                    })
+                    .finally(function() {
+                        self.decisionsExporting = false;
+                    });
+            },
+            onImportarDecisiones: function() {
+                if (this.canGestionarDecisiones && this.$refs.decisionesModal) {
+                    this.$refs.decisionesModal.open();
+                }
+            },
+            onDecisionesAplicadas: function() {
+                if (this.$refs.casosComponent && this.$refs.casosComponent.reload) {
+                    this.$refs.casosComponent.reload();
+                }
+            },
         },
     });
 
@@ -216,11 +285,15 @@
 
     var _tplRcmReport = document.getElementById('tpl-consolidated-report-modal');
     window.__consolidatedReportModalTpl = _tplRcmReport ? _tplRcmReport.innerHTML : '';
+
+    var _tplCdm = document.getElementById('tpl-case-decisions-modal');
+    window.__caseDecisionsModalTpl = _tplCdm ? _tplCdm.innerHTML : '';
 </script>
 
 <script src="/static/js/components/casos-component.js"></script>
 <script src="/static/js/components/reasignar-casos-modal.js"></script>
 <script src="/static/js/components/consolidated-report-modal.js"></script>
+<script src="/static/js/components/case-decisions-modal.js"></script>
 
 <script>
     home.mount("#app");

@@ -102,6 +102,12 @@
                 <span>Dashboard</span>
             </a>
             {{ end }}
+            {{ if eq .currentRole "sv" }}
+            <a href="/salvia/reporte-agentes" class="salvia-sidebar__nav-link">
+                <i class="fas fa-table" aria-hidden="true"></i>
+                <span>Reporte por agentes</span>
+            </a>
+            {{ end }}
             {{ if or (eq .currentRole "ro") (eq .currentRole "an") (eq .currentRole "op") }}
             <a href="/salvia/notificaciones" class="salvia-sidebar__nav-link">
                 <i class="fas fa-bell" aria-hidden="true"></i>

@@ -35,6 +35,7 @@ var casosComponentTemplates = []string{
 var listCasesTemplates = []string{
 	"frontend/html/salvia/list-cases/reasignar_casos_modal.html",
 	"frontend/html/salvia/list-cases/consolidated_report_modal.html",
+	"frontend/html/salvia/list-cases/case_decisions_modal.html",
 }
 
 // VictimCasePOST maneja la solicitud POST para crear o actualizar un caso de víctima.
