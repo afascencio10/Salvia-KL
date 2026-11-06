@@ -1,8 +1,9 @@
 """Genera entidades_acciones.json desde la hoja 4.EntidadesAcciones.
 
-Extraccion fiel de las columnas A (sector), B (entidad) y E (acciones).
-El mapeo a codigos de entity_sector y los alias contra los nombres que ya
-existen en la base viven en Go, no aca: esto es solo el volcado del Excel.
+Extraccion fiel de las columnas A (sector), B (entidad), C (alcance territorial)
+y E (acciones). El mapeo a codigos de entity_sector, la normalizacion del alcance
+y los alias contra los nombres que ya existen en la base viven en Go, no aca:
+esto es solo el volcado del Excel.
 """
 import json
 import sys
@@ -19,7 +20,7 @@ indice = {}
 sector = entidad = None
 
 for fila in ws.iter_rows(min_row=3, values_only=True):
-    s, e, accion = fila[0], fila[1], fila[4]
+    s, e, alcance, accion = fila[0], fila[1], fila[2], fila[4]
     if s and str(s).strip():
         sector = str(s).strip()
     if e and str(e).strip():
@@ -27,8 +28,15 @@ for fila in ws.iter_rows(min_row=3, values_only=True):
     if not entidad:
         continue
     if entidad not in indice:
-        indice[entidad] = {"nombre": entidad, "sectorExcel": sector, "acciones": []}
+        indice[entidad] = {
+            "nombre": entidad,
+            "sectorExcel": sector,
+            "alcanceExcel": "",
+            "acciones": [],
+        }
         entidades.append(indice[entidad])
+    if alcance and str(alcance).strip() and not indice[entidad]["alcanceExcel"]:
+        indice[entidad]["alcanceExcel"] = " ".join(str(alcance).split())
     if accion and str(accion).strip():
         texto = " ".join(str(accion).split())
         if texto not in indice[entidad]["acciones"]:

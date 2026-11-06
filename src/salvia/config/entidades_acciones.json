@@ -4,6 +4,7 @@
   {
    "nombre": "Ministerio de Salud y Protección Social",
    "sectorExcel": "SALUD",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Definir criterios de asignación, distribución de recursos y emitir lineamientos, ejecución, seguimiento y control de las casas refugio. Las entidades territoriales son las encargadas de su implementanción y prestación del servicio.",
     "Articular directamente el Registro Único de Víctimas (RUV) con la Base de Datos Única de Afiliados (ADRES-BDUA) y bases de regímenes especiales, para verificar afiliación a SGSSS.",
@@ -13,6 +14,7 @@
   {
    "nombre": "Superintendencia Nacional de Salud",
    "sectorExcel": "SALUD",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Recibir quejas por negación de servicios de VBG y ordenar la prestación inmediata (función jurisdiccional)",
     "Adelantar procesos administrativos sancionatorios a IPS/EPS que incumplan sus obligaciones",
@@ -22,6 +24,7 @@
   {
    "nombre": "Empresas Administradoras de Planes de Beneficios (EAPB)",
    "sectorExcel": "SALUD",
+   "alcanceExcel": "Nacional,Departamental, Distrital, Municipal(Opción Múltiple)",
    "acciones": [
     "Verificar el estado de afiliación de la persona y garantizar la atención a sus afiliadas/os, sin condicionar la atención de urgencias a la acreditación previa de la afiliación.",
     "Garantizar a través de la red de prestación de servicios a la que pertenece la víctima, la atención integral en salud física y mental durante el tiempo necesario para la recuperación.",
@@ -37,6 +40,7 @@
   {
    "nombre": "Secretarías de Salud (Dptal./Distrital/Municipal)",
    "sectorExcel": "SALUD",
+   "alcanceExcel": "Departamental, Distrital, Municipal(Opción Múltiple)",
    "acciones": [
     "Realizar seguimiento a la Ruta de Atención en Salud",
     "Verificar los casos priorizados por el mecanismo articulador, por la entidad territorial o por el ámbito nacional, departamental, distrital y municipal.",
@@ -47,6 +51,7 @@
   {
    "nombre": "Instituciones Prestadoras de Servicios de Salud (IPS) (Clínicas, Hospitales, Consultorios, Centros de Salud)",
    "sectorExcel": "SALUD",
+   "alcanceExcel": "Departamental, Distrital, Municipal(Opción Múltiple)",
    "acciones": [
     "Realizar la valoración y atención integral inmediata, aplicando los protocolos vigentes.",
     "Verificación de afiliación al Sistema General de Seguridad Social en Salud SGSSS",
@@ -67,6 +72,7 @@
   {
    "nombre": "Instituciones Prestadoras de Servicios de Salud (IPS)",
    "sectorExcel": "SALUD",
+   "alcanceExcel": "Departamental, Distrital, Municipal(Opción Múltiple)",
    "acciones": [
     "Realizar la valoración clínica inicial de la víctima",
     "Recepcionar inmediatamente a la víctima de violencia sexual al servicio de Urgencias",
@@ -88,6 +94,7 @@
   {
    "nombre": "Gobernaciones",
    "sectorExcel": "ENTES TERRITORIALES",
+   "alcanceExcel": "Departamental",
    "acciones": [
     "Coordinar y fnanciar traslados intermunicipales seguros en casos de riesgo extremo y feminicida",
     "Garantizar cupo inmediato en Casa de Refugio Departamental",
@@ -100,6 +107,7 @@
   {
    "nombre": "Secretarias de la Mujer",
    "sectorExcel": "ENTES TERRITORIALES",
+   "alcanceExcel": "Municipal, Distrital",
    "acciones": [
     "Administrar y operar las Casas Refugio garantizando alojamiento, alimentación, transporte y acompañamiento integral junto con su sistema de cuidado (hijos/as)",
     "Brindar orientación jurídica, psicológica y de trabajo social de forma inmediata a mujeres y personas víctimas de violencias basadas en género (VBG) a través de canales presenciales y líneas virtuales/telefónicas",
@@ -111,6 +119,7 @@
   {
    "nombre": "Alcaldías",
    "sectorExcel": "ENTES TERRITORIALES",
+   "alcanceExcel": "Municipal, Distrital (Opción Múltiple)",
    "acciones": [
     "Garantiza cupos y tramitar el ingreso físico inmediato en casa de refugio municipales/ distritales o convenios hoteleros locales para la víctima y sus personas dependientes.",
     "Coordinar la respuesta local a través de las Secretarías de Salud, Comisarías de Familia, Secretarías de la mujer, Integración Social (o la entidad que haga sus veces)",
@@ -122,6 +131,7 @@
   {
    "nombre": "Ministerio de Justicia y del Derecho",
    "sectorExcel": "JUSTICIA",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Supervisar la aplicación obligatoria del instrumento de valoración de riesgo por parte de los despachos comisariales, obligando a subsanar si se omitió la evaluación.",
     "Ejercer la inspección, vigilancia y control de las Comisarías de Familia, solicitando, verificando y analizando la información necesaria para constatar el cumplimiento de las obligaciones legales y reglamentarias",
@@ -132,6 +142,7 @@
   {
    "nombre": "Fiscalía General de la Nación (FGN)",
    "sectorExcel": "JUSTICIA",
+   "alcanceExcel": "Nacional,Seccional(Opción Múltiple)",
    "acciones": [
     "Aplicar de manera obligatoria el Formato de Índice de Riesgo (FIR)",
     "Recibir la denuncia sin exigir pruebas previas e iniciar los actos urgentes de investigación (recolección de evidencia, testimonio y cadena de custodia)",
@@ -146,6 +157,7 @@
   {
    "nombre": "Cuerpo técnico de Investigación- CTI Fiscalia",
    "sectorExcel": "JUSTICIA",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Recibir denuncias y detección temprana: A traves de Centro de Atención Integral a Víctimas de Abuso Sexual (CAIVAS)",
     "Recibir denuncias y detección temprana: A traves de las Unidades de Reacción Inmediata (URI)",
@@ -163,6 +175,7 @@
   {
    "nombre": "Seccional de Investigación Criminal- SIJIN Policia Judicial",
    "sectorExcel": "JUSTICIA",
+   "alcanceExcel": "Regional, Seccional",
    "acciones": [
     "Indagar sobre los hechos punibles denunciados o de oficio para esclarecer qué pasó en casos de VBG atravesados de los grupos investigativos de delitos contra la familia y de género",
     "Identificar, buscar y capturar a los autores y cómplices de los delitos.",
@@ -175,6 +188,7 @@
   {
    "nombre": "Dirección de Investigación Criminal e Interpol- DIJIN Policia Judicial",
    "sectorExcel": "JUSTICIA",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Realizar indagaciones técnicas, científicas y operativas por iniciativa propia o bajo las órdenes de la Fiscalía General de la Nación en casos de VBG",
     "Desarticular redes de trata, bandas delictivas, redes de narcotráfico, contrabando y delitos de corrupción.",
@@ -186,6 +200,7 @@
   {
    "nombre": "Instituto Nacional de Medicina Legal y Ciencias Forenses (INMLCF)",
    "sectorExcel": "JUSTICIA",
+   "alcanceExcel": "Nacional/Seccional(Opción Múltiple)",
    "acciones": [
     "Aplicar el exámen médico legal de Violencia Sexual",
     "Realizar la valoración clinica forense de lesiones personales, determinación de incapacidad y de secuelas",
@@ -197,6 +212,7 @@
   {
    "nombre": "Jueces de Control de Garantías/Civil Municipal o Promiscuo/Familia/Tutela",
    "sectorExcel": "JUSTICIA",
+   "alcanceExcel": "Municipal/Distrital(Opción Múltiple)",
    "acciones": [
     "Resolver recursos de apelación contra medidas de protección de la Comisaría de Familia",
     "Legalizar capturas y dictar medidas de aseguramiento a solicitud de la Fiscalía",
@@ -208,6 +224,7 @@
   {
    "nombre": "Policía Nacional de Colombia",
    "sectorExcel": "PROTECCIÓN",
+   "alcanceExcel": "Nacional/Municipal(Opción Múltiple)",
    "acciones": [
     "Diligenciamiento Acta de Derechos a Víctimas de VBG",
     "Coordinación con Policía Judicial para recepción de denuncia",
@@ -220,6 +237,7 @@
   {
    "nombre": "Instituto Colombiano de Bienestar Familiar (ICBF)",
    "sectorExcel": "PROTECCIÓN",
+   "alcanceExcel": "Nacional/Regional/Zonal(Opción Múltiple)",
    "acciones": [
     "Aperturar del Proceso Administrativo de Restablecimiento de Derechos (PARD)",
     "Verificar el estado de cumplimiento de derechos",
@@ -234,6 +252,7 @@
   {
    "nombre": "Defensorías de Familia - ICBF",
    "sectorExcel": "PROTECCIÓN",
+   "alcanceExcel": "Nacional, Con presencia en Centros Zonales, Juzgados(Opción Múltiple)",
    "acciones": [
     "Representar al niño, niña o adolescente en actuaciones judiciales o administrativas, cuando carezca de representante, este se halle ausente/incapacitado, o sea el agente de la amenaza o vulneración de derechos.",
     "Adoptar las medidas de restablecimiento establecidas en la ley para detener la violación o amenaza de derechos",
@@ -250,6 +269,7 @@
   {
    "nombre": "Comisarías de Familia",
    "sectorExcel": "PROTECCIÓN",
+   "alcanceExcel": "Municipal,Distrital(Opción Múltiple)",
    "acciones": [
     "Aplicar instrumento de valoración del riesgo",
     "Recibir solicitudes para Medida de Protección",
@@ -269,6 +289,7 @@
   {
    "nombre": "Inspecciones de Policía",
    "sectorExcel": "PROTECCIÓN",
+   "alcanceExcel": "Municipal,Distrital(Opción Múltiple)",
    "acciones": [
     "Derivar a Comisaría de Familia",
     "Competencia subsidiaria en protección de Niñas, Niños y Adolescentes (Únicamente cuando NO haya presencia de Defensoría de Familia o Comisaría de Familia)",
@@ -281,6 +302,7 @@
   {
    "nombre": "Unidad Nacional de Protección",
    "sectorExcel": "INTERIOR",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Garantizar que los casos de mujeres lideresas y defensoras sean remitidos por el Comité de Evaluación de Riesgo y Recomendación de Medidas (CERREM) de Mujeres cuando así lo solicite la mujer",
     "Garantizar que la mujer evaluada pueda contar, si así lo decide, con una persona acompañante durante la entrevista de valoración de riesgo, con el fin de recibir apoyo emocional y preservar la confianza necesaria para documentar la situación de riesgo.",
@@ -295,6 +317,7 @@
   {
    "nombre": "Ministerio del Interior - Centro Operativo Anti-Trata (COAT)",
    "sectorExcel": "INTERIOR",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Caracterizar el caso: analizar y clasificar la información para determinar el tipo de asistencia requerida",
     "Recibir el reporte de un ciudadano, entidad o autoridad sobre un posible caso de trata de personas",
@@ -321,6 +344,7 @@
   {
    "nombre": "Ministerio del Interior Dirección de Derechos Humanos",
    "sectorExcel": "INTERIOR",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Focalizar Alertas Tempranas de casos de Violencia Política a través de la Comisión Intersectorial para la Respuesta Rápida a Alertas Tempranas (CIPRAT)",
     "Vincular a las víctimas al Programa Integral de Garantías para Lideresas y Defensoras de Derechos Humanos (PIG)",
@@ -333,6 +357,7 @@
   {
    "nombre": "Ministerio de Educación Nacional (MEN)",
    "sectorExcel": "EDUCACIÓN",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Monitorear el reporte consolidado de casos de violencia escolar a traves del SIUCE",
     "Expedir y actualizar los lineamientos nacionales para la implementación de protocolos de prevención, detección y atencion de VBG en Instituciones de Educacion Superior y Colegios"
@@ -341,6 +366,7 @@
   {
    "nombre": "Secretarías de Educación",
    "sectorExcel": "EDUCACIÓN",
+   "alcanceExcel": "Departamental,Distrital,Municipal(Opción Múltiple)",
    "acciones": [
     "Aperturar la investigación disciplinaria interna",
     "Gestionar e implementar medidas preventivas como separación del cargo y reubicación preventiva",
@@ -351,6 +377,7 @@
   {
    "nombre": "Establecimientos educativos públicos y privados",
    "sectorExcel": "EDUCACIÓN",
+   "alcanceExcel": "Municipal,Distrital(Opción Múltiple)",
    "acciones": [
     "Denuncia ante la Fiscalía General de la Nación",
     "Notificación Urgente al sector Salud",
@@ -365,6 +392,7 @@
   {
    "nombre": "Instituciones de Educación Superior (IES)",
    "sectorExcel": "EDUCACIÓN",
+   "alcanceExcel": "Municipal, Distrital(Opción Múltiple)",
    "acciones": [
     "Disponer de un canal de denuncia y una instancia institucional (oficina/comité de género o bienestar universitario) que reciba y tramite los casos",
     "Adoptar un protocolo institucional de prevención, detección, atención y sanción de VBG y acoso sexual, con plan de trabajo, metas e indicadores de seguimiento."
@@ -373,6 +401,7 @@
   {
    "nombre": "Ministerio del Trabajo",
    "sectorExcel": "TRABAJO",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Sancionar al empleador por incumplimiento de normas laborales y de riesgos laborales",
     "Recibir quejas por situaciones de violencia basada en género en el ámbito laboral",
@@ -384,6 +413,7 @@
   {
    "nombre": "Direcciones Territoriales del Trabajo / Inspecciones de Trabajo",
    "sectorExcel": "TRABAJO",
+   "alcanceExcel": "Departamental",
    "acciones": [
     "Realizar visitas extraordinarias de inspección técnica al centro de trabajo denunciado de forma presencial o remota.",
     "Aplicar de forma inmediata del protocolo de investigación administrativa preferente por acoso laboral con connotación sexual.",
@@ -393,6 +423,7 @@
   {
    "nombre": "Administradoras de Riesgos Laborales (ARL)",
    "sectorExcel": "TRABAJO",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Disponer de líneas especializadas de contención de crisis y asistencia virtual psicológica de emergencia para trabajadoras.",
     "Monitorear de forma estricta los indicadores de riesgo psicosocial en las empresas afiliadas mediante el PVE (Programa de Vigilancia Epidemiológica).",
@@ -403,6 +434,7 @@
   {
    "nombre": "Ministerio de defensa",
    "sectorExcel": "DEFENSA",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Emitir Medidas Administrativas de Resguardo Internas: Ordenar la separación física inmediata del presunto agresor y la víctima",
     "Activar la Ruta Interna de Sanidad Militar y Policial para la prestación inmediata de primeros auxilios emocionales, profilaxis de emergencia médica (en violencia sexual) y remisión prioritaria a la Red de Sanidad (SSFM o DISAN).",
@@ -413,6 +445,7 @@
   {
    "nombre": "Grupos de Acción Unificada por la Libertad Personal (GAULA)",
    "sectorExcel": "DEFENSA",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Negociar en crisis de atrincheramiento",
     "Rescatar táctico por retención ilegal VBG"
@@ -421,6 +454,7 @@
   {
    "nombre": "Ministerio de Relaciones Exteriores",
    "sectorExcel": "RELACIONES EXTERIORES Y MIGRACIÓN",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Dictar lineamientos generales y protocolos obligatorios de atención con enfoque de género para todas las misiones diplomáticas y consulados.",
     "Liderar y coordinar, a través del Comité Interinstitucional para la Lucha contra la Trata de Personas, la ruta de repatriación y asistencia a connacionales víctimas de trata con fines de explotación sexual, articulando con sectores y los comités territoriales, y haciendo seguimiento al retorno y a la asistencia posterior.",
@@ -430,6 +464,7 @@
   {
    "nombre": "Consulados de Colombia en el exterior",
    "sectorExcel": "RELACIONES EXTERIORES Y MIGRACIÓN",
+   "alcanceExcel": "Internacional",
    "acciones": [
     "Recepción y trámite de la declaración de víctimas del conflicto armado en el exterior con destino al RUV.",
     "Otorgar asistencia económica de emergencia (alojamiento, alimentación o transporte local).",
@@ -440,6 +475,7 @@
   {
    "nombre": "Migración Colombia",
    "sectorExcel": "RELACIONES EXTERIORES Y MIGRACIÓN",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Realizar la detección temprana y aplicación de entrevistas especializadas bajo el protocolo de identificación de víctimas de trata (externa e interna).",
     "Activar de forma inmediata las alertas de control en fronteras mediante la articulación con la plataforma LibertApp.",
@@ -449,6 +485,7 @@
   {
    "nombre": "Centros Intégrate",
    "sectorExcel": "RELACIONES EXTERIORES Y MIGRACIÓN",
+   "alcanceExcel": "Territorial",
    "acciones": [
     "Canalizar directamente y activar el enlace con la Patrulla Púrpura de la Policía Nacional para casos de VBG.",
     "Brindar orientación jurídica y psicosocial inicial orientada al acceso prioritario al Permiso por Protección Temporal (PPT).",
@@ -458,6 +495,7 @@
   {
    "nombre": "Ministerio de Agricultura - Dirección de mujer rural",
    "sectorExcel": "AGRICULTURA",
+   "alcanceExcel": "Nacional",
    "acciones": [
     "Aplicar de forma estricta el protocolo sectorial de prevención y atención de violencias de género en el sector agropecuario.",
     "Priorizar legalmente y asignar puntaje diferencial/adicional para subsidios de vivienda social rural y titulación de predios a favor de mujeres rurales víctimas de violencias.",

@@ -15,6 +15,8 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"strings"
 )
 
 //go:embed entidades_acciones.json
@@ -22,9 +24,63 @@ var entidadesAccionesFS embed.FS
 
 // EntidadAcciones es una entidad del Excel con sus acciones institucionales.
 type EntidadAcciones struct {
-	Nombre      string   `json:"nombre"`
-	SectorExcel string   `json:"sectorExcel"`
-	Acciones    []string `json:"acciones"`
+	Nombre       string   `json:"nombre"`
+	SectorExcel  string   `json:"sectorExcel"`
+	AlcanceExcel string   `json:"alcanceExcel"`
+	Acciones     []string `json:"acciones"`
+}
+
+// Niveles territoriales que el sistema sabe representar como sede.
+const (
+	AlcanceNacional      = "n"
+	AlcanceDepartamental = "d"
+	AlcanceMunicipal     = "m"
+)
+
+var parentesisAlcance = regexp.MustCompile(`\([^)]*\)`)
+
+var sinTildeAlcance = strings.NewReplacer(
+	"á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n",
+)
+
+// nivelPorPalabra traduce cada pedazo del alcance del Excel. Distrital cuenta
+// como municipal: en el DIVIPOLA un distrito es un municipio.
+var nivelPorPalabra = map[string]string{
+	"nacional":      AlcanceNacional,
+	"departamental": AlcanceDepartamental,
+	"distrital":     AlcanceMunicipal,
+	"municipal":     AlcanceMunicipal,
+}
+
+// NivelesDeAlcance interpreta la columna "Alcance territorial", que es texto
+// libre: el Excel trae 18 formas distintas de escribir cuatro niveles, con comas
+// o barras, con o sin "(Opción Múltiple)".
+//
+// Devuelve los niveles reconocidos y las palabras que no corresponden a ninguno
+// —Seccional, Regional, Zonal, Internacional, Territorial—, que el equipo tiene
+// que mapear a mano porque no son niveles del DIVIPOLA.
+func NivelesDeAlcance(alcance string) (niveles []string, desconocidas []string) {
+	// El paréntesis se quita entero: dejar su contenido pegaba "(Opción
+	// Múltiple)" a la palabra anterior y "municipal" dejaba de reconocerse.
+	texto := parentesisAlcance.ReplaceAllString(sinTildeAlcance.Replace(strings.ToLower(alcance)), " ")
+	vistos := map[string]bool{}
+	for _, parte := range strings.FieldsFunc(texto, func(r rune) bool {
+		return r == ',' || r == '/' || r == ';'
+	}) {
+		parte = strings.TrimSpace(parte)
+		if parte == "" || parte == "opcion multiple" {
+			continue
+		}
+		if nivel, ok := nivelPorPalabra[parte]; ok {
+			if !vistos[nivel] {
+				vistos[nivel] = true
+				niveles = append(niveles, nivel)
+			}
+			continue
+		}
+		desconocidas = append(desconocidas, parte)
+	}
+	return niveles, desconocidas
 }
 
 // EntidadesAcciones son las entidades en el orden del Excel.
