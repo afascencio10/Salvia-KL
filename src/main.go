@@ -395,6 +395,7 @@ func main() {
 		EntityLetterRepo: entityLetterRepo,
 		EntityCaseSvc:    entityCaseSvc,
 		MechanismRepo:    articulatingMechanismRepo,
+		MechanismSvc:     articulatingMechanismSvc,
 		DB:               gormDB,
 	})
 	caseTaskCtrl := salvia_ctrl.NewCaseTaskController(caseTaskSvc)

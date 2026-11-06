@@ -603,6 +603,13 @@ app.component('case-task-modal', {
             oeMunicipios: [],
             oeEntidades: [],
             cargandoOeEntidades: false,
+            // Mecanismo articulador (comite_caso) — cascada de ubicación + usuarios mc.
+            // Replica el flujo de case-mecanismos.js para que marcar "Mecanismo
+            // Articulador" cree el mismo CaseArticulatingMechanism (mismas claves).
+            mecCiudades: [],
+            mecMunicipios: [],
+            mecUsuarios: [],
+            cargandoMecUsuarios: false,
             agentesMedidas: [],
             cargandoAgentes: false,
             errorAgentes: '',
@@ -624,6 +631,15 @@ app.component('case-task-modal', {
             if (!this.entidadBusqueda) return this.entidades;
             var q = this.entidadBusqueda.toLowerCase();
             return this.entidades.filter(function(e) { return e.name.toLowerCase().indexOf(q) !== -1; });
+        },
+        // ¿Hay ubicación suficiente para cargar los usuarios mc del mecanismo?
+        // (igual criterio que case-mecanismos.js:usersReady)
+        mecUsersReady() {
+            const f = this.form || {};
+            if (f.nivelMecanismo === 'nacional') return true;
+            if (f.nivelMecanismo === 'departamental') return !!f.departmentId;
+            if (f.nivelMecanismo === 'municipal') return !!(f.departmentId && f.cityId && f.townCode);
+            return false;
         },
         titulo() {
             if (!this.tarea) return 'Completar tarea';
@@ -895,10 +911,23 @@ app.component('case-task-modal', {
                     if (f.decisiones.includes('mecanismo_articulador')) {
                         if (!f.nivelMecanismo) return false;
                         if (!f.quienLlenaMecanismo) return false;
+                        // Para enrutar el caso al mecanismo hace falta el usuario mc
+                        // destino y la ubicación según el scope (igual que el flujo
+                        // dedicado case-mecanismos.js:formValido).
+                        if (!f.assignedUserId) return false;
+                        if (f.nivelMecanismo === 'municipal') {
+                            if (!f.departmentId || !f.cityId || !f.townCode) return false;
+                        } else if (f.nivelMecanismo === 'departamental') {
+                            if (!f.departmentId) return false;
+                        }
                     }
                     if (f.decisiones.includes('oficio')) {
                         // Debe definirse quién gestiona el oficio (equipo técnico o agente)
                         if (!f.gestionaOficio) return false;
+                    }
+                    if (f.decisiones.includes('recomendaciones_agente')) {
+                        // Debe escribirse el texto de las recomendaciones
+                        if (!f.recomendacionesAgente || !f.recomendacionesAgente.trim()) return false;
                     }
                     return true;
                 case 'Corregir oficio':
@@ -1521,10 +1550,19 @@ app.component('case-task-modal', {
                         oeEntidadId:                  '',
                         oeCanalActivacion:            '',
                         // Mecanismo
-                        nivelMecanismo:               null,
-                        quienLlenaMecanismo:          '',   // 'equipo_tecnico' | 'agente'
+                        nivelMecanismo:               null, // scope: municipal | departamental | nacional
+                        quienLlenaMecanismo:          '',   // 'equipo_tecnico' | 'agente' (informativo)
+                        // Mecanismo articulador: ubicación + usuario mc destino
+                        // (mismas claves que lee el backend / usa case-mecanismos.js)
+                        departmentId:                 '',
+                        cityId:                       '',
+                        townCode:                     '',
+                        assignedUserId:               '',
+                        salviaCommitment:             '',
                         // Oficio: quién gestiona el oficio una vez generado
                         gestionaOficio:               '',   // 'equipo_tecnico' | 'agente'
+                        // Recomendaciones al agente del caso (texto visible en el detalle)
+                        recomendacionesAgente:        '',
                     };
                     // Cargar enlaces del departamento del caso (para decidir dropdown)
                     this._cargarEnlacesDepartamento();
@@ -1682,8 +1720,14 @@ app.component('case-task-modal', {
             if (idx > -1) {
                 this.form.decisiones.splice(idx, 1);
                 if (valor === 'mecanismo_articulador') {
-                    this.form.nivelMecanismo     = null;
+                    this.form.nivelMecanismo      = null;
                     this.form.quienLlenaMecanismo = '';
+                    this.form.departmentId        = '';
+                    this.form.cityId              = '';
+                    this.form.townCode            = '';
+                    this.form.assignedUserId      = '';
+                    this.form.salviaCommitment    = '';
+                    this.mecCiudades = []; this.mecMunicipios = []; this.mecUsuarios = [];
                 }
                 if (valor === 'oficio') {
                     this.form.gestionaOficio = '';
@@ -1780,8 +1824,70 @@ app.component('case-task-modal', {
             }
         },
 
+        /* ── Mecanismo Articulador (comite_caso) ─────────────────────────────
+           Replica la cascada de ubicación + catálogo de usuarios mc de
+           case-mecanismos.js para que marcar "Mecanismo Articulador" cree el
+           mismo CaseArticulatingMechanism. Al cambiar nivel/ubicación se limpia
+           la selección aguas abajo y se recarga el catálogo de usuarios mc. */
         onChangeNivelMecanismo() {
             console.log('[CTM] E08 nivelMecanismo seleccionado →', this.form.nivelMecanismo);
+            this.form.departmentId   = '';
+            this.form.cityId         = '';
+            this.form.townCode       = '';
+            this.form.assignedUserId = '';
+            this.mecCiudades = []; this.mecMunicipios = []; this.mecUsuarios = [];
+            this.cargarMecUsuarios();
+        },
+
+        onChangeMecDepartamento() {
+            this.form.cityId         = '';
+            this.form.townCode       = '';
+            this.form.assignedUserId = '';
+            this.mecMunicipios = []; this.mecUsuarios = [];
+            this.mecCiudades = this.form.departmentId
+                ? this.allCiudades.filter(c => String(c.departmentId) === String(this.form.departmentId)) : [];
+            this.cargarMecUsuarios();
+        },
+
+        async onChangeMecCiudad() {
+            this.form.townCode       = '';
+            this.form.assignedUserId = '';
+            this.mecMunicipios = []; this.mecUsuarios = [];
+            if (this.form.cityId) {
+                try {
+                    const res = await fetch('/api/v1/locations/towns?city_id=' + encodeURIComponent(this.form.cityId));
+                    if (res.ok) { const d = await res.json(); this.mecMunicipios = Array.isArray(d) ? d : (d.items || []); }
+                } catch (e) { console.warn('[CTM] error municipios mecanismo:', e); }
+            }
+            this.cargarMecUsuarios();
+        },
+
+        onChangeMecMunicipio() {
+            this.form.assignedUserId = '';
+            this.cargarMecUsuarios();
+        },
+
+        // Carga el catálogo de usuarios mc por scope + ubicación, igual que
+        // case-mecanismos.js (mismo endpoint y mismos parámetros, incluido town_id).
+        async cargarMecUsuarios() {
+            if (!this.mecUsersReady) { this.mecUsuarios = []; return; }
+            const scope = this.form.nivelMecanismo;
+            let url = '/api/v1/mecanismos/usuarios?scope=' + encodeURIComponent(scope);
+            if (this.form.departmentId) url += '&department_id=' + encodeURIComponent(this.form.departmentId);
+            if (this.form.cityId)       url += '&city_id='       + encodeURIComponent(this.form.cityId);
+            if (this.form.townCode)     url += '&town_id='       + encodeURIComponent(this.form.townCode);
+            this.cargandoMecUsuarios = true;
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('Error ' + res.status);
+                const data = await res.json();
+                this.mecUsuarios = Array.isArray(data) ? data : [];
+            } catch (e) {
+                console.warn('[CTM] error cargando usuarios mecanismo:', e);
+                this.mecUsuarios = [];
+            } finally {
+                this.cargandoMecUsuarios = false;
+            }
         },
 
         /* ── Build formData ──────────────────────────────────────────────── */
@@ -2124,9 +2230,24 @@ app.component('case-task-modal', {
                         nivelMecanismoTexto:          this.tieneDecision('mecanismo_articulador')  ? (NIVEL_LABELS[f.nivelMecanismo] || null) : null,
                         quienLlenaMecanismo:          this.tieneDecision('mecanismo_articulador')  ? (f.quienLlenaMecanismo || null) : null,
                         quienLlenaMecanismoTexto:     this.tieneDecision('mecanismo_articulador')  ? (QUIEN_LABELS[f.quienLlenaMecanismo] || null) : null,
+                        // Mecanismo articulador: usuario mc destino + ubicación (MISMAS
+                        // claves que lee el backend y que usa case-mecanismos.js). Con
+                        // estos datos sideEffectsComiteCaso/CompleteWithFormData crea el
+                        // CaseArticulatingMechanism y enruta el caso al usuario mc.
+                        assignedUserId:               this.tieneDecision('mecanismo_articulador') ? (f.assignedUserId || null) : null,
+                        assignedUserNombre:           this.tieneDecision('mecanismo_articulador') ? ((this.mecUsuarios.find(u => String(u.icode) === String(f.assignedUserId)) || {}).fullName || null) : null,
+                        departmentId:                 this.tieneDecision('mecanismo_articulador') ? (f.departmentId || '') : null,
+                        departmentNombre:             this.tieneDecision('mecanismo_articulador') ? ((this.departamentos.find(d => String(d.value) === String(f.departmentId)) || {}).label || null) : null,
+                        cityId:                       this.tieneDecision('mecanismo_articulador') ? (f.cityId || '') : null,
+                        cityNombre:                   this.tieneDecision('mecanismo_articulador') ? ((this.mecCiudades.find(c => String(c.value) === String(f.cityId)) || {}).label || null) : null,
+                        townCode:                     this.tieneDecision('mecanismo_articulador') ? (f.townCode || '') : null,
+                        townNombre:                   this.tieneDecision('mecanismo_articulador') ? ((this.mecMunicipios.find(m => String(m.value) === String(f.townCode)) || {}).label || null) : null,
+                        salviaCommitment:             this.tieneDecision('mecanismo_articulador') ? ((f.salviaCommitment || '').trim() || '') : null,
                         // Oficio: quién gestiona el oficio generado
                         gestionaOficio:               this.tieneDecision('oficio')  ? (f.gestionaOficio || null) : null,
                         gestionaOficioTexto:          this.tieneDecision('oficio')  ? (GESTIONA_OFICIO_LABELS[f.gestionaOficio] || null) : null,
+                        // Recomendaciones al agente del caso (texto visible en el detalle)
+                        recomendacionesAgente:        this.tieneDecision('recomendaciones_agente') ? ((f.recomendacionesAgente || '').trim() || null) : null,
                     };
                 }
                 case 'Corregir oficio':
@@ -2700,6 +2821,47 @@ app.component('case-task-modal', {
                         <option value="nacional">Nacional</option>
                     </select>
                 </div>
+
+                <!-- Ubicación del mecanismo según el nivel (scope). Replica la cascada
+                     de case-mecanismos.js para poder cargar los usuarios mc destino. -->
+                <template v-if="form.nivelMecanismo === 'municipal' || form.nivelMecanismo === 'departamental'">
+                    <div class="ctm-field">
+                        <label class="ctm-label">Departamento <span class="req">*</span></label>
+                        <select class="ctm-select" v-model="form.departmentId" @change="onChangeMecDepartamento">
+                            <option value="">Selecciona…</option>
+                            <option v-for="d in departamentos" :key="'mec-d-'+d.value" :value="d.value">\${ d.label }</option>
+                        </select>
+                    </div>
+                </template>
+                <template v-if="form.nivelMecanismo === 'municipal'">
+                    <div class="ctm-field">
+                        <label class="ctm-label">Ciudad <span class="req">*</span></label>
+                        <select class="ctm-select" v-model="form.cityId" @change="onChangeMecCiudad" :disabled="!form.departmentId">
+                            <option value="">Selecciona…</option>
+                            <option v-for="c in mecCiudades" :key="'mec-c-'+c.value" :value="c.value">\${ c.label }</option>
+                        </select>
+                    </div>
+                    <div class="ctm-field">
+                        <label class="ctm-label">Municipio <span class="req">*</span></label>
+                        <select class="ctm-select" v-model="form.townCode" @change="onChangeMecMunicipio" :disabled="!form.cityId">
+                            <option value="">Selecciona…</option>
+                            <option v-for="m in mecMunicipios" :key="'mec-t-'+m.value" :value="m.value">\${ m.label }</option>
+                        </select>
+                    </div>
+                </template>
+
+                <!-- Usuario Mecanismo destino (rol mc): el caso se enruta a este usuario. -->
+                <div class="ctm-field" v-if="form.nivelMecanismo">
+                    <label class="ctm-label">Mecanismo destino <span class="req">*</span></label>
+                    <select class="ctm-select" v-model="form.assignedUserId" :disabled="!mecUsersReady || cargandoMecUsuarios">
+                        <option value="">\${ cargandoMecUsuarios ? 'Cargando…' : 'Selecciona…' }</option>
+                        <option v-for="u in mecUsuarios" :key="'mec-u-'+u.icode" :value="u.icode">\${ u.fullName }</option>
+                    </select>
+                    <div v-if="mecUsersReady && !cargandoMecUsuarios && mecUsuarios.length === 0" style="font-size:12px;color:#b45309;margin-top:4px">
+                        No hay usuarios mecanismo en esta ubicación
+                    </div>
+                </div>
+
                 <div class="ctm-field">
                     <label class="ctm-label">¿Quién llena el formulario del mecanismo? <span class="req">*</span></label>
                     <select class="ctm-select" v-model="form.quienLlenaMecanismo">
@@ -2707,6 +2869,12 @@ app.component('case-task-modal', {
                         <option value="equipo_tecnico">Equipo Técnico</option>
                         <option value="agente">Agente de Seguimiento del caso</option>
                     </select>
+                </div>
+
+                <div class="ctm-field">
+                    <label class="ctm-label">Compromiso de Salvia (opcional)</label>
+                    <textarea class="ctm-textarea" v-model="form.salviaCommitment" maxlength="2000"
+                        placeholder="Si ya se adquirió un compromiso, regístralo aquí…"></textarea>
                 </div>
             </template>
 
@@ -2732,6 +2900,17 @@ app.component('case-task-modal', {
                         </div>
                         <span class="ctm-checkbox-text">Lo gestiona el Agente asignado al caso</span>
                     </label>
+                </div>
+            </template>
+
+            <!-- Recomendaciones al agente: se despliega al elegir la decisión
+                 "Recomendaciones al Agente". El texto queda visible en el detalle
+                 del caso (pestaña Atención SALVIA, apartado del análisis). -->
+            <template v-if="tieneDecision('recomendaciones_agente')">
+                <p class="ctm-section-title" style="margin-top:16px">Recomendaciones al Agente</p>
+                <div class="ctm-field">
+                    <label class="ctm-label">Observaciones de recomendaciones <span class="req">*</span></label>
+                    <textarea class="ctm-textarea" v-model="form.recomendacionesAgente" rows="3" maxlength="5000" placeholder="Escribe las recomendaciones para el agente del caso…"></textarea>
                 </div>
             </template>
 

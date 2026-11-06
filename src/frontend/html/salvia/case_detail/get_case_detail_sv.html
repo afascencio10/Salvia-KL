@@ -128,6 +128,9 @@
           :class="['cd-tab-btn', tabActiva === tab.id ? 'active' : '']"
           @click="tabActiva = tab.id">
           ${ tab.icono } ${ tab.label }
+          <span v-if="tab.id === 'derivaciones' && hayRecomendacionesAgente"
+            title="Hay recomendaciones del equipo técnico"
+            style="margin-left:6px;display:inline-block;min-width:8px;height:8px;background:#7c3aed;border-radius:50%"></span>
         </button>
       </div>
 
@@ -258,6 +261,14 @@
 
         <!-- ══ TAB: DERIVACIONES ══ -->
         <template v-if="tabActiva === 'derivaciones'">
+
+          <!-- Aviso Opción A: recomendaciones del equipo técnico (sin leído/no-leído).
+               Degrada con elegancia: si no hay dato, hayRecomendacionesAgente es false. -->
+          <div v-if="hayRecomendacionesAgente"
+            style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;background:#f5f3ff;border:1px solid #c4b5fd;border-radius:10px;color:#5106A7;font-size:.82rem">
+            <span style="font-size:1rem">📌</span>
+            <span>El equipo técnico registró recomendaciones para este caso. Revísalas en «Análisis del caso».</span>
+          </div>
 
           <div v-if="userRole === 'te' || userRole === 'sv'" style="display:flex;justify-content:flex-end;margin-bottom:14px">
             <button type="button" @click="abrirModalRemisionEquipos"
@@ -429,7 +440,7 @@
               </button>
             </div>
 
-            <div v-if="analisisMesaTecnica.length === 0 && comentariosEquipoTecnico.length === 0 && gestionesEnlaceTerritorial.length === 0" class="cd-deriv-empty">
+            <div v-if="analisisMesaTecnica.length === 0 && comentariosEquipoTecnico.length === 0 && gestionesEnlaceTerritorial.length === 0 && recomendacionesAgente.length === 0" class="cd-deriv-empty">
               Sin análisis ni comentarios registrados
             </div>
 
@@ -484,6 +495,20 @@
                   <i class="fa fa-share" style="color:#7c3aed;margin-right:5px"></i><strong>Sugerencia de remisión:</strong> ${ t.formData.sugerenciasRemision }
                 </div>
                 <div class="cd-deriv-date">${ t.assignedUserName || 'Enlace territorial' } · 📅 ${ formatFecha(t.formData.fechaContacto || t.completedAt) }</div>
+              </div>
+            </template>
+
+            <!-- Recomendaciones al agente: apartado SEPARADO del análisis técnico.
+                 El texto lo registra el equipo técnico al completar la tarea comite_caso
+                 (form_data.recomendacionesAgente). Visible para el agente del caso. -->
+            <template v-if="recomendacionesAgente.length > 0">
+              <p style="font-size:.72rem;color:#6b7280;font-weight:700;margin:12px 16px 6px;text-transform:uppercase;letter-spacing:.04em">
+                Recomendaciones al agente
+                <span style="color:#7c3aed">· ${ recomendacionesAgente.length }</span>
+              </p>
+              <div v-for="t in recomendacionesAgente" :key="'rec-' + t.id" class="cd-deriv-item" style="flex-direction:column;align-items:stretch">
+                <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ t.formData.recomendacionesAgente }</p>
+                <div class="cd-deriv-date">${ t.assignedUserName || 'Equipo Técnico' } · 📅 ${ formatFecha(t.completedAt) }</div>
               </div>
             </template>
           </div>
@@ -1365,6 +1390,19 @@ var home = Vue.createApp({
         .filter(function(t) { return t.type === 'comite_caso' && t.status === 'Done' && t.formData; })
         .slice()
         .sort(function(a, b) { return String(a.completedAt || '').localeCompare(String(b.completedAt || '')); });
+    },
+    // Recomendaciones al agente: texto que el equipo técnico registra al completar
+    // la tarea comite_caso (clave form_data.recomendacionesAgente, misma ruta que
+    // analisisMesaTecnica). Apartado separado del análisis técnico; puede haber varias.
+    recomendacionesAgente() {
+      return this.caseTasks
+        .filter(function(t) { return t.type === 'comite_caso' && t.status === 'Done' && t.formData && (t.formData.recomendacionesAgente || '').trim(); })
+        .slice()
+        .sort(function(a, b) { return String(a.completedAt || '').localeCompare(String(b.completedAt || '')); });
+    },
+    // Aviso Opción A: hay recomendaciones registradas para este caso (sin leído/no-leído).
+    hayRecomendacionesAgente() {
+      return this.recomendacionesAgente.length > 0;
     },
     // Gestiones registradas por el enlace territorial al completar "Gestionar barrera"
     // (tarea articulacion_territorial, ver case-task-modal.js y SaveArticulacionTerritorial
