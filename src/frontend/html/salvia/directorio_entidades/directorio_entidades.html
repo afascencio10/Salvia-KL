@@ -81,9 +81,14 @@
                             <span v-if="e.phone"><i class="fas fa-phone"></i>${ e.phone }</span>
                             <span v-if="e.email"><i class="fas fa-envelope"></i>${ e.email }</span>
                         </div>
-                        <div class="de-item-actions" v-if="canEdit || canDisable">
+                        <div class="de-item-actions"
+                             v-if="canEdit || canDisable || (canCreateUser && tiposConUsuario.includes(e.type))">
                             <button v-if="canEdit" class="de-item-action" @click.stop="openEdit(e)">
                                 <i class="fas fa-pen"></i> Editar
+                            </button>
+                            <button v-if="canCreateUser && tiposConUsuario.includes(e.type)"
+                                    class="de-item-action" @click.stop="openCreateUser(e)">
+                                <i class="fas fa-user-plus"></i> Crear usuario
                             </button>
                             <button v-if="canDisable" class="de-item-action danger" @click.stop="confirmDisable(e)">
                                 <i class="fas fa-ban"></i> Deshabilitar
@@ -95,9 +100,19 @@
         </div>
 
         <div class="de-map-wrap">
-            <div class="de-map-info" v-if="entitiesWithGeo === 0">
+            <!-- Sin esto el mapa se queda en la entidad anterior y parece que no
+                 respondiera: hoy casi ningún registro del Mapeo trae coordenadas. -->
+            <div class="de-map-info" v-if="seleccionadaSinGeo">
                 <i class="fas fa-info-circle"></i>
-                Las entidades sin coordenadas no aparecen en el mapa.
+                ${ entidadSeleccionada.name } no tiene coordenadas registradas, así que el mapa no se mueve.
+            </div>
+            <div class="de-map-info" v-else-if="entitiesWithGeo === 0">
+                <i class="fas fa-info-circle"></i>
+                Ninguna de las entidades filtradas tiene coordenadas, así que el mapa está vacío.
+            </div>
+            <div class="de-map-info" v-else-if="entitiesWithGeo < entities.length">
+                <i class="fas fa-info-circle"></i>
+                Solo ${ entitiesWithGeo } de ${ entities.length } entidades tienen coordenadas; las demás no aparecen en el mapa.
             </div>
             <div id="de-map"></div>
         </div>
@@ -197,6 +212,98 @@
                 <button class="de-btn-secondary" @click="closeModal" :disabled="submitting">Cancelar</button>
                 <button class="de-btn-primary" @click="submitForm" :disabled="submitting">
                     ${ submitting ? 'Guardando…' : (isEditing ? 'Guardar cambios' : 'Crear entidad') }
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ MODAL CREAR USUARIO DE ENTIDAD ═══════════════════════════════ -->
+    <!-- Pide lo mismo que la pantalla de crear usuario, menos la ubicación:
+         departamento, municipio y sede salen del registro del directorio. -->
+    <div v-if="showUserModal" class="de-modal-backdrop" @click.self="closeUserModal">
+        <div class="de-modal">
+            <div class="de-modal-header">
+                <h3 class="de-modal-title">Crear usuario de entidad</h3>
+                <button class="de-modal-close" @click="closeUserModal">×</button>
+            </div>
+
+            <!-- Un solo de-modal-body: cada uno trae su propio overflow y dos
+                 seguidos dejaban la ventana con dos barras de desplazamiento. -->
+            <div class="de-modal-body">
+                <p v-if="loadingSede" class="de-user-cargando">
+                    <span class="de-spinner"></span> Resolviendo la sede…
+                </p>
+                <div v-else-if="userSede.icode" class="de-user-sede">
+                    <div class="de-user-sede-icon"><i class="fas fa-building"></i></div>
+                    <div class="de-user-sede-texto">
+                        <p class="de-user-sede-entidad">${ userSede.entityName }</p>
+                        <p class="de-user-sede-meta">
+                            ${ userSede.branchName }
+                            <span v-if="userSede.townCode" class="de-user-sede-divipola">DIVIPOLA ${ userSede.townCode }</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div v-if="userSedeError || userError" class="de-user-aviso">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <span>${ userSedeError || userError }</span>
+                </div>
+
+                <template v-if="userSede.icode && !loadingSede">
+                <div class="de-field">
+                    <label>Nombres *</label>
+                    <input type="text" v-model="userForm.names"/>
+                </div>
+                <div class="de-field">
+                    <label>Apellidos *</label>
+                    <input type="text" v-model="userForm.lastNames"/>
+                </div>
+                <div class="de-field">
+                    <label>Nombre de usuario *</label>
+                    <input type="text" v-model="userForm.login" autocomplete="off"/>
+                </div>
+                <div class="de-field">
+                    <label>Género</label>
+                    <select v-model="userForm.gender">
+                        <option value="">Seleccione…</option>
+                        <option v-for="(label, code) in genderOptions" :key="code" :value="code">${ label }</option>
+                    </select>
+                </div>
+                <div class="de-field">
+                    <label>Contraseña *</label>
+                    <input type="password" v-model="userForm.pass" autocomplete="new-password"/>
+                </div>
+                <div class="de-field">
+                    <label>Repetir contraseña *</label>
+                    <input type="password" v-model="userForm.pass2" autocomplete="new-password"/>
+                </div>
+                <div class="de-field">
+                    <label>Tipo de documento *</label>
+                    <select v-model="userForm.docType">
+                        <option value="">Seleccione…</option>
+                        <option v-for="(label, code) in docTypeOptions" :key="code" :value="code">${ label }</option>
+                    </select>
+                </div>
+                <div class="de-field">
+                    <label>Número de documento *</label>
+                    <input type="text" v-model="userForm.docNumber"/>
+                </div>
+                <div class="de-field">
+                    <label>Correo de notificaciones *</label>
+                    <input type="email" v-model="userForm.emailStr"/>
+                </div>
+                <div class="de-field">
+                    <label>Teléfono *</label>
+                    <input type="text" v-model="userForm.phoneNumberStr"/>
+                </div>
+                </template>
+            </div>
+
+            <div class="de-modal-footer">
+                <button class="de-btn-secondary" @click="closeUserModal" :disabled="submittingUser">Cancelar</button>
+                <button class="de-btn-primary" @click="submitUser"
+                        :disabled="submittingUser || loadingSede || !userSede.icode">
+                    ${ submittingUser ? 'Creando…' : 'Crear usuario' }
                 </button>
             </div>
         </div>
@@ -312,6 +419,17 @@ var deApp = Vue.createApp({
             gettingGeo: false,
             showDisableModal: false,
             disableTarget: null,
+            puedeCrearUsuarioEntidad: '{{ .puedeCrearUsuarioEntidad }}' === 'true',
+            genderOptions: JSON.parse('{{ .genderJSON }}'),
+            docTypeOptions: JSON.parse('{{ .docTypeJSON }}'),
+            tiposConUsuario: [],
+            showUserModal: false,
+            loadingSede: false,
+            submittingUser: false,
+            userSede: {},
+            userSedeError: '',
+            userError: '',
+            userForm: {},
             map: null,
             markers: {},
             markerLayer: null,
@@ -320,10 +438,19 @@ var deApp = Vue.createApp({
     },
     computed: {
         canCreate() { return this.currentRole === 'et' || this.currentRole === 'sv'; },
+        canCreateUser() { return this.puedeCrearUsuarioEntidad; },
         canEdit()   { return this.currentRole === 'sv'; },
         canDisable(){ return this.currentRole === 'sv'; },
         entitiesWithGeo() {
             return this.entities.filter(function(e){ return e.latitude != null && e.longitude != null; }).length;
+        },
+        entidadSeleccionada() {
+            const id = this.selectedId;
+            return this.entities.find(function(e){ return e.id === id; }) || null;
+        },
+        seleccionadaSinGeo() {
+            const e = this.entidadSeleccionada;
+            return !!e && (e.latitude == null || e.longitude == null);
         },
         hasActiveFilters() {
             const f = this.filters;
@@ -331,6 +458,128 @@ var deApp = Vue.createApp({
         }
     },
     methods: {
+        emptyUserForm() {
+            return {
+                names: '', lastNames: '', login: '', gender: '',
+                pass: '', pass2: '', docType: '', docNumber: '',
+                emailStr: '', phoneNumberStr: ''
+            };
+        },
+        // Tipos del Directorio que corresponden a una entidad. Sin ellos no se
+        // pinta el botón, para no ofrecerlo en una clínica o una línea de
+        // emergencia, que no pueden tener usuario.
+        async loadTiposConUsuario() {
+            try {
+                const res = await fetch('/api/v1/directory-user-types');
+                if (res.ok) { this.tiposConUsuario = await res.json(); }
+            } catch (err) {
+                // Sin la lista no se ofrece el botón: es preferible a ofrecerlo
+                // en tarjetas donde va a fallar.
+                console.error('No se pudieron cargar los tipos con usuario', err);
+            }
+        },
+        // La sede no se escoge: se resuelve del registro del directorio. Un tipo
+        // válido puede igual no tener sede en ese municipio, y ahí el backend
+        // responde con el motivo.
+        openCreateUser(e) {
+            this.showUserModal = true;
+            this.userForm = this.emptyUserForm();
+            this.userSede = {};
+            this.userSedeError = '';
+            this.userError = '';
+            this.loadingSede = true;
+            fetch('/api/v1/entity-branch-by-directory?directoryId=' + encodeURIComponent(e.id))
+                .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+                .then((function (res) {
+                    if (res.ok) { this.userSede = res.body; }
+                    else { this.userSedeError = res.body.error || 'No se pudo resolver la sede.'; }
+                }).bind(this))
+                .catch((function () { this.userSedeError = 'No se pudo resolver la sede.'; }).bind(this))
+                .finally((function () { this.loadingSede = false; }).bind(this));
+        },
+        closeUserModal() {
+            this.showUserModal = false;
+            this.userForm = this.emptyUserForm();
+            this.userSede = {};
+        },
+        submitUser() {
+            const f = this.userForm;
+            // El backend exige también correo y teléfono; mejor decirlo acá que
+            // dejar que vuelva un "campo requerido" sin nombre.
+            const obligatorios = {
+                names: 'Nombres', lastNames: 'Apellidos', login: 'Nombre de usuario',
+                pass: 'Contraseña', docType: 'Tipo de documento', docNumber: 'Número de documento',
+                emailStr: 'Correo de notificaciones', phoneNumberStr: 'Teléfono'
+            };
+            const faltan = Object.keys(obligatorios).filter(function (k) { return !f[k]; })
+                                 .map(function (k) { return obligatorios[k]; });
+            if (faltan.length) {
+                this.userError = 'Falta diligenciar: ' + faltan.join(', ') + '.';
+                return;
+            }
+            if (f.pass !== f.pass2) {
+                this.userError = 'Las contraseñas no coinciden.';
+                return;
+            }
+            this.userError = '';
+            this.submittingUser = true;
+            // Mismo endpoint y mismo payload que la pantalla de crear usuario:
+            // el rol entidad y la sede van resueltos en vez de escogidos a mano.
+            const payload = {
+                user: {
+                    login: f.login, pass: f.pass, pass2: f.pass2,
+                    // lang es obligatorio en el backend y solo existe español.
+                    lang: 'sp',
+                    roleIds: [this.userSede.roleEtICode], team: ''
+                },
+                profile: {
+                    names: f.names, lastNames: f.lastNames, gender: f.gender,
+                    docType: f.docType, docNumber: f.docNumber,
+                    emailStr: f.emailStr, phoneNumberStr: f.phoneNumberStr,
+                    townSelected: this.userSede.townCode,
+                    branchSelected: this.userSede.icode
+                }
+            };
+            newEntity('/seguridad/usuarios', payload, (function (status, response) {
+                this.submittingUser = false;
+                if (status === 200) {
+                    this.successMsg = 'Usuario ' + f.login + ' creado en ' + this.userSede.branchName + '.';
+                    this.closeUserModal();
+                } else {
+                    this.userError = this.mensajeDeError(response);
+                }
+            }).bind(this));
+        },
+        // El backend devuelve los errores anidados por entidad y campo, y varios
+        // mensajes son genéricos ("Este campo es requerido"). Sin el nombre del
+        // campo al lado no se sabe cuál falló.
+        etiquetaDeCampo(campo) {
+            const etiquetas = {
+                names: 'Nombres', lastNames: 'Apellidos', login: 'Nombre de usuario',
+                pass: 'Contraseña', pass2: 'Repetir contraseña', lang: 'Idioma',
+                gender: 'Género', docType: 'Tipo de documento', docNumber: 'Número de documento',
+                emailStr: 'Correo de notificaciones', phoneNumberStr: 'Teléfono',
+                branchSelected: 'Sede', townSelected: 'Municipio', roleIds: 'Rol'
+            };
+            return etiquetas[campo] || campo;
+        },
+        mensajeDeError(response) {
+            const partes = [];
+            const self = this;
+            try {
+                Object.keys(response || {}).forEach(function (entidad) {
+                    const campos = response[entidad] || {};
+                    Object.keys(campos).forEach(function (campo) {
+                        if (!campos[campo]) { return; }
+                        // "default" es el error global, que no tiene campo propio.
+                        partes.push(campo === 'default'
+                            ? campos[campo]
+                            : self.etiquetaDeCampo(campo) + ': ' + campos[campo]);
+                    });
+                });
+            } catch (err) { /* respuesta sin la forma esperada */ }
+            return partes.length ? partes.join(' · ') : 'No se pudo crear el usuario.';
+        },
         emptyForm() {
             return {
                 name: '', sector: '', type: '',
@@ -628,6 +877,7 @@ var deApp = Vue.createApp({
     async mounted() {
         document.body.style.display = 'block';
         this.initMap();
+        if (this.canCreateUser) { await this.loadTiposConUsuario(); }
         await this.loadDepartments();
         await this.loadEntities();
     }

@@ -498,3 +498,74 @@
 .leaflet-popup-content-wrapper { border-radius: 8px; }
 .de-popup-name { font-weight: 700; color: var(--de-text); margin-bottom: 4px; font-size: 13px; }
 .de-popup-meta { font-size: 12px; color: var(--de-text-muted); line-height: 1.5; }
+
+/* ── Modal de crear usuario de entidad ─────────────────────────────────────
+   La sede no se escoge, se resuelve del registro: por eso va como encabezado
+   informativo y no como un campo más del formulario. */
+.de-user-cargando {
+    grid-column: 1 / -1;
+    font-size: 13px;
+    color: var(--de-text-muted);
+    margin: 0;
+}
+/* Aviso propio del modal: el .de-error de la pantalla es mas pesado y rompe
+   el ritmo visual de la ventana. */
+.de-user-aviso {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 13px;
+    border-radius: 10px;
+    background: var(--de-danger-bg);
+    border: 1px solid #f3c8cf;
+    color: var(--de-danger);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+.de-user-aviso i { margin-top: 1px; flex-shrink: 0; }
+.de-user-sede {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--de-primary-light);
+    border: 1px solid var(--de-primary-soft);
+    border-radius: 10px;
+}
+.de-user-sede-icon {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: var(--de-white);
+    color: var(--de-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.de-user-sede-texto { min-width: 0; }
+.de-user-sede-entidad {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--de-primary-dark);
+    line-height: 1.3;
+}
+.de-user-sede-meta {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--de-text-muted);
+    line-height: 1.4;
+}
+.de-user-sede-divipola {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 8px;
+    border-radius: 20px;
+    background: var(--de-white);
+    color: var(--de-text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+}

@@ -2,14 +2,27 @@
 package salvia_facades
 
 import (
+	common_config "bitsflow/common/config"
 	common_facades "bitsflow/common/facades"
 	"bitsflow/common/utils"
 	salvia_config "bitsflow/salvia/config"
+	"encoding/json"
 	"net/http"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 )
+
+// jsonParaPlantilla serializa un catálogo para incrustarlo entre comillas en la
+// plantilla. Un catálogo que no serialice devuelve "{}" en vez de romper la
+// pantalla entera: sin él solo se queda vacío un desplegable.
+func jsonParaPlantilla(catalogo map[string]string) string {
+	b, err := json.Marshal(catalogo)
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
+}
 
 // DirectorioEntidadesGET renderiza la pantalla del Directorio de Entidades.
 func DirectorioEntidadesGET(c *gin.Context) {
@@ -40,5 +53,12 @@ func DirectorioEntidadesGET(c *gin.Context) {
 			"locale":           salvia_config.Locale,
 			"lang":             s.Lang,
 			"menu":             menu,
+			// Catálogos del formulario de crear usuario de entidad, los mismos
+			// que usa la pantalla de usuarios. Van como texto JSON para que en la
+			// plantilla queden entre comillas: una acción {{ }} suelta dentro del
+			// <script> deja el archivo marcado como error en el editor.
+			"genderJSON":               jsonParaPlantilla(common_config.GENDER_IDENTITY),
+			"docTypeJSON":              jsonParaPlantilla(common_config.DOCUMENT_TYPE),
+			"puedeCrearUsuarioEntidad": salvia_config.PermissionsByRole["set_usuario_entidad_directorio"][s.CurrentRole],
 		}, utils.GetFullHtmlFuncMap())
 }

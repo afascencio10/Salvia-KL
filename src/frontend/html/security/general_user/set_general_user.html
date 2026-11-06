@@ -232,7 +232,12 @@
             }
           },
           created: function () {
-
+            // El usuario de entidad ahora se crea desde el Directorio de
+            // Entidades, donde la sede sale del registro en vez de escogerse a
+            // mano. Se oculta acá para no dejar dos caminos.
+            this.enums.roles = (this.enums.roles || []).filter(function (r) {
+              return r.code !== 'et';
+            });
           },
 
           mounted:  function () {

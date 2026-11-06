@@ -437,6 +437,7 @@ func GeneralUserGET(c *gin.Context) {
 			map[string]interface{}{
 				"windowTitle":                  security_config.Locale["sp"]["get_general_user_window_title"],
 				"currentUser":                  s.Names + " " + s.LastNames,
+				"currentRole":                  s.CurrentRole,
 				"users":                        res,
 				"numPages":                     int(math.Ceil(float64(count) / float64(security_config.NUM_ITEMS_PER_PAGE))),
 				"menu":                         menu,
@@ -514,6 +515,7 @@ func GeneralUserPUT_GET(c *gin.Context) {
 		map[string]interface{}{
 			"windowTitle":                security_config.Locale["sp"]["update_general_user_window_title"],
 			"currentUser":                s.Names + " " + s.LastNames,
+			"currentRole":                s.CurrentRole,
 			"users":                      res,
 			"gender":                     common_config.GENDER_IDENTITY,
 			"docType":                    common_config.DOCUMENT_TYPE,
@@ -565,6 +567,7 @@ func GeneralUserDELETE_GET(c *gin.Context) {
 			"locale":      security_config.Locale,
 			"lang":        s.Lang,
 			"currentUser": s.Names + " " + s.LastNames,
+			"currentRole": s.CurrentRole,
 			"nav_rules":   security_config.TranslateNavigationRule("sp", security_config.NAVIGATION_RULES["remove_general_user"]),
 		}, utils.GetFullHtmlFuncMap())
 }
@@ -618,6 +621,7 @@ func GeneralUserPOST_GET(c *gin.Context) {
 			"roles":                      roles,
 			"lang":                       s.Lang,
 			"currentUser":                s.Names + " " + s.LastNames,
+			"currentRole":                s.CurrentRole,
 			"entities":                   entities,
 			"cities":                     cities,
 			"departments":                departments,

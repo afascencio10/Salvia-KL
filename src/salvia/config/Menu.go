@@ -378,6 +378,10 @@ var PermissionsByRole map[string]map[string]bool = map[string]map[string]bool{
 	"set_directorio_entidad":     {"et": true, "sv": true},
 	"update_directorio_entidad":  {"sv": true},
 	"disable_directorio_entidad": {"sv": true},
+
+	// Crear el usuario de una entidad desde el Directorio. Es del admin y no de
+	// quien puede agregar entidades: son dos cosas distintas sobre la misma pantalla.
+	"set_usuario_entidad_directorio": {"ad": true},
 }
 
 // Menús del sistema. Se filtra por el tipo de menú (ie/ default) y luego por la sección principal repesentada por el locale.

@@ -28,6 +28,10 @@ func NewEntityBranchAPIController(db *gorm.DB) *EntityBranchAPIController {
 func (c *EntityBranchAPIController) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/entity-branches", c.ListByTownCode)
 	rg.GET("/entity-branches/:branchId/obligations", c.ListObligationsByBranch)
+	// Ruta aparte y no /entity-branches/by-directory/:id: ese segmento chocaría
+	// con el :branchId de la ruta de arriba.
+	rg.GET("/entity-branch-by-directory", c.GetByDirectory)
+	rg.GET("/directory-user-types", c.ListTiposConUsuario)
 	// GET /api/v1/competences ya existía en form_controller.go
 	// (FormController.ListCompetences, mismo salvia_config.CompetenceOptions)
 	// -- registrarlo otra vez acá tumbaba el servidor al arrancar ("handlers
