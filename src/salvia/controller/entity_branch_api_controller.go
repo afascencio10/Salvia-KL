@@ -119,26 +119,35 @@ func (c *EntityBranchAPIController) ListByTownCode(ctx *gin.Context) {
 	municipio := models.DivipolaMunicipio(townCode)
 	log.Printf("[DEBUG] entity-branches: town_code=%q municipio=%q barrierSector=%q entitySectorCode=%q", townCode, municipio, barrierSector, entitySectorCode)
 
-	branches := make([]entityBranchOption, 0)
-	var err error
-
-	if entitySectorCode != "" {
-		err = c.db.WithContext(ctx.Request.Context()).
-			Raw(`SELECT DISTINCT ON (eb.entity_branch_name) eb.entity_branch_id, eb.entity_branch_i_code, eb.entity_branch_name
-				FROM salvia.entity_branch eb
-				JOIN salvia.entity e ON e.entity_id = eb.entity_id
-				WHERE LEFT(eb.entity_branch_town_code, 5) = ? AND e.entity_sector = ?
-				ORDER BY eb.entity_branch_name ASC, eb.entity_branch_id ASC`, municipio, entitySectorCode).
-			Scan(&branches).Error
-	} else {
-		err = c.db.WithContext(ctx.Request.Context()).
-			Raw(`SELECT DISTINCT ON (entity_branch_name) entity_branch_id, entity_branch_i_code, entity_branch_name
-				FROM salvia.entity_branch
-				WHERE LEFT(entity_branch_town_code, 5) = ?
-				ORDER BY entity_branch_name ASC, entity_branch_id ASC`, municipio).
-			Scan(&branches).Error
+	// Los niveles son excluyentes: se piden las entidades del alcance que se
+	// consultó, no la suma de los tres. El nivel viene en la forma del propio
+	// código — ver models.DivipolaDepartamental.
+	var dondeAplica string
+	args := []interface{}{}
+	switch {
+	case models.EsDivipolaNacional(townCode):
+		dondeAplica = `COALESCE(eb.entity_branch_town_code, '') = ''`
+	case models.EsDivipolaDepartamental(townCode):
+		dondeAplica = `eb.entity_branch_town_code = ?`
+		args = append(args, townCode)
+	default:
+		dondeAplica = `LEFT(eb.entity_branch_town_code, 5) = ?`
+		args = append(args, municipio)
 	}
 
+	branches := make([]entityBranchOption, 0)
+	consulta := `SELECT DISTINCT ON (eb.entity_branch_name)
+			eb.entity_branch_id, eb.entity_branch_i_code, eb.entity_branch_name
+		FROM salvia.entity_branch eb
+		JOIN salvia.entity e ON e.entity_id = eb.entity_id
+		WHERE ` + dondeAplica
+	if entitySectorCode != "" {
+		consulta += ` AND e.entity_sector = ?`
+		args = append(args, entitySectorCode)
+	}
+	consulta += ` ORDER BY eb.entity_branch_name ASC, eb.entity_branch_id ASC`
+
+	err := c.db.WithContext(ctx.Request.Context()).Raw(consulta, args...).Scan(&branches).Error
 	if err != nil {
 		log.Printf("[ERROR] entity-branches: town_code=%q error=%v", townCode, err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})

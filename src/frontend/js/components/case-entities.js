@@ -99,6 +99,13 @@ app.component('case-entities', {
         };
     },
     computed: {
+        // Centinelas de la cascada: escoger uno corta los niveles de abajo.
+        esNivelNacional: function() { return this.form.departamento === '__nacional__'; },
+        esNivelDepartamental: function() { return this.form.ciudad === '__departamental__'; },
+        // Hay territorio definido cuando se eligió un nivel completo, sea cual sea.
+        hayTerritorio: function() {
+            return this.esNivelNacional || this.esNivelDepartamental || !!this.form.municipio;
+        },
         entidadesFiltradas: function() {
             var self = this;
             var q = this.busqueda.trim().toLowerCase();
@@ -179,7 +186,9 @@ app.component('case-entities', {
             this.ciudades = [];
             this.municipios = [];
             this.entidadesDisponibles = [];
+            this.form.entidadId = '';
             if (!this.form.departamento) return;
+            if (this.esNivelNacional) { this.buscarEntidadesDisponibles(); return; }
             var self = this;
             fetch('/api/v1/locations/cities?department_id=' + encodeURIComponent(this.form.departamento))
                 .then(function(res) { return res.json(); })
@@ -190,7 +199,9 @@ app.component('case-entities', {
             this.form.municipio = '';
             this.municipios = [];
             this.entidadesDisponibles = [];
+            this.form.entidadId = '';
             if (!this.form.ciudad) return;
+            if (this.esNivelDepartamental) { this.buscarEntidadesDisponibles(); return; }
             var self = this;
             fetch('/api/v1/locations/towns?city_id=' + encodeURIComponent(this.form.ciudad))
                 .then(function(res) { return res.json(); })
@@ -211,11 +222,25 @@ app.component('case-entities', {
             this.form.obligaciones = [];
             this.buscarEntidadesDisponibles();
         },
+        // El alcance viaja dentro del propio DIVIPOLA que se consulta: completo
+        // para un municipio, el departamento con ceros para una entidad
+        // departamental, y 00000000 para las nacionales, que no pertenecen a
+        // ningún departamento. Ver models.DivipolaDepartamental en el backend.
+        townCodeConsultado: function() {
+            if (this.esNivelNacional) return '00000000'; // models.DivipolaConsultaNacional
+            if (this.esNivelDepartamental) {
+                var dep = this.departamentos.find(function (d) { return String(d.value) === String(this.form.departamento); }, this);
+                var code = dep && dep.code ? String(dep.code) : '';
+                return code ? code.padStart(2, '0').slice(0, 2) + '000000' : '';
+            }
+            return this.form.municipio;
+        },
         buscarEntidadesDisponibles: function() {
-            if (!this.form.municipio || !this.form.sector) return;
+            var townCode = this.townCodeConsultado();
+            if (!townCode || !this.form.sector) return;
             var self = this;
             self.cargandoEntidades = true;
-            fetch('/api/v1/entity-branches?town_code=' + encodeURIComponent(this.form.municipio) + '&sector=' + encodeURIComponent(this.form.sector))
+            fetch('/api/v1/entity-branches?town_code=' + encodeURIComponent(townCode) + '&sector=' + encodeURIComponent(this.form.sector))
                 .then(function(res) { return res.json(); })
                 .then(function(data) {
                     self.entidadesDisponibles = Array.isArray(data) ? data : [];
@@ -402,21 +427,25 @@ app.component('case-entities', {
                         <button class="ce-modal-close" @click="cerrarModalAgregar">×</button>
                     </div>
                     <div class="ce-modal-body">
+                        <!-- El nivel se escoge dentro de la misma cascada: cada
+                             select ofrece cortarla ahí y los de abajo se ocultan. -->
                         <div class="ce-field">
                             <label>Departamento *</label>
                             <select v-model="form.departamento" @change="onCambiaDepartamento">
                                 <option value="">Seleccione el departamento</option>
+                                <option value="__nacional__">Entidad a nivel nacional</option>
                                 <option v-for="d in departamentos" :key="d.value" :value="d.value">\${ d.label }</option>
                             </select>
                         </div>
-                        <div class="ce-field">
+                        <div class="ce-field" v-if="!esNivelNacional">
                             <label>Ciudad *</label>
                             <select v-model="form.ciudad" @change="onCambiaCiudad" :disabled="!form.departamento">
                                 <option value="">Seleccione la ciudad</option>
+                                <option value="__departamental__">Entidad a nivel departamental</option>
                                 <option v-for="c in ciudades" :key="c.value" :value="c.value">\${ c.label }</option>
                             </select>
                         </div>
-                        <div class="ce-field">
+                        <div class="ce-field" v-if="!esNivelNacional && !esNivelDepartamental">
                             <label>Municipio *</label>
                             <select v-model="form.municipio" @change="onCambiaMunicipio" :disabled="!form.ciudad">
                                 <option value="">Seleccione el municipio</option>
@@ -425,7 +454,7 @@ app.component('case-entities', {
                         </div>
                         <div class="ce-field">
                             <label>Sector *</label>
-                            <select v-model="form.sector" @change="onCambiaSectorModal" :disabled="!form.municipio">
+                            <select v-model="form.sector" @change="onCambiaSectorModal" :disabled="!hayTerritorio">
                                 <option value="">Seleccione el sector</option>
                                 <option v-for="s in sectoresModal" :key="s.value" :value="s.value">\${ s.label }</option>
                             </select>

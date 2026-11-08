@@ -14,7 +14,7 @@ var ErrCityNotFound = errors.New("location: ciudad no encontrada")
 
 // LocationRepository provee acceso de solo lectura a departamentos, ciudades y municipios.
 type LocationRepository interface {
-	GetDepartments(ctx context.Context) ([]models.LocationOption, error)
+	GetDepartments(ctx context.Context) ([]models.DepartmentLocationOption, error)
 	GetCities(ctx context.Context, departmentID *uint64) ([]models.CityLocationOption, error)
 	GetTownsByCityID(ctx context.Context, cityID uint64) ([]models.LocationOption, error)
 	FindBestCityMatchByName(ctx context.Context, cityName string) (*models.CityICodeLight, error)
@@ -32,20 +32,21 @@ func NewLocationRepository(db *gorm.DB) LocationRepository {
 	return &locationRepository{db: db}
 }
 
-func (r *locationRepository) GetDepartments(ctx context.Context) ([]models.LocationOption, error) {
+func (r *locationRepository) GetDepartments(ctx context.Context) ([]models.DepartmentLocationOption, error) {
 	var rows []models.DepartmentLight
 	if err := r.db.WithContext(ctx).
-		Select("department_id, department_name").
+		Select("department_id, department_name, department_code").
 		Order("department_name ASC").
 		Find(&rows).Error; err != nil {
 		return nil, err
 	}
 
-	out := make([]models.LocationOption, len(rows))
+	out := make([]models.DepartmentLocationOption, len(rows))
 	for i, d := range rows {
-		out[i] = models.LocationOption{
+		out[i] = models.DepartmentLocationOption{
 			Label: d.DepartmentName,
 			Value: fmt.Sprintf("%d", d.DepartmentId),
+			Code:  d.DepartmentCode,
 		}
 	}
 	return out, nil

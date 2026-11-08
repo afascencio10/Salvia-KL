@@ -15,8 +15,12 @@ type fakeUpsertLocRepo struct {
 	cities map[uint64][]models.CityLocationOption
 }
 
-func (f *fakeUpsertLocRepo) GetDepartments(context.Context) ([]models.LocationOption, error) {
-	return f.depts, nil
+func (f *fakeUpsertLocRepo) GetDepartments(context.Context) ([]models.DepartmentLocationOption, error) {
+	out := make([]models.DepartmentLocationOption, len(f.depts))
+	for i, d := range f.depts {
+		out[i] = models.DepartmentLocationOption{Label: d.Label, Value: d.Value}
+	}
+	return out, nil
 }
 
 func (f *fakeUpsertLocRepo) GetCities(_ context.Context, depID *uint64) ([]models.CityLocationOption, error) {
