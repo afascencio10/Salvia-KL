@@ -16,13 +16,16 @@ type CaseDecisionExportRow struct {
 	CreationDateCO             string `gorm:"column:creation_date_co"`
 	LastExecutedFollowUpDateCO string `gorm:"column:last_executed_follow_up_date_co"`
 	Status                     string `gorm:"column:status"`
-	AgentID                    string `gorm:"column:agent_id"`
+	RiskStatus                 string `gorm:"column:risk_status"`
+	CompletedFollowUps         int    `gorm:"column:completed_follow_ups"`
+	FactsDescription           string `gorm:"column:facts_description"`
+	AgentEmail                 string `gorm:"column:agent_email"`
 	AgentName                  string `gorm:"column:agent_name"`
 }
 
 // CaseDecisionAgentRow es una fila de la hoja Agentes (catálogo, no se importa).
 type CaseDecisionAgentRow struct {
-	ICode    string `gorm:"column:i_code"`
+	Email    string `gorm:"column:email"`
 	FullName string `gorm:"column:full_name"`
 	Team     string `gorm:"column:team"`
 }
@@ -40,6 +43,7 @@ type CaseDecisionAgentRecord struct {
 	FullName string `gorm:"column:full_name"`
 	Team     string `gorm:"column:team"`
 	Status   string `gorm:"column:status"`
+	Email    string `gorm:"column:email"`
 }
 
 // CaseDecisionsRepository lee casos y agentes para la descarga e importación de decisiones.
@@ -47,7 +51,7 @@ type CaseDecisionsRepository interface {
 	ListForExport(ctx context.Context, filters CasesListFilters, limit int) ([]CaseDecisionExportRow, error)
 	ListActiveOperators(ctx context.Context) ([]CaseDecisionAgentRow, error)
 	LoadCurrent(ctx context.Context, caseICodes []string) ([]CaseDecisionCurrentRow, error)
-	FindAgentsByICodes(ctx context.Context, agentICodes []string) ([]CaseDecisionAgentRecord, error)
+	FindAgentsByEmails(ctx context.Context, emails []string) ([]CaseDecisionAgentRecord, error)
 }
 
 type caseDecisionsRepository struct {
@@ -65,7 +69,28 @@ const decisionExportSelect = `
     TO_CHAR(vc.victim_case_creation_date AT TIME ZONE '` + casesListTimezone + `', 'YYYY-MM-DD') AS creation_date_co,
     (` + lastExecutedFollowUpDateCOSubquery + `) AS last_executed_follow_up_date_co,
     (` + caseStatusSelect + `) AS status,
-    COALESCE(vc.agent_id, '') AS agent_id,
+    (` + riskStatusSelect + `) AS risk_status,
+    (` + completedFollowUpsCountSubquery + `) AS completed_follow_ups,
+    COALESCE(
+        NULLIF(vf2.victim_case_form2_facts_description, ''),
+        (
+            SELECT NULLIF(vf1.victim_case_form1_facts_description, '')
+            FROM salvia.victim_case_form1 vf1
+            WHERE vf1.victim_case_form1_victim_case = vc.victim_case_id
+              AND NULLIF(vf1.victim_case_form1_facts_description, '') IS NOT NULL
+            ORDER BY vf1.victim_case_form1_id DESC
+            LIMIT 1
+        ),
+        ''
+    ) AS facts_description,
+    COALESCE((
+        SELECT TRIM(em.e_mail_data)
+        FROM security.email em
+        WHERE em.e_mail_general_user_profile = gup.general_user_profile_id
+          AND TRIM(COALESCE(em.e_mail_data, '')) <> ''
+        ORDER BY em.e_mail_id ASC
+        LIMIT 1
+    ), '') AS agent_email,
     TRIM(COALESCE(gup.general_user_profile_names, '') || ' ' || COALESCE(gup.general_user_profile_last_names, '')) AS agent_name
 `
 
@@ -119,17 +144,20 @@ func (r *caseDecisionsRepository) ListForExport(ctx context.Context, filters Cas
 func (r *caseDecisionsRepository) ListActiveOperators(ctx context.Context) ([]CaseDecisionAgentRow, error) {
 	var rows []CaseDecisionAgentRow
 	err := r.db.WithContext(ctx).Raw(`
-		SELECT DISTINCT gu.general_user_i_code AS i_code,
+		SELECT DISTINCT TRIM(em.e_mail_data) AS email,
 		       TRIM(COALESCE(gup.general_user_profile_names, '') || ' ' || COALESCE(gup.general_user_profile_last_names, '')) AS full_name,
 		       COALESCE(gu.general_user_team, '') AS team
 		FROM security.general_user gu
-		LEFT JOIN security.general_user_profile gup
+		JOIN security.general_user_profile gup
 		       ON gup.general_user_profile_id = gu.general_user_general_user_profile
+		JOIN security.email em
+		       ON em.e_mail_general_user_profile = gup.general_user_profile_id
 		JOIN security.rel_role_general_user rr ON rr.general_user_id = gu.general_user_id
 		JOIN security.role r ON r.role_id = rr.role_id
 		WHERE r.role_code = 'ro'
 		  AND gu.general_user_status = 'e'
-		ORDER BY full_name ASC
+		  AND TRIM(COALESCE(em.e_mail_data, '')) <> ''
+		ORDER BY full_name ASC, email ASC
 	`).Scan(&rows).Error
 	if err != nil {
 		return nil, err
@@ -161,8 +189,8 @@ func (r *caseDecisionsRepository) LoadCurrent(ctx context.Context, caseICodes []
 	return rows, nil
 }
 
-func (r *caseDecisionsRepository) FindAgentsByICodes(ctx context.Context, agentICodes []string) ([]CaseDecisionAgentRecord, error) {
-	if len(agentICodes) == 0 {
+func (r *caseDecisionsRepository) FindAgentsByEmails(ctx context.Context, emails []string) ([]CaseDecisionAgentRecord, error) {
+	if len(emails) == 0 {
 		return []CaseDecisionAgentRecord{}, nil
 	}
 	var rows []CaseDecisionAgentRecord
@@ -170,12 +198,15 @@ func (r *caseDecisionsRepository) FindAgentsByICodes(ctx context.Context, agentI
 		SELECT gu.general_user_i_code AS i_code,
 		       TRIM(COALESCE(gup.general_user_profile_names, '') || ' ' || COALESCE(gup.general_user_profile_last_names, '')) AS full_name,
 		       COALESCE(gu.general_user_team, '') AS team,
-		       COALESCE(gu.general_user_status, '') AS status
+		       COALESCE(gu.general_user_status, '') AS status,
+		       lower(trim(em.e_mail_data)) AS email
 		FROM security.general_user gu
 		LEFT JOIN security.general_user_profile gup
 		       ON gup.general_user_profile_id = gu.general_user_general_user_profile
-		WHERE gu.general_user_i_code IN ?
-	`, agentICodes).Scan(&rows).Error
+		JOIN security.email em
+		       ON em.e_mail_general_user_profile = gup.general_user_profile_id
+		WHERE lower(trim(em.e_mail_data)) IN ?
+	`, emails).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}

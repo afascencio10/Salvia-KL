@@ -98,13 +98,13 @@ func (s *caseDecisionsService) planFromFile(ctx context.Context, file []byte) (D
 	}
 
 	caseIDs := uniqueDecisionIDs(rows, func(row DecisionSheetRow) string { return row.CaseID })
-	agentIDs := uniqueDecisionIDs(rows, func(row DecisionSheetRow) string { return row.AgentID })
+	agentEmails := uniqueDecisionIDs(rows, func(row DecisionSheetRow) string { return normalizeDecisionEmail(row.AgentEmail) })
 
 	currentRows, err := s.repo.LoadCurrent(ctx, caseIDs)
 	if err != nil {
 		return DecisionPlan{}, err
 	}
-	agentRows, err := s.repo.FindAgentsByICodes(ctx, agentIDs)
+	agentRows, err := s.repo.FindAgentsByEmails(ctx, agentEmails)
 	if err != nil {
 		return DecisionPlan{}, err
 	}
@@ -113,13 +113,26 @@ func (s *caseDecisionsService) planFromFile(ctx context.Context, file []byte) (D
 	for _, row := range currentRows {
 		current[row.ICode] = DecisionCurrent{Status: row.Status, AgentID: row.AgentID}
 	}
-	agents := make(map[string]DecisionAgent, len(agentRows))
+	agents := map[string][]DecisionAgent{}
+	seen := map[string]map[string]struct{}{}
 	for _, row := range agentRows {
-		agents[row.ICode] = DecisionAgent{
+		email := normalizeDecisionEmail(row.Email)
+		if email == "" || strings.TrimSpace(row.ICode) == "" {
+			continue
+		}
+		if seen[email] == nil {
+			seen[email] = map[string]struct{}{}
+		}
+		if _, ok := seen[email][row.ICode]; ok {
+			continue
+		}
+		seen[email][row.ICode] = struct{}{}
+		agents[email] = append(agents[email], DecisionAgent{
+			ICode:    row.ICode,
 			FullName: row.FullName,
 			Team:     row.Team,
 			Active:   row.Status == "e",
-		}
+		})
 	}
 	return ClassifyDecisionRows(rows, current, agents), nil
 }
@@ -130,7 +143,51 @@ func (s *caseDecisionsService) applyOne(ctx context.Context, change DecisionChan
 		logRepo := repository.NewAppLogRepository(tx)
 		now := time.Now()
 
-		if change.AgentTo != "" {
+		if change.ClearAgent {
+			if err := tx.WithContext(ctx).Exec(
+				`UPDATE salvia.victim_case SET agent_id = '' WHERE victim_case_i_code = ?`,
+				change.CaseID,
+			).Error; err != nil {
+				return err
+			}
+			if err := tx.WithContext(ctx).Exec(`
+				UPDATE salvia.follow_up_v2
+				SET agent_id = '',
+				    updated_at = ?
+				WHERE case_id = ?
+				  AND status NOT IN ('REALIZADO', 'CERRADO')
+				  AND deleted_at IS NULL
+			`, now, change.CaseID).Error; err != nil {
+				return err
+			}
+			description := fmt.Sprintf(
+				"Caso dejado sin agente por %s mediante importación de decisiones. Deja de verse en la lista del agente anterior. Los seguimientos pendientes también quedan sin agente.",
+				actorName,
+			)
+			if err := timeline.Create(ctx, &models.CaseTimelineEvent{
+				CaseID:      change.CaseID,
+				EventType:   models.TimelineEventReasignacion,
+				Category:    models.TimelineCategorySeguimientos,
+				Type:        models.TimelineTypeReasignacionCaso,
+				Icon:        models.TimelineIconReasignacion,
+				Color:       models.TimelineColorBlue,
+				Date:        now,
+				Description: description,
+				ActorID:     actorID,
+				ActorName:   actorName,
+				EventUserID: actorID,
+				CreatedAt:   now,
+			}); err != nil {
+				return err
+			}
+			if err := logRepo.Log(ctx, change.CaseID, "Importación de decisiones: agente retirado", map[string]interface{}{
+				"previousAgent": change.AgentFrom,
+				"actorICode":    actorID,
+				"actorName":     actorName,
+			}); err != nil {
+				return err
+			}
+		} else if change.AgentTo != "" {
 			reassign := repository.NewCasesReassignRepository(tx)
 			if err := reassign.UpdateVictimCaseAgent(ctx, change.CaseID, change.AgentTo, change.AgentTeam); err != nil {
 				return err

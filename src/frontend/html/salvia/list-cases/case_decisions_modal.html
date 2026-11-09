@@ -13,7 +13,8 @@
 
         <div class="cdm-body">
             <p class="cdm-lead">
-                Suba el Excel descargado en esta pantalla. Solo se leen el estado y el ID del agente.
+                Suba el Excel descargado en esta pantalla. Solo se leen el estado y el correo del agente, sin importar el orden de las columnas.
+                Si deja el correo vacío, el caso queda sin agente y deja de verse en su lista.
                 El resto de columnas sirve para reconocer el caso.
             </p>
 
@@ -37,6 +38,10 @@
                     <li>Sin cambios: ${ preview.skipped }</li>
                     <li>Con error: ${ preview.errorCount }</li>
                 </ul>
+                <p v-if="preview.agentsCleared > 0" class="cdm-warning">
+                    ${ preview.agentsCleared } casos quedarán sin agente y dejarán de verse en Mis casos
+                    de quien los tenía. Los seguimientos que no están realizados ni cerrados también quedan sin agente.
+                </p>
                 <p v-if="preview.closingToCerrado > 0" class="cdm-warning">
                     ${ preview.closingToCerrado } casos pasarán a Cerrado. Solo cambia la etiqueta:
                     los seguimientos pendientes siguen abiertos y no se registra el motivo del cierre formal.
