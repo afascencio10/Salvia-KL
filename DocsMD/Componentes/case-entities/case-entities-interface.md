@@ -6,7 +6,7 @@ Montado dentro del tab **"Gestión institucional"** (antes "Barreras") de la pan
 
 **Permisos:**
 - **Ver y filtrar entidades:** cualquier rol con acceso a la pantalla Detalle del Caso — es decir, cualquiera de los roles listados en `salvia_config.PermissionsByRole["get_case_detail_sv"]` (`op`, `ro`, `do`, `et`, `en`, `us`, `sv`, `no`, `fo`, `ps`, `ts`, `an` — todos menos `ad`). El backend reutiliza ese mismo permiso en vez de mantener una lista de roles propia, para que ambos permisos no se desincronicen.
-- **Agregar una entidad:** solo `sv`, `op`, `ro` — el botón "+ Agregar entidad" no se renderiza para el resto (`v-if="puedeAgregar"` en el frontend) y el backend rechaza la petición con 403 aunque se llame directamente.
+- **Agregar una entidad:** solo `sv`, `op`, `ro`, `ad` — el botón "+ Agregar entidad" no se renderiza para el resto (`v-if="puedeAgregar"` en el frontend) y el backend rechaza la petición con 403 aunque se llame directamente.
 
 ## Archivos relevantes
 
@@ -59,7 +59,7 @@ case-entities
     │   │   opciones: Todos | Sí | No
     │   │
     │   └── [v-if puedeAgregar]  BtnAgregar  "+ Agregar entidad"  → modalAgregarAbierto = true
-    │       puedeAgregar: userRole === 'sv' || 'op' || 'ro'
+    │       puedeAgregar: userRole === 'sv' || 'op' || 'ro' || 'ad'
     │
     ├── [v-if entidadesFiltradas.length === 0]
     │   └── EmptyState  (.ce-empty)

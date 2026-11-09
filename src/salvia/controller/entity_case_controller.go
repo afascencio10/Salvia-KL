@@ -25,9 +25,9 @@ func NewEntityCaseController(svc service.EntityCaseService) *EntityCaseControlle
 
 // entityCaseWriteRoles — roles que pueden agregar una entidad al caso.
 // Más restrictivo que el acceso de lectura: cualquiera que vea la pantalla de
-// Detalle del Caso puede ver/filtrar entidades, pero solo sv/op/ro pueden agregar
+// Detalle del Caso puede ver/filtrar entidades, pero solo sv/op/ro/ad pueden agregar
 // (ver DocsMD/Componentes/case-entities/case-entities-interface.md).
-var entityCaseWriteRoles = map[string]bool{"sv": true, "op": true, "ro": true}
+var entityCaseWriteRoles = map[string]bool{"sv": true, "op": true, "ro": true, "ad": true}
 
 // requireCaseDetailAccess valida la sesión igual que las fachadas HTML
 // (sessions.Default + utils.GetCommonSession) y exige el mismo permiso que ya

@@ -314,6 +314,7 @@ var PermissionsByRole map[string]map[string]bool = map[string]map[string]bool{
 		"te": true,
 		"mc": true,
 		"mn": true,
+		"ad": true,
 	},
 
 	// ── Dashboard KPIs (Salvia_KPIs_v1) ──────────────────────────────────────

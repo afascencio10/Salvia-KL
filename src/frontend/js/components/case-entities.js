@@ -126,7 +126,7 @@ app.component('case-entities', {
         // entidades (ya lo garantiza el backend al montar este componente) — pero solo
         // sv/op/ro pueden agregar una nueva. Ver case-entities-interface.md.
         puedeAgregar: function() {
-            return this.userRole === 'sv' || this.userRole === 'op' || this.userRole === 'ro';
+            return this.userRole === 'sv' || this.userRole === 'op' || this.userRole === 'ro' || this.userRole === 'ad';
         },
     },
     mounted: function() {
