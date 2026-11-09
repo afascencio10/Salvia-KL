@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"bitsflow/internal/repository"
@@ -21,10 +22,14 @@ const (
 	decisionColVictim     = "Víctima"
 	decisionColDoc        = "Documento"
 	decisionColRegistered = "Fecha de registro"
+	decisionColRisk       = "Nivel de riesgo"
+	decisionColCompleted  = "Seguimientos realizados"
 	decisionColLastFollow = "Último seguimiento ejecutado"
+	decisionColFacts      = "Hechos del caso"
 	decisionColAgentName  = "Nombre agente"
 	decisionColStatus     = "Estado"
-	decisionColAgentID    = "ID agente"
+	decisionColAgentEmail = "Correo agente"
+	decisionColEmailAlias = "Correo"
 
 	decisionSheetPassword = "salvia-decisiones"
 	decisionErrorCap      = 100
@@ -32,10 +37,10 @@ const (
 
 // DecisionSheetRow es una fila de datos de la hoja Casos, ya leída.
 type DecisionSheetRow struct {
-	Row     int
-	CaseID  string
-	Status  string
-	AgentID string
+	Row        int
+	CaseID     string
+	Status     string
+	AgentEmail string
 }
 
 // DecisionCurrent es lo que hoy tiene el caso en la base.
@@ -44,8 +49,9 @@ type DecisionCurrent struct {
 	AgentID string
 }
 
-// DecisionAgent es el usuario al que apunta el ID agente del Excel.
+// DecisionAgent es un usuario dueño del correo escrito en el Excel.
 type DecisionAgent struct {
+	ICode    string
 	FullName string
 	Team     string
 	Active   bool
@@ -61,6 +67,7 @@ type DecisionChange struct {
 	AgentTo    string
 	AgentName  string
 	AgentTeam  string
+	ClearAgent bool
 }
 
 // DecisionRowError es un rechazo de una fila. Row es el número de fila de Excel.
@@ -73,6 +80,7 @@ type DecisionRowError struct {
 // DecisionPlan es el resultado de contrastar el Excel con la base, sin escribir.
 type DecisionPlan struct {
 	AgentChanges     int
+	AgentsCleared    int
 	StatusChanges    int
 	ClosingToCerrado int
 	Skipped          int
@@ -85,6 +93,7 @@ type DecisionPlan struct {
 // DecisionPreview es la respuesta de POST /cases/decisions/preview.
 type DecisionPreview struct {
 	AgentChanges     int                `json:"agentChanges"`
+	AgentsCleared    int                `json:"agentsCleared"`
 	StatusChanges    int                `json:"statusChanges"`
 	ClosingToCerrado int                `json:"closingToCerrado"`
 	Skipped          int                `json:"skipped"`
@@ -113,10 +122,13 @@ var decisionCaseHeaders = []string{
 	decisionColVictim,
 	decisionColDoc,
 	decisionColRegistered,
+	decisionColRisk,
+	decisionColCompleted,
 	decisionColLastFollow,
+	decisionColFacts,
 	decisionColAgentName,
 	decisionColStatus,
-	decisionColAgentID,
+	decisionColAgentEmail,
 }
 
 var decisionEditableLabels = []string{
@@ -235,6 +247,25 @@ func foldDecisionKey(s string) string {
 	return b.String()
 }
 
+func decisionRiskLabel(slug string) string {
+	switch strings.TrimSpace(strings.ToLower(slug)) {
+	case "bajo":
+		return "Bajo"
+	case "moderado":
+		return "Moderado"
+	case "alto":
+		return "Alto"
+	case "extremo":
+		return "Extremo"
+	default:
+		return ""
+	}
+}
+
+func normalizeDecisionEmail(value string) string {
+	return strings.ToLower(strings.TrimSpace(value))
+}
+
 func formatDecisionDate(iso string) string {
 	iso = strings.TrimSpace(iso)
 	if len(iso) < 10 {
@@ -290,7 +321,8 @@ func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repos
 			return nil, err
 		}
 	}
-	if err := f.SetCellStyle(decisionSheetCases, "A1", "H1", headerStyle); err != nil {
+	headerEnd, _ := excelize.CoordinatesToCellName(len(decisionCaseHeaders), 1)
+	if err := f.SetCellStyle(decisionSheetCases, "A1", headerEnd, headerStyle); err != nil {
 		f.Close()
 		return nil, err
 	}
@@ -306,10 +338,13 @@ func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repos
 			strings.TrimSpace(row.VictimName),
 			row.DocNumber,
 			formatDecisionDate(row.CreationDateCO),
+			decisionRiskLabel(row.RiskStatus),
+			strconv.Itoa(row.CompletedFollowUps),
 			formatDecisionDate(row.LastExecutedFollowUpDateCO),
+			strings.TrimSpace(row.FactsDescription),
 			strings.TrimSpace(row.AgentName),
 			DecisionStatusLabel(row.Status),
-			strings.TrimSpace(row.AgentID),
+			strings.TrimSpace(row.AgentEmail),
 		}
 		for col, value := range values {
 			cell, _ := excelize.CoordinatesToCellName(col+1, excelRow)
@@ -322,10 +357,12 @@ func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repos
 
 	if len(cases) > 0 {
 		last := len(cases) + 1
+		lockedCols := len(decisionCaseHeaders) - 2
+		statusCol := len(decisionCaseHeaders) - 1
 		start, _ := excelize.CoordinatesToCellName(1, 2)
-		lockedEnd, _ := excelize.CoordinatesToCellName(6, last)
-		editStart, _ := excelize.CoordinatesToCellName(7, 2)
-		editEnd, _ := excelize.CoordinatesToCellName(8, last)
+		lockedEnd, _ := excelize.CoordinatesToCellName(lockedCols, last)
+		editStart, _ := excelize.CoordinatesToCellName(statusCol, 2)
+		editEnd, _ := excelize.CoordinatesToCellName(len(decisionCaseHeaders), last)
 		if err := f.SetCellStyle(decisionSheetCases, start, lockedEnd, lockedStyle); err != nil {
 			f.Close()
 			return nil, err
@@ -334,8 +371,9 @@ func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repos
 			f.Close()
 			return nil, err
 		}
+		statusLetter, _ := excelize.ColumnNumberToName(statusCol)
 		dv := excelize.NewDataValidation(true)
-		dv.Sqref = fmt.Sprintf("G2:G%d", last)
+		dv.Sqref = fmt.Sprintf("%s2:%s%d", statusLetter, statusLetter, last)
 		if err := dv.SetDropList(decisionEditableLabels); err != nil {
 			f.Close()
 			return nil, err
@@ -347,15 +385,16 @@ func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repos
 		}
 	}
 
-	widths := map[string]float64{"A": 38, "B": 32, "C": 18, "D": 20, "E": 30, "F": 32, "G": 18, "H": 38}
-	for col, width := range widths {
+	widths := []float64{38, 32, 18, 20, 16, 24, 30, 48, 32, 18, 36}
+	for i, width := range widths {
+		col, _ := excelize.ColumnNumberToName(i + 1)
 		if err := f.SetColWidth(decisionSheetCases, col, col, width); err != nil {
 			f.Close()
 			return nil, err
 		}
 	}
 
-	agentHeaders := []string{"ID agente", "Nombre", "Equipo"}
+	agentHeaders := []string{"Correo", "Nombre", "Equipo"}
 	for i, header := range agentHeaders {
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		if err := f.SetCellStr(decisionSheetAgents, cell, header); err != nil {
@@ -369,7 +408,7 @@ func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repos
 	}
 	for i, agent := range agents {
 		excelRow := i + 2
-		values := []string{agent.ICode, strings.TrimSpace(agent.FullName), agent.Team}
+		values := []string{strings.TrimSpace(agent.Email), strings.TrimSpace(agent.FullName), agent.Team}
 		for col, value := range values {
 			cell, _ := excelize.CoordinatesToCellName(col+1, excelRow)
 			if err := f.SetCellStr(decisionSheetAgents, cell, value); err != nil {
@@ -420,7 +459,7 @@ func ParseDecisionWorkbook(r io.Reader) ([]DecisionSheetRow, error) {
 
 	colCase, colStatus, colAgent, ok := decisionHeaderIndexes(rows[0])
 	if !ok {
-		return nil, &DecisionsFileError{Message: "Faltan las columnas ID caso, Estado o ID agente."}
+		return nil, &DecisionsFileError{Message: "Faltan las columnas ID caso, Estado o Correo agente."}
 	}
 
 	parsed := make([]DecisionSheetRow, 0, len(rows)-1)
@@ -429,10 +468,10 @@ func ParseDecisionWorkbook(r io.Reader) ([]DecisionSheetRow, error) {
 			continue
 		}
 		parsed = append(parsed, DecisionSheetRow{
-			Row:     i + 2,
-			CaseID:  decisionCell(row, colCase),
-			Status:  decisionCell(row, colStatus),
-			AgentID: decisionCell(row, colAgent),
+			Row:        i + 2,
+			CaseID:     decisionCell(row, colCase),
+			Status:     decisionCell(row, colStatus),
+			AgentEmail: decisionCell(row, colAgent),
 		})
 		if len(parsed) > DecisionMaxRows {
 			return nil, &DecisionsFileError{Message: "El archivo supera las 5000 filas. Divida la importación."}
@@ -443,15 +482,21 @@ func ParseDecisionWorkbook(r io.Reader) ([]DecisionSheetRow, error) {
 
 func decisionHeaderIndexes(header []string) (caseCol, statusCol, agentCol int, ok bool) {
 	caseCol, statusCol, agentCol = -1, -1, -1
+	emailAlias := -1
 	for i, cell := range header {
 		switch foldDecisionKey(cell) {
 		case foldDecisionKey(decisionColCaseID):
 			caseCol = i
 		case foldDecisionKey(decisionColStatus):
 			statusCol = i
-		case foldDecisionKey(decisionColAgentID):
+		case foldDecisionKey(decisionColAgentEmail):
 			agentCol = i
+		case foldDecisionKey(decisionColEmailAlias):
+			emailAlias = i
 		}
+	}
+	if agentCol < 0 {
+		agentCol = emailAlias
 	}
 	if caseCol < 0 || statusCol < 0 || agentCol < 0 {
 		return 0, 0, 0, false
@@ -476,7 +521,7 @@ func decisionRowBlank(row []string) bool {
 }
 
 // ClassifyDecisionRows contrasta el Excel con el estado actual. No escribe.
-func ClassifyDecisionRows(rows []DecisionSheetRow, current map[string]DecisionCurrent, agents map[string]DecisionAgent) DecisionPlan {
+func ClassifyDecisionRows(rows []DecisionSheetRow, current map[string]DecisionCurrent, agents map[string][]DecisionAgent) DecisionPlan {
 	idCount := make(map[string]int, len(rows))
 	for _, row := range rows {
 		if id := strings.TrimSpace(row.CaseID); id != "" {
@@ -503,8 +548,11 @@ func ClassifyDecisionRows(rows []DecisionSheetRow, current map[string]DecisionCu
 					plan.ClosingToCerrado++
 				}
 			}
-			if change.AgentTo != "" {
+			if change.AgentTo != "" || change.ClearAgent {
 				plan.AgentChanges++
+			}
+			if change.ClearAgent {
+				plan.AgentsCleared++
 			}
 			plan.Changes = append(plan.Changes, *change)
 		}
@@ -514,10 +562,10 @@ func ClassifyDecisionRows(rows []DecisionSheetRow, current map[string]DecisionCu
 	return plan
 }
 
-func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current map[string]DecisionCurrent, agents map[string]DecisionAgent) (*DecisionChange, bool, string) {
+func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current map[string]DecisionCurrent, agents map[string][]DecisionAgent) (*DecisionChange, bool, string) {
 	caseID := strings.TrimSpace(row.CaseID)
 	statusRaw := strings.TrimSpace(row.Status)
-	agentID := strings.TrimSpace(row.AgentID)
+	email := normalizeDecisionEmail(row.AgentEmail)
 
 	if caseID == "" {
 		return nil, false, "Falta el ID caso."
@@ -543,16 +591,19 @@ func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current m
 	if isWorkflowStatus(code) {
 		return nil, false, "Borrador, Iniciado y Terminado no se pueden asignar desde este archivo."
 	}
-	if agentID == "" {
-		return nil, false, "Falta el ID agente. No se deja un caso sin agente."
-	}
-	agent, ok := agents[agentID]
-	if !ok || !agent.Active {
-		return nil, false, "El ID agente no corresponde a un agente activo."
+	currentAgent := strings.TrimSpace(cur.AgentID)
+	clearAgent := email == ""
+	var agent DecisionAgent
+	if !clearAgent {
+		var message string
+		agent, message = resolveDecisionAgent(email, agents)
+		if message != "" {
+			return nil, false, message
+		}
 	}
 
 	statusChanges := code != origin
-	agentChanges := agentID != strings.TrimSpace(cur.AgentID)
+	agentChanges := clearAgent && currentAgent != "" || !clearAgent && agent.ICode != currentAgent
 	if !statusChanges && !agentChanges {
 		return nil, true, ""
 	}
@@ -562,23 +613,45 @@ func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current m
 		change.StatusFrom = origin
 		change.StatusTo = code
 	}
-	if agentChanges {
+	if clearAgent && currentAgent != "" {
+		change.AgentFrom = currentAgent
+		change.ClearAgent = true
+	} else if agentChanges {
 		name := strings.TrimSpace(agent.FullName)
 		if name == "" {
-			name = agentID
+			name = strings.TrimSpace(row.AgentEmail)
 		}
-		change.AgentFrom = strings.TrimSpace(cur.AgentID)
-		change.AgentTo = agentID
+		change.AgentFrom = currentAgent
+		change.AgentTo = agent.ICode
 		change.AgentName = name
 		change.AgentTeam = agent.Team
 	}
 	return change, false, ""
 }
 
+func resolveDecisionAgent(email string, agents map[string][]DecisionAgent) (DecisionAgent, string) {
+	matches := agents[email]
+	var active []DecisionAgent
+	for _, agent := range matches {
+		if agent.Active {
+			active = append(active, agent)
+		}
+	}
+	switch len(active) {
+	case 0:
+		return DecisionAgent{}, "El correo no corresponde a un agente activo."
+	case 1:
+		return active[0], ""
+	default:
+		return DecisionAgent{}, "El correo corresponde a más de un agente activo."
+	}
+}
+
 func (p DecisionPlan) preview() DecisionPreview {
 	shown, count := capDecisionErrors(p.Errors)
 	return DecisionPreview{
 		AgentChanges:     p.AgentChanges,
+		AgentsCleared:    p.AgentsCleared,
 		StatusChanges:    p.StatusChanges,
 		ClosingToCerrado: p.ClosingToCerrado,
 		Skipped:          p.Skipped,

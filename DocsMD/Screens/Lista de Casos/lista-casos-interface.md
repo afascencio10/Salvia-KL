@@ -51,11 +51,15 @@ list_cases  (.salvia-main > .container)
 
 «Descargar casos» exporta todas las filas que coinciden con los filtros de la tabla, no solo la página visible. El tope es 5.000. Si hay más, el servidor pide acotar.
 
-El Excel tiene la hoja `Casos` y la hoja `Agentes`. En `Casos` se pueden editar `Estado` e `ID agente`. El resto (`ID caso`, víctima, documento, fecha de registro, último seguimiento ejecutado, nombre del agente) es contexto: la importación no lo lee. `Agentes` lista operadores activos (`ro`) para copiar el ID.
+El Excel tiene la hoja `Casos` y la hoja `Agentes`. En `Casos` se pueden editar `Estado` y `Correo agente`. El resto es contexto y la importación no lo escribe: `ID caso`, víctima, documento, fecha de registro, nivel de riesgo, seguimientos realizados, último seguimiento ejecutado, hechos del caso y nombre del agente. El nivel de riesgo es el del formulario (Bajo, Moderado, Alto, Extremo); si el caso no tiene nivel, la celda queda vacía. Los seguimientos realizados cuentan los `follow_up_v2` en estado REALIZADO. Los hechos salen de `victim_case_form2_facts_description` y, si está vacío, de `victim_case_form1_facts_description`.
+
+La importación no depende del orden. Alcanza con que existan, en cualquier posición, `ID caso`, `Estado` y `Correo agente` (también se acepta el encabezado `Correo`). Un archivo anterior, con `ID agente`, ya no se importa: hay que volver a descargarlo.
+
+`Agentes` lista cada correo registrado de los operadores activos (`ro`), con nombre y equipo, para copiar el que corresponda. El correo es el de `security.email`, no el usuario de acceso. Si el agente tiene varios, la hoja `Casos` muestra el más antiguo.
 
 «Importar decisiones» muestra una vista previa y, al confirmar, escribe solo las filas válidas:
 
-- El agente se reasigna igual que la reasignación masiva: agente activo, equipo y seguimientos abiertos. No se deja un caso sin agente.
+- El agente se identifica por el correo, sin distinguir mayúsculas. Tiene que coincidir con un solo agente activo. Si no existe o lo comparten dos agentes activos, la fila se rechaza. Una celda vacía quita el agente: `victim_case.agent_id` queda vacío y el caso deja de verse en Mis casos de quien lo tenía. Los seguimientos que no están realizados ni cerrados también quedan sin agente; el equipo del caso no cambia. Si el caso ya no tenía agente, la celda vacía no es un cambio. Escribir otro correo del mismo agente no lo reasigna. La reasignación usa el mismo `i_code` de la reasignación masiva: equipo y seguimientos abiertos.
 - El estado solo actualiza `victim_case_status` y deja timeline. No llama al cierre formal y no toca el calendario de seguimientos. Pasar a Cerrado deja los seguimientos pendientes abiertos.
 - Borrador, Iniciado y Terminado no se aceptan ni como estado actual ni como destino.
 

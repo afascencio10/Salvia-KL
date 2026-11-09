@@ -1,3 +1,9 @@
+## 2026-11-09 — Excel de decisiones: riesgo, hechos y correo del agente
+
+El Excel del supervisor suma nivel de riesgo, seguimientos realizados y hechos del caso como columnas de solo lectura. El agente deja de identificarse por ID y pasa a identificarse por su correo registrado. La importación lee `ID caso`, `Estado` y `Correo agente` por el nombre del encabezado, en cualquier orden. Un archivo descargado con `ID agente` hay que volver a generarlo.
+
+Dejar vacía la celda del correo quita el agente del caso. Así deja de salir en Mis casos de quien lo tenía. Los seguimientos pendientes también quedan sin agente.
+
 ## 2026-11-05 — Lista de casos: descargar e importar decisiones
 
 El supervisor (`sv`) puede descargar los casos que coinciden con los filtros actuales y volver a subir el Excel para cambiar el agente asignado o el estado. El componente expone `listQueryParams()` para armar esa descarga con los mismos query params del listado, sin página. Mis casos y los reportes no llaman ese método.
