@@ -28,6 +28,7 @@ func NewAgentReportController(svc service.AgentReportService) *AgentReportContro
 //	    &filter_riesgo=&filter_equipo=&filter_estado_caso=
 //	    &filter_fecha_registro_desde=&filter_fecha_registro_hasta=
 //	    &filter_fecha_ultimo_seguimiento_desde=&filter_fecha_ultimo_seguimiento_hasta=
+//	    &filter_sin_asignar=si|no
 func (c *AgentReportController) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/reporte-agentes", c.Report)
 }
@@ -57,6 +58,7 @@ func (c *AgentReportController) Report(ctx *gin.Context) {
 		FilterFechaRegistroHasta:          ctx.Query("filter_fecha_registro_hasta"),
 		FilterFechaUltimoSeguimientoDesde: ctx.Query("filter_fecha_ultimo_seguimiento_desde"),
 		FilterFechaUltimoSeguimientoHasta: ctx.Query("filter_fecha_ultimo_seguimiento_hasta"),
+		FilterSinAsignar:                  ctx.Query("filter_sin_asignar"),
 	})
 	if errors.Is(err, service.ErrInvalidAgentReportDimension) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "variable no válida"})

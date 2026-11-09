@@ -56,15 +56,18 @@ WHERE r.role_code = 'ro'
   AND gu.general_user_status = 'e'
 `
 
-// Un caso cuenta como sin agente activo cuando su agent_id no es un ro con status e.
-const agentReportActiveOwnerExists = `EXISTS (
-    SELECT 1
-    FROM security.general_user agu
-    JOIN security.rel_role_general_user arr ON arr.general_user_id = agu.general_user_id
-    JOIN security.role ar ON ar.role_id = arr.role_id
-    WHERE agu.general_user_i_code = vc.agent_id
-      AND agu.general_user_status = 'e'
-      AND ar.role_code = 'ro'
+// Un caso sin asignar no tiene agente, o su agente es de seguimiento y no está activo.
+const agentReportUnassignedPredicate = `(
+    vc.agent_id IS NULL OR btrim(vc.agent_id) = ''
+    OR EXISTS (
+        SELECT 1
+        FROM security.general_user agu
+        JOIN security.rel_role_general_user arr ON arr.general_user_id = agu.general_user_id
+        JOIN security.role ar ON ar.role_id = arr.role_id
+        WHERE agu.general_user_i_code = vc.agent_id
+          AND agu.general_user_status <> 'e'
+          AND ar.role_code = 'ro'
+    )
 )`
 
 type agentReportAgentRow struct {
@@ -77,6 +80,11 @@ type agentReportCountRow struct {
 	AgentID string `gorm:"column:agent_id"`
 	Bucket  string `gorm:"column:bucket"`
 	N       int64  `gorm:"column:n"`
+}
+
+type agentReportBucketRow struct {
+	Bucket string `gorm:"column:bucket"`
+	N      int64  `gorm:"column:n"`
 }
 
 // AggregateByAgent agrupa los casos filtrados por agent_id y por el cubo de la dimensión.
@@ -107,14 +115,16 @@ GROUP BY 1, 2
 	}
 
 	sinSQL := fmt.Sprintf(`
-SELECT COUNT(DISTINCT vc.victim_case_id)
+SELECT (%s) AS bucket,
+       COUNT(DISTINCT vc.victim_case_id) AS n
 %s
 %s
-  AND NOT %s
-`, casesListBaseFrom, whereSQL, agentReportActiveOwnerExists)
+  AND %s
+GROUP BY 1
+`, bucket, casesListBaseFrom, whereSQL, agentReportUnassignedPredicate)
 
-	var sinAgente int64
-	if err := r.db.WithContext(ctx).Raw(sinSQL, args...).Scan(&sinAgente).Error; err != nil {
+	var sinRows []agentReportBucketRow
+	if err := r.db.WithContext(ctx).Raw(sinSQL, args...).Scan(&sinRows).Error; err != nil {
 		return AgentReportAggregate{}, err
 	}
 
@@ -136,9 +146,17 @@ SELECT COUNT(DISTINCT vc.victim_case_id)
 		}
 	}
 
+	unassigned := make([]AgentReportBucketCount, len(sinRows))
+	for i, row := range sinRows {
+		unassigned[i] = AgentReportBucketCount{
+			Bucket: row.Bucket,
+			Count:  row.N,
+		}
+	}
+
 	return AgentReportAggregate{
-		Agents:               agents,
-		Counts:               counts,
-		CasosSinAgenteActivo: sinAgente,
+		Agents:     agents,
+		Counts:     counts,
+		Unassigned: unassigned,
 	}, nil
 }
