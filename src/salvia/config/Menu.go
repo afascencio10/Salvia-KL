@@ -378,13 +378,13 @@ var PermissionsByRole map[string]map[string]bool = map[string]map[string]bool{
 	// solo sv puede editar/deshabilitar. Los permisos de escritura se validan
 	// en el frontend (botones ocultos) y también deben validarse en el backend.
 	"get_directorio_entidades":   {"op": true, "ro": true, "et": true, "sv": true, "no": true, "do": true, "us": true, "fo": true, "ad": true, "an": true, "ps": true, "ts": true, "ab": true, "mn": true},
-	"set_directorio_entidad":     {"et": true, "sv": true},
-	"update_directorio_entidad":  {"sv": true},
-	"disable_directorio_entidad": {"sv": true},
+	"set_directorio_entidad":     {"et": true, "sv": true, "ad": true},
+	"update_directorio_entidad":  {"sv": true, "ad": true},
+	"disable_directorio_entidad": {"sv": true, "ad": true},
 
 	// Crear el usuario de una entidad desde el Directorio. Es del admin y no de
 	// quien puede agregar entidades: son dos cosas distintas sobre la misma pantalla.
-	"set_usuario_entidad_directorio": {"ad": true},
+	"set_usuario_entidad_directorio": {"ad": true, "sv": true},
 }
 
 // Menús del sistema. Se filtra por el tipo de menú (ie/ default) y luego por la sección principal repesentada por el locale.

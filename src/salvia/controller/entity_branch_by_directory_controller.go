@@ -8,6 +8,7 @@ import (
 	"bitsflow/internal/models"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // entidadDeTipoDirectorio traduce el tipo del Directorio al nombre de la entidad
@@ -21,8 +22,6 @@ func entidadDeTipoDirectorio(tipo string) string {
 	return entidadPorTipoDirectorio[tipo]
 }
 
-// Las columnas van con etiqueta explícita, como en entityBranchOption: GORM
-// deriva "i_code" del campo ICode y no casaría con el alias del SELECT.
 // ListTiposConUsuario devuelve los tipos del Directorio a los que se les puede
 // crear usuario, para que la pantalla no ofrezca el botón en una clínica o una
 // línea de emergencia y el usuario se entere apenas al hacer clic.
@@ -40,22 +39,167 @@ func (c *EntityBranchAPIController) ListTiposConUsuario(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, tipos)
 }
 
-type sedeDeDirectorio struct {
-	ICode       string `gorm:"column:icode"       json:"icode"`
-	BranchName  string `gorm:"column:branch_name" json:"branchName"`
-	EntityName  string `gorm:"column:entity_name" json:"entityName"`
-	TownCode    string `gorm:"column:town_code"   json:"townCode"`
-	RoleEtICode string `gorm:"-"                  json:"roleEtICode"`
+// sedeResuelta es la sede que corresponde a un registro del Directorio, exista
+// ya en salvia.entity_branch o haya que crearla.
+type sedeResuelta struct {
+	ICode      string
+	BranchName string
+	EntityName string
+	EntityID   int64
+	TownCode   string
+	Address    string
+	Latitude   *float64
+	Longitude  *float64
+	Existe     bool
 }
 
-// GetByDirectory resuelve qué sede de salvia.entity_branch corresponde a un
-// registro del Directorio de Entidades, para poder crear ahí el usuario de esa
-// entidad. Devuelve además el icode del rol entidad, que el formulario necesita.
+type filaSede struct {
+	ICode      string `gorm:"column:icode"`
+	BranchName string `gorm:"column:branch_name"`
+	TownCode   string `gorm:"column:town_code"`
+}
+
+// resolverSedeDeDirectorio busca la sede de un registro del Directorio sin
+// escribir nada. Devuelve un código HTTP distinto de cero y un mensaje cuando no
+// se puede resolver.
 //
-// Resuelve por dos caminos porque las sedes no vienen todas de la misma fuente:
-// las 152 que salieron del Directorio llevan el id del registro como icode, pero
-// las 1121 alcaldías se generaron aparte y hay que buscarlas por entidad y
-// municipio.
+// Las alcaldías se buscan por entidad y municipio: sus 1121 sedes se generaron
+// aparte y no llevan el id del registro. Para el resto la sede es la que tiene
+// por icode el id del registro; si todavía no existe se devuelve la que habría que
+// crear, y no la de otra oficina de la misma entidad en ese municipio: ligar a un
+// usuario a una sede ajena es peor que no poder crearlo.
+func resolverSedeDeDirectorio(db *gorm.DB, directoryID string) (sedeResuelta, int, string) {
+	type filaDirectorio struct {
+		Nombre    string   `gorm:"column:name"`
+		Address   string   `gorm:"column:address"`
+		Tipo      string   `gorm:"column:type"`
+		TownCode  string   `gorm:"column:town_code"`
+		Latitude  *float64 `gorm:"column:latitude"`
+		Longitude *float64 `gorm:"column:longitude"`
+	}
+	var fila filaDirectorio
+	err := db.Raw(`
+		SELECT d.name, d.address, d.type, d.latitude, d.longitude,
+		       COALESCE(NULLIF(TRIM(d.town_i_code), ''),
+		                (SELECT MIN(t.town_code) FROM security.town t WHERE t.city_id = c.city_id)) AS town_code
+		FROM salvia.directories d
+		JOIN security.city c ON c.city_i_code = d.city_id
+		WHERE d.id = ?`, directoryID).Scan(&fila).Error
+	if err != nil {
+		log.Printf("[ERROR] sede-de-directorio: id=%q error=%v", directoryID, err)
+		return sedeResuelta{}, http.StatusInternalServerError, "error interno del servidor"
+	}
+	if fila.Tipo == "" {
+		return sedeResuelta{}, http.StatusNotFound, "no existe ese registro en el Directorio de Entidades"
+	}
+
+	tipo := strings.ToUpper(strings.TrimSpace(fila.Tipo))
+	nombreEntidad := entidadDeTipoDirectorio(tipo)
+	if nombreEntidad == "" {
+		return sedeResuelta{}, http.StatusNotFound,
+			"el tipo " + models.DirectoryTypeLabels[tipo] + " no corresponde a ninguna entidad, así que no se le puede crear usuario"
+	}
+	if alias, ok := nombreEnBase[nombreEntidad]; ok {
+		nombreEntidad = alias
+	}
+	if strings.TrimSpace(fila.TownCode) == "" {
+		return sedeResuelta{}, http.StatusNotFound, "el registro no tiene municipio resuelto"
+	}
+
+	type filaEntidad struct {
+		EntityID   int64  `gorm:"column:entity_id"`
+		EntityName string `gorm:"column:entity_name"`
+	}
+	var entidades []filaEntidad
+	if err := db.Raw(`SELECT entity_id, entity_name FROM salvia.entity`).Scan(&entidades).Error; err != nil {
+		log.Printf("[ERROR] sede-de-directorio: id=%q error=%v", directoryID, err)
+		return sedeResuelta{}, http.StatusInternalServerError, "error interno del servidor"
+	}
+	sede := sedeResuelta{
+		TownCode:  fila.TownCode,
+		Address:   fila.Address,
+		Latitude:  fila.Latitude,
+		Longitude: fila.Longitude,
+	}
+	for _, e := range entidades {
+		if claveNombre(e.EntityName) == claveNombre(nombreEntidad) {
+			sede.EntityID, sede.EntityName = e.EntityID, e.EntityName
+			break
+		}
+	}
+	if sede.EntityID == 0 {
+		return sedeResuelta{}, http.StatusNotFound,
+			"la entidad " + nombreEntidad + " no existe en la base: falta correr la migración entidades-acciones"
+	}
+
+	var existente filaSede
+	const selectSede = `SELECT eb.entity_branch_i_code AS icode, eb.entity_branch_name AS branch_name,
+	                           eb.entity_branch_town_code AS town_code
+	                    FROM salvia.entity_branch eb `
+	if tipo == models.DirectoryTypeAlcaldia {
+		err = db.Raw(selectSede+`WHERE eb.entity_id = ? AND LEFT(eb.entity_branch_town_code, 5) = LEFT(?, 5)
+		                         ORDER BY eb.entity_branch_name ASC LIMIT 1`, sede.EntityID, fila.TownCode).Scan(&existente).Error
+	} else {
+		err = db.Raw(selectSede+`WHERE eb.entity_branch_i_code = ?`, directoryID).Scan(&existente).Error
+	}
+	if err != nil {
+		log.Printf("[ERROR] sede-de-directorio: id=%q error=%v", directoryID, err)
+		return sedeResuelta{}, http.StatusInternalServerError, "error interno del servidor"
+	}
+
+	switch {
+	case existente.ICode != "":
+		sede.ICode, sede.BranchName, sede.TownCode, sede.Existe = existente.ICode, existente.BranchName, existente.TownCode, true
+	case tipo == models.DirectoryTypeAlcaldia:
+		return sedeResuelta{}, http.StatusNotFound, "no hay sede de " + sede.EntityName + " registrada en ese municipio"
+	default:
+		sede.ICode = directoryID
+		sede.BranchName = recortaTexto(fila.Nombre, maxTextoSede)
+	}
+	return sede, 0, ""
+}
+
+// crearSedeDeDirectorio inserta la sede de un registro que todavía no la tiene,
+// con el id del registro como icode: es el mismo contrato de la migración de sedes
+// del Directorio, así que volver a correrla la reconoce y no la duplica.
+func crearSedeDeDirectorio(db *gorm.DB, sede sedeResuelta) error {
+	direccion := recortaTexto(sede.Address, maxTextoSede)
+	if direccion == "" {
+		direccion = direccionSinRegistrar
+	}
+	return db.Exec(`
+		INSERT INTO salvia.entity_branch
+			(entity_branch_i_code, entity_branch_creation_date, entity_branch_update_date,
+			 entity_branch_name, entity_branch_description, entity_branch_address,
+			 entity_branch_latitude, entity_branch_longitude,
+			 entity_branch_town_code, entity_id, entity_branch_source)
+		VALUES (?, now(), now(), ?, ?, ?, ?, ?, ?, ?, 's')`,
+		sede.ICode, sede.BranchName, sede.BranchName, direccion,
+		sede.Latitude, sede.Longitude, sede.TownCode, sede.EntityID).Error
+}
+
+// rolEntidadICode devuelve el icode del rol entidad, o vacío si no existe.
+func rolEntidadICode(db *gorm.DB) string {
+	var icode string
+	db.Raw(`SELECT role_i_code FROM security.role WHERE role_code = 'et' LIMIT 1`).Scan(&icode)
+	return icode
+}
+
+// sedeDeDirectorio es lo que la pantalla necesita para mostrar y confirmar la
+// sede antes de crear el usuario.
+type sedeDeDirectorio struct {
+	ICode       string `json:"icode"`
+	BranchName  string `json:"branchName"`
+	EntityName  string `json:"entityName"`
+	TownCode    string `json:"townCode"`
+	RoleEtICode string `json:"roleEtICode"`
+	SeCreara    bool   `json:"seCreara"`
+}
+
+// GetByDirectory resuelve qué sede corresponde a un registro del Directorio de
+// Entidades, para poder crear ahí el usuario de esa entidad. No escribe nada:
+// "seCreara" avisa cuando la sede todavía no existe y se creará junto con el
+// usuario. Devuelve además el icode del rol entidad.
 //
 //	GET /api/v1/entity-branch-by-directory?directoryId={id}
 func (c *EntityBranchAPIController) GetByDirectory(ctx *gin.Context) {
@@ -66,78 +210,19 @@ func (c *EntityBranchAPIController) GetByDirectory(ctx *gin.Context) {
 	}
 	db := c.db.WithContext(ctx.Request.Context())
 
-	const selectSede = `SELECT eb.entity_branch_i_code AS icode, eb.entity_branch_name AS branch_name,
-	                           e.entity_name AS entity_name, eb.entity_branch_town_code AS town_code
-	                    FROM salvia.entity_branch eb
-	                    JOIN salvia.entity e ON e.entity_id = eb.entity_id `
-
-	var sede sedeDeDirectorio
-	err := db.Raw(selectSede+`WHERE eb.entity_branch_i_code = ?`, directoryID).Scan(&sede).Error
-	if err != nil {
-		log.Printf("[ERROR] entity-branches/by-directory: id=%q error=%v", directoryID, err)
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+	sede, status, msg := resolverSedeDeDirectorio(db, directoryID)
+	if status != 0 {
+		ctx.JSON(status, gin.H{"error": msg})
 		return
 	}
-
-	if sede.ICode == "" {
-		type filaDirectorio struct {
-			Tipo     string `gorm:"column:type"`
-			TownCode string `gorm:"column:town_code"`
-		}
-		var fila filaDirectorio
-		err = db.Raw(`
-			SELECT d.type,
-			       COALESCE(NULLIF(TRIM(d.town_i_code), ''),
-			                (SELECT MIN(t.town_code) FROM security.town t WHERE t.city_id = c.city_id)) AS town_code
-			FROM salvia.directories d
-			JOIN security.city c ON c.city_i_code = d.city_id
-			WHERE d.id = ?`, directoryID).Scan(&fila).Error
-		if err != nil {
-			log.Printf("[ERROR] entity-branches/by-directory: id=%q error=%v", directoryID, err)
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
-			return
-		}
-		if fila.Tipo == "" {
-			ctx.JSON(http.StatusNotFound, gin.H{"error": "no existe ese registro en el Directorio de Entidades"})
-			return
-		}
-
-		nombreEntidad := entidadDeTipoDirectorio(fila.Tipo)
-		if nombreEntidad == "" {
-			ctx.JSON(http.StatusNotFound, gin.H{
-				"error": "el tipo " + models.DirectoryTypeLabels[fila.Tipo] + " no corresponde a ninguna entidad, así que no se le puede crear usuario",
-			})
-			return
-		}
-		if alias, ok := nombreEnBase[nombreEntidad]; ok {
-			nombreEntidad = alias
-		}
-		if strings.TrimSpace(fila.TownCode) == "" {
-			ctx.JSON(http.StatusNotFound, gin.H{"error": "el registro no tiene municipio resuelto"})
-			return
-		}
-
-		err = db.Raw(selectSede+`WHERE e.entity_name = ? AND LEFT(eb.entity_branch_town_code, 5) = LEFT(?, 5)
-		                         ORDER BY eb.entity_branch_name ASC LIMIT 1`, nombreEntidad, fila.TownCode).
-			Scan(&sede).Error
-		if err != nil {
-			log.Printf("[ERROR] entity-branches/by-directory: id=%q error=%v", directoryID, err)
-			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
-			return
-		}
-		if sede.ICode == "" {
-			ctx.JSON(http.StatusNotFound, gin.H{
-				"error": "no hay sede de " + nombreEntidad + " registrada en ese municipio",
-			})
-			return
-		}
-	}
-
-	db.Raw(`SELECT role_i_code FROM security.role WHERE role_code = 'et' LIMIT 1`).Scan(&sede.RoleEtICode)
-	if sede.RoleEtICode == "" {
+	rol := rolEntidadICode(db)
+	if rol == "" {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "no existe el rol entidad en la base"})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, sede)
+	ctx.JSON(http.StatusOK, sedeDeDirectorio{
+		ICode: sede.ICode, BranchName: sede.BranchName, EntityName: sede.EntityName,
+		TownCode: sede.TownCode, RoleEtICode: rol, SeCreara: !sede.Existe,
+	})
 }

@@ -195,3 +195,23 @@ func TestDirectoryReadsStayPublic(t *testing.T) {
 		t.Errorf("el servicio se ejecutó %d veces, esperaba 1", svc.calls)
 	}
 }
+
+// El administrador tiene los tres permisos de escritura: crear, editar y
+// deshabilitar. Si alguien le quita uno al reordenar Menu.go, el botón seguiría
+// visible y la petición saldría rechazada.
+func TestDirectoryAdminHasAllWrites(t *testing.T) {
+	utils.AddCommonSession("sid-ad", &utils.CommonSession{UserICode: "u-ad", CurrentRole: "ad"})
+
+	for _, w := range directoryWrites {
+		t.Run(w.method+" "+w.path, func(t *testing.T) {
+			router, svc := newDirectoryRouter("sid-ad")
+			code := doDirectoryRequest(router, w)
+			if code == http.StatusUnauthorized || code == http.StatusForbidden {
+				t.Fatalf("→ %d, el admin debería tener permiso", code)
+			}
+			if svc.calls != 1 {
+				t.Errorf("el servicio se ejecutó %d veces, esperaba 1", svc.calls)
+			}
+		})
+	}
+}

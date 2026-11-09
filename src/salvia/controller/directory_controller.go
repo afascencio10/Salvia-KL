@@ -206,19 +206,26 @@ func (c *DirectoryController) Enable(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func writeDirectoryError(ctx *gin.Context, err error) {
+// directoryErrorStatus traduce un error del servicio al código HTTP y mensaje que
+// ve el cliente. Lo comparten el controlador del Directorio y el alta con usuario.
+func directoryErrorStatus(err error) (int, string) {
 	switch {
 	case errors.Is(err, repository.ErrCityNotFound):
-		ctx.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		return http.StatusNotFound, err.Error()
 	case errors.Is(err, service.ErrDirectoryNotFound):
-		ctx.JSON(http.StatusNotFound, gin.H{"error": "directorio no encontrado"})
+		return http.StatusNotFound, "directorio no encontrado"
 	case errors.Is(err, service.ErrDirectoryInvalidType):
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "tipo de directorio inválido"})
+		return http.StatusBadRequest, "tipo de directorio inválido"
 	case errors.Is(err, service.ErrDirectorySectorType):
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "sector inválido"})
+		return http.StatusBadRequest, "sector inválido"
 	case errors.Is(err, service.ErrDirectoryInvalidInput):
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return http.StatusBadRequest, err.Error()
 	default:
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno"})
+		return http.StatusInternalServerError, "error interno"
 	}
+}
+
+func writeDirectoryError(ctx *gin.Context, err error) {
+	status, msg := directoryErrorStatus(err)
+	ctx.JSON(status, gin.H{"error": msg})
 }

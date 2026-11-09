@@ -126,6 +126,11 @@
                 <button class="de-modal-close" @click="closeModal">×</button>
             </div>
             <div class="de-modal-body">
+                <div v-if="modalError" class="de-user-aviso">
+                    <i class="fas fa-circle-exclamation"></i>
+                    <span>${ modalError }</span>
+                </div>
+
                 <div class="de-field full">
                     <label>Nombre *</label>
                     <input type="text" v-model="form.name" placeholder="Nombre de la entidad"/>
@@ -207,11 +212,34 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- Solo para los tipos que corresponden a una entidad y para los roles
+                     que pueden crear usuarios. Municipio y sede salen de los datos de arriba. -->
+                <div v-if="mostrarSeccionUsuario" class="de-user-seccion">
+                    <label class="de-user-toggle">
+                        <input type="checkbox" v-model="crearConUsuario"/>
+                        <span>Crear también el usuario de esta entidad</span>
+                    </label>
+                    <p v-if="crearConUsuario" class="de-hint">
+                        El usuario entra con el rol Entidad y queda ligado a la sede de esta entidad.
+                    </p>
+                </div>
+                <template v-if="mostrarSeccionUsuario && crearConUsuario">
+                    <div class="de-field" v-for="c in camposUsuario" :key="c.key">
+                        <label>${ c.label }</label>
+                        <select v-if="c.options" v-model="userForm[c.key]">
+                            <option value="">Seleccione…</option>
+                            <option v-for="(label, code) in c.options" :key="code" :value="code">${ label }</option>
+                        </select>
+                        <input v-else :type="c.type" v-model="userForm[c.key]" :autocomplete="c.autocomplete"/>
+                        <small v-if="c.hint" class="de-hint">${ c.hint }</small>
+                    </div>
+                </template>
             </div>
             <div class="de-modal-footer">
                 <button class="de-btn-secondary" @click="closeModal" :disabled="submitting">Cancelar</button>
                 <button class="de-btn-primary" @click="submitForm" :disabled="submitting">
-                    ${ submitting ? 'Guardando…' : (isEditing ? 'Guardar cambios' : 'Crear entidad') }
+                    ${ submitting ? 'Guardando…' : (isEditing ? 'Guardar cambios' : (mostrarSeccionUsuario && crearConUsuario ? 'Crear entidad y usuario' : 'Crear entidad')) }
                 </button>
             </div>
         </div>
@@ -241,6 +269,9 @@
                             ${ userSede.branchName }
                             <span v-if="userSede.townCode" class="de-user-sede-divipola">DIVIPOLA ${ userSede.townCode }</span>
                         </p>
+                        <p v-if="userSede.seCreara" class="de-user-sede-meta">
+                            Esta entidad aún no tiene sede: se crea junto con el usuario.
+                        </p>
                     </div>
                 </div>
 
@@ -250,52 +281,15 @@
                 </div>
 
                 <template v-if="userSede.icode && !loadingSede">
-                <div class="de-field">
-                    <label>Nombres *</label>
-                    <input type="text" v-model="userForm.names"/>
-                </div>
-                <div class="de-field">
-                    <label>Apellidos *</label>
-                    <input type="text" v-model="userForm.lastNames"/>
-                </div>
-                <div class="de-field">
-                    <label>Nombre de usuario *</label>
-                    <input type="text" v-model="userForm.login" autocomplete="off"/>
-                </div>
-                <div class="de-field">
-                    <label>Género</label>
-                    <select v-model="userForm.gender">
-                        <option value="">Seleccione…</option>
-                        <option v-for="(label, code) in genderOptions" :key="code" :value="code">${ label }</option>
-                    </select>
-                </div>
-                <div class="de-field">
-                    <label>Contraseña *</label>
-                    <input type="password" v-model="userForm.pass" autocomplete="new-password"/>
-                </div>
-                <div class="de-field">
-                    <label>Repetir contraseña *</label>
-                    <input type="password" v-model="userForm.pass2" autocomplete="new-password"/>
-                </div>
-                <div class="de-field">
-                    <label>Tipo de documento *</label>
-                    <select v-model="userForm.docType">
-                        <option value="">Seleccione…</option>
-                        <option v-for="(label, code) in docTypeOptions" :key="code" :value="code">${ label }</option>
-                    </select>
-                </div>
-                <div class="de-field">
-                    <label>Número de documento *</label>
-                    <input type="text" v-model="userForm.docNumber"/>
-                </div>
-                <div class="de-field">
-                    <label>Correo de notificaciones *</label>
-                    <input type="email" v-model="userForm.emailStr"/>
-                </div>
-                <div class="de-field">
-                    <label>Teléfono *</label>
-                    <input type="text" v-model="userForm.phoneNumberStr"/>
-                </div>
+                    <div class="de-field" v-for="c in camposUsuario" :key="c.key">
+                        <label>${ c.label }</label>
+                        <select v-if="c.options" v-model="userForm[c.key]">
+                            <option value="">Seleccione…</option>
+                            <option v-for="(label, code) in c.options" :key="code" :value="code">${ label }</option>
+                        </select>
+                        <input v-else :type="c.type" v-model="userForm[c.key]" :autocomplete="c.autocomplete"/>
+                        <small v-if="c.hint" class="de-hint">${ c.hint }</small>
+                    </div>
                 </template>
             </div>
 
@@ -340,6 +334,8 @@ var deApp = Vue.createApp({
     delimiters: ['${', '}'],
     data() {
         return {
+            // El encabezado global pinta Hola / Cerrar sesión solo si hay currentUser.
+            currentUser: '{{ .currentUser }}',
             currentRole: '{{ .currentRole }}',
             currentUserICode: '{{ .currentUserICode }}',
             loading: false,
@@ -429,7 +425,10 @@ var deApp = Vue.createApp({
             userSede: {},
             userSedeError: '',
             userError: '',
-            userForm: {},
+            userForm: this.emptyUserForm(),
+            userTargetId: '',
+            crearConUsuario: true,
+            modalError: '',
             map: null,
             markers: {},
             markerLayer: null,
@@ -437,10 +436,31 @@ var deApp = Vue.createApp({
         };
     },
     computed: {
-        canCreate() { return this.currentRole === 'et' || this.currentRole === 'sv'; },
+        canCreate() { return ['et', 'sv', 'ad'].includes(this.currentRole); },
         canCreateUser() { return this.puedeCrearUsuarioEntidad; },
-        canEdit()   { return this.currentRole === 'sv'; },
-        canDisable(){ return this.currentRole === 'sv'; },
+        // La sección de usuario solo se ofrece al agregar, para un tipo que
+        // corresponde a una entidad y a un rol que puede crear usuarios.
+        mostrarSeccionUsuario() {
+            return !this.isEditing && this.canCreateUser && this.tiposConUsuario.includes(this.form.type);
+        },
+        // Un solo juego de campos para los dos formularios.
+        camposUsuario() {
+            return [
+                { key: 'names', label: 'Nombres *', type: 'text' },
+                { key: 'lastNames', label: 'Apellidos *', type: 'text' },
+                { key: 'login', label: 'Nombre de usuario *', type: 'text', autocomplete: 'off' },
+                { key: 'gender', label: 'Género *', options: this.genderOptions },
+                { key: 'pass', label: 'Contraseña *', type: 'password', autocomplete: 'new-password',
+                  hint: 'Mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo.' },
+                { key: 'pass2', label: 'Repetir contraseña *', type: 'password', autocomplete: 'new-password' },
+                { key: 'docType', label: 'Tipo de documento *', options: this.docTypeOptions },
+                { key: 'docNumber', label: 'Número de documento *', type: 'text' },
+                { key: 'emailStr', label: 'Correo de notificaciones *', type: 'email' },
+                { key: 'phoneNumberStr', label: 'Teléfono *', type: 'text' }
+            ];
+        },
+        canEdit()   { return ['sv', 'ad'].includes(this.currentRole); },
+        canDisable(){ return ['sv', 'ad'].includes(this.currentRole); },
         entitiesWithGeo() {
             return this.entities.filter(function(e){ return e.latitude != null && e.longitude != null; }).length;
         },
@@ -458,6 +478,9 @@ var deApp = Vue.createApp({
         }
     },
     methods: {
+        logout() {
+            logout('/seguridad/logout');
+        },
         emptyUserForm() {
             return {
                 names: '', lastNames: '', login: '', gender: '',
@@ -483,6 +506,7 @@ var deApp = Vue.createApp({
         // responde con el motivo.
         openCreateUser(e) {
             this.showUserModal = true;
+            this.userTargetId = e.id;
             this.userForm = this.emptyUserForm();
             this.userSede = {};
             this.userSedeError = '';
@@ -502,53 +526,48 @@ var deApp = Vue.createApp({
             this.userForm = this.emptyUserForm();
             this.userSede = {};
         },
-        submitUser() {
+        // Lo obligatorio es lo que exige el backend, género incluido: sin él vuelve
+        // un "campo requerido" sin nombre. Los dos formularios usan esta validación.
+        validarUsuario() {
             const f = this.userForm;
-            // El backend exige también correo y teléfono; mejor decirlo acá que
-            // dejar que vuelva un "campo requerido" sin nombre.
-            const obligatorios = {
-                names: 'Nombres', lastNames: 'Apellidos', login: 'Nombre de usuario',
-                pass: 'Contraseña', docType: 'Tipo de documento', docNumber: 'Número de documento',
-                emailStr: 'Correo de notificaciones', phoneNumberStr: 'Teléfono'
-            };
-            const faltan = Object.keys(obligatorios).filter(function (k) { return !f[k]; })
-                                 .map(function (k) { return obligatorios[k]; });
-            if (faltan.length) {
-                this.userError = 'Falta diligenciar: ' + faltan.join(', ') + '.';
-                return;
-            }
-            if (f.pass !== f.pass2) {
-                this.userError = 'Las contraseñas no coinciden.';
-                return;
-            }
+            const faltan = this.camposUsuario
+                .filter(function (c) { return c.key !== 'pass2' && c.label.endsWith('*'); })
+                .filter(function (c) { return !String(f[c.key] || '').trim(); })
+                .map(function (c) { return c.label.replace(/ \*$/, ''); });
+            if (faltan.length) { return 'Falta diligenciar: ' + faltan.join(', ') + '.'; }
+            if (f.pass !== f.pass2) { return 'Las contraseñas no coinciden.'; }
+            return '';
+        },
+        // Mensaje de un error del alta: los propios llegan como {error} y los de
+        // validación del usuario, anidados por campo.
+        async mensajeDeRespuesta(r) {
+            const body = await r.json().catch(function () { return null; });
+            if (body && typeof body.error === 'string') { return body.error; }
+            return this.mensajeDeError(body);
+        },
+        async submitUser() {
+            const err = this.validarUsuario();
+            if (err) { this.userError = err; return; }
             this.userError = '';
             this.submittingUser = true;
-            // Mismo endpoint y mismo payload que la pantalla de crear usuario:
-            // el rol entidad y la sede van resueltos en vez de escogidos a mano.
-            const payload = {
-                user: {
-                    login: f.login, pass: f.pass, pass2: f.pass2,
-                    // lang es obligatorio en el backend y solo existe español.
-                    lang: 'sp',
-                    roleIds: [this.userSede.roleEtICode], team: ''
-                },
-                profile: {
-                    names: f.names, lastNames: f.lastNames, gender: f.gender,
-                    docType: f.docType, docNumber: f.docNumber,
-                    emailStr: f.emailStr, phoneNumberStr: f.phoneNumberStr,
-                    townSelected: this.userSede.townCode,
-                    branchSelected: this.userSede.icode
-                }
-            };
-            newEntity('/seguridad/usuarios', payload, (function (status, response) {
+            try {
+                // Por el servidor y no por /seguridad/usuarios: esa ruta no la puede
+                // llamar el supervisor.
+                const r = await fetch('/api/v1/directory-entity-user', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ directoryId: this.userTargetId, user: Object.assign({}, this.userForm) })
+                });
+                if (!r.ok) { this.userError = await this.mensajeDeRespuesta(r); return; }
+                const ok = await r.json();
+                this.flash('Usuario ' + ok.login + ' creado en ' + ok.branchName + '.');
+                this.closeUserModal();
+            } catch (e) {
+                console.error(e);
+                this.userError = 'No se pudo crear el usuario.';
+            } finally {
                 this.submittingUser = false;
-                if (status === 200) {
-                    this.successMsg = 'Usuario ' + f.login + ' creado en ' + this.userSede.branchName + '.';
-                    this.closeUserModal();
-                } else {
-                    this.userError = this.mensajeDeError(response);
-                }
-            }).bind(this));
+            }
         },
         // El backend devuelve los errores anidados por entidad y campo, y varios
         // mensajes son genéricos ("Este campo es requerido"). Sin el nombre del
@@ -681,6 +700,9 @@ var deApp = Vue.createApp({
         },
         openCreate() {
             this.isEditing = false;
+            this.modalError = '';
+            this.userForm = this.emptyUserForm();
+            this.crearConUsuario = true;
             this.editingId = '';
             this.form = this.emptyForm();
             this.formCities = [];
@@ -689,6 +711,7 @@ var deApp = Vue.createApp({
         },
         openEdit(e) {
             this.isEditing = true;
+            this.modalError = '';
             this.editingId = e.id;
             this.form = {
                 name: e.name || '',
@@ -718,6 +741,7 @@ var deApp = Vue.createApp({
         },
         closeModal() {
             if (this.submitting) return;
+            this.modalError = '';
             this.showModal = false;
         },
         validateForm() {
@@ -746,32 +770,44 @@ var deApp = Vue.createApp({
         },
         async submitForm() {
             const err = this.validateForm();
-            if (err) { this.flash(err, true); return; }
+            if (err) { this.modalError = err; return; }
+            const conUsuario = this.mostrarSeccionUsuario && this.crearConUsuario;
+            if (conUsuario) {
+                const errUsuario = this.validarUsuario();
+                if (errUsuario) { this.modalError = errUsuario; return; }
+            }
+            this.modalError = '';
             this.submitting = true;
             try {
                 const payload = this.buildPayload();
                 let url = '/api/v1/directories';
                 let method = 'POST';
+                let cuerpo = payload;
                 if (this.isEditing) {
                     url += '/' + this.editingId;
                     method = 'PUT';
+                } else if (conUsuario) {
+                    // Registro, sede y usuario en un solo paso: si el usuario falla,
+                    // el servidor deshace lo que creó.
+                    url = '/api/v1/directory-entity-with-user';
+                    cuerpo = { directory: payload, user: Object.assign({}, this.userForm) };
                 }
                 const r = await fetch(url, {
                     method: method,
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(cuerpo)
                 });
                 if (!r.ok) {
-                    const body = await r.json().catch(() => ({}));
-                    this.flash(body.error || 'Error al guardar', true);
+                    this.modalError = (await this.mensajeDeRespuesta(r)) || 'Error al guardar';
                     return;
                 }
-                this.flash(this.isEditing ? 'Entidad actualizada' : 'Entidad creada');
+                this.flash(this.isEditing ? 'Entidad actualizada'
+                    : (conUsuario ? 'Entidad y usuario creados' : 'Entidad creada'));
                 this.showModal = false;
                 await this.loadEntities();
             } catch (e) {
                 console.error(e);
-                this.flash('Error al guardar', true);
+                this.modalError = 'Error al guardar';
             } finally {
                 this.submitting = false;
             }

@@ -428,6 +428,7 @@ func main() {
 	directoryRepo := repository.NewDirectoryRepository(gormDB)
 	directorySvc := service.NewDirectoryService(directoryRepo, locationRepo)
 	directoryCtrl := salvia_ctrl.NewDirectoryController(directorySvc)
+	directoryUserCtrl := salvia_ctrl.NewDirectoryEntityUserController(gormDB, directorySvc)
 
 	// Registro V3
 	victimCaseV3Ctrl := salvia_ctrl.NewVictimCaseV3Controller(victimCaseV3Svc)
@@ -467,6 +468,7 @@ func main() {
 	caseTaskCtrl.RegisterRoutes(api)
 	locationCtrl.RegisterRoutes(api)
 	directoryCtrl.RegisterRoutes(api)
+	directoryUserCtrl.RegisterRoutes(api)
 	casesListCtrl.RegisterRoutes(api)
 	agentReportCtrl.RegisterRoutes(api)
 	casesReassignCtrl.RegisterRoutes(api)
