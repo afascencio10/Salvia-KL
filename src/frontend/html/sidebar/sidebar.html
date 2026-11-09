@@ -89,7 +89,8 @@
             </a>
             {{ end }}
             {{/* "Mis Tareas" excluye a 'et' (Entidad): no debe ver esta pantalla ni por menú ni por URL (ver MisTareasFacade). */}}
-            {{ if or (eq .currentRole "op") (eq .currentRole "ro") (eq .currentRole "sv") (eq .currentRole "no") (eq .currentRole "do") (eq .currentRole "us") (eq .currentRole "fo") (eq .currentRole "ad") (eq .currentRole "an") (eq .currentRole "ps") (eq .currentRole "ts") (eq .currentRole "ab") (eq .currentRole "mn") (eq .currentRole "te") }}
+            {{/* Tampoco al administrador: se le quita del menú, no de la URL. */}}
+            {{ if or (eq .currentRole "op") (eq .currentRole "ro") (eq .currentRole "sv") (eq .currentRole "no") (eq .currentRole "do") (eq .currentRole "us") (eq .currentRole "fo") (eq .currentRole "an") (eq .currentRole "ps") (eq .currentRole "ts") (eq .currentRole "ab") (eq .currentRole "mn") (eq .currentRole "te") }}
             <a href="/salvia/mis-tareas" class="salvia-sidebar__nav-link">
                 <i class="fas fa-tasks" aria-hidden="true"></i>
                 <span>Mis Tareas</span>
@@ -124,6 +125,13 @@
             <a href="/salvia/directorio-entidades" class="salvia-sidebar__nav-link">
                 <i class="fas fa-map-marked-alt" aria-hidden="true"></i>
                 <span>Directorio</span>
+            </a>
+            {{ end }}
+            {{/* Crear y administrar usuarios: solo el administrador (pantalla get_general_users). */}}
+            {{ if eq .currentRole "ad" }}
+            <a href="/seguridad/usuarios" class="salvia-sidebar__nav-link">
+                <i class="fas fa-users" aria-hidden="true"></i>
+                <span>Usuarios</span>
             </a>
             {{ end }}
             {{ if or (eq .currentRole "en") (eq .currentRole "no") }}
