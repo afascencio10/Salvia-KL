@@ -29,4 +29,7 @@ func TestAgentReportBucketExpr(t *testing.T) {
 	if _, ok := agentReportBucketExpr("departamento"); ok {
 		t.Fatal("una variable desconocida no tiene cubo")
 	}
+	if !strings.Contains(agentReportUnassignedPredicate, "general_user_status <> 'e'") || !strings.Contains(agentReportUnassignedPredicate, "role_code = 'ro'") {
+		t.Fatal("sin asignar debe incluir al agente de seguimiento inactivo")
+	}
 }

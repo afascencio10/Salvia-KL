@@ -22,6 +22,7 @@ type AgentReportInput struct {
 	FilterFechaRegistroHasta          string
 	FilterFechaUltimoSeguimientoDesde string
 	FilterFechaUltimoSeguimientoHasta string
+	FilterSinAsignar                  string
 }
 
 // AgentReportColumn una columna del catálogo de la variable elegida.
@@ -39,13 +40,28 @@ type AgentReportRow struct {
 	Total     int            `json:"total"`
 }
 
+// AgentReportGroup agentes de un mismo equipo, con la suma del grupo.
+type AgentReportGroup struct {
+	Team   string           `json:"team"`
+	Label  string           `json:"label"`
+	Rows   []AgentReportRow `json:"rows"`
+	Counts map[string]int   `json:"counts"`
+	Total  int              `json:"total"`
+}
+
+// AgentReportUnassigned fila de casos sin agente o con agente de seguimiento inactivo.
+type AgentReportUnassigned struct {
+	Counts map[string]int `json:"counts"`
+	Total  int            `json:"total"`
+}
+
 // AgentReportResponse matriz lista para pintar.
 type AgentReportResponse struct {
-	Columns              []AgentReportColumn `json:"columns"`
-	Rows                 []AgentReportRow    `json:"rows"`
-	ColumnTotals         map[string]int      `json:"columnTotals"`
-	GrandTotal           int                 `json:"grandTotal"`
-	CasosSinAgenteActivo int64               `json:"casosSinAgenteActivo"`
+	Columns      []AgentReportColumn    `json:"columns"`
+	Groups       []AgentReportGroup     `json:"groups"`
+	Unassigned   *AgentReportUnassigned `json:"unassigned,omitempty"`
+	ColumnTotals map[string]int         `json:"columnTotals"`
+	GrandTotal   int                    `json:"grandTotal"`
 }
 
 // AgentReportService arma la matriz de casos por agente de seguimiento.
@@ -81,7 +97,8 @@ func (s *agentReportService) Report(ctx context.Context, input AgentReportInput)
 		return AgentReportResponse{}, err
 	}
 
-	return buildAgentReport(dimension, agg), nil
+	showAgents, showUnassigned := agentReportSinAsignarVisibility(input.FilterSinAsignar)
+	return buildAgentReport(dimension, showAgents, showUnassigned, agg), nil
 }
 
 func normalizeAgentReportDimension(dimension string) (string, error) {
@@ -97,13 +114,26 @@ func normalizeAgentReportDimension(dimension string) (string, error) {
 	}
 }
 
-func buildAgentReport(dimension string, agg repository.AgentReportAggregate) AgentReportResponse {
+// agentReportSinAsignarVisibility interpreta el filtro. Vacío y "todos" muestran ambas partes.
+func agentReportSinAsignarVisibility(value string) (showAgents, showUnassigned bool) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "si", "solo_sin_asignar":
+		return false, true
+	case "no", "solo_asignados":
+		return true, false
+	default:
+		return true, true
+	}
+}
+
+func buildAgentReport(dimension string, showAgents, showUnassigned bool, agg repository.AgentReportAggregate) AgentReportResponse {
 	agents := append([]repository.AgentReportAgent(nil), agg.Agents...)
 	for i := range agents {
 		agents[i].AgentName = strings.TrimSpace(agents[i].AgentName)
 		if agents[i].AgentName == "" {
 			agents[i].AgentName = agents[i].AgentID
 		}
+		agents[i].Team = strings.TrimSpace(agents[i].Team)
 	}
 	sort.Slice(agents, func(i, j int) bool {
 		ni := strings.ToLower(agents[i].AgentName)
@@ -136,40 +166,150 @@ func buildAgentReport(dimension string, agg repository.AgentReportAggregate) Age
 		byAgent[count.AgentID][bucket] += int(count.Count)
 	}
 
-	columns := agentReportColumns(dimension, byAgent)
+	unassignedByBucket := map[string]int{}
+	for _, count := range agg.Unassigned {
+		bucket := normalizeAgentReportBucket(dimension, count.Bucket)
+		unassignedByBucket[bucket] += int(count.Count)
+	}
+
+	sources := []map[string]int{}
+	if showAgents {
+		for _, counts := range byAgent {
+			sources = append(sources, counts)
+		}
+	}
+	if showUnassigned {
+		sources = append(sources, unassignedByBucket)
+	}
+	columns := agentReportColumns(dimension, sources)
+
+	groups := []AgentReportGroup{}
+	if showAgents {
+		groups = groupAgentsByTeam(unique, columns, byAgent)
+	}
+
+	var unassigned *AgentReportUnassigned
+	if showUnassigned {
+		counts, total := countsForColumns(columns, unassignedByBucket)
+		unassigned = &AgentReportUnassigned{Counts: counts, Total: total}
+	}
+
 	columnTotals := map[string]int{}
 	for _, col := range columns {
 		columnTotals[col.Key] = 0
 	}
-
-	rows := make([]AgentReportRow, len(unique))
 	grand := 0
-	for i, agent := range unique {
-		counts := map[string]int{}
-		total := 0
-		for _, col := range columns {
-			n := byAgent[agent.AgentID][col.Key]
-			counts[col.Key] = n
-			total += n
-			columnTotals[col.Key] += n
+	for _, group := range groups {
+		for key, n := range group.Counts {
+			columnTotals[key] += n
 		}
-		grand += total
-		rows[i] = AgentReportRow{
+		grand += group.Total
+	}
+	if unassigned != nil {
+		for key, n := range unassigned.Counts {
+			columnTotals[key] += n
+		}
+		grand += unassigned.Total
+	}
+
+	return AgentReportResponse{
+		Columns:      columns,
+		Groups:       groups,
+		Unassigned:   unassigned,
+		ColumnTotals: columnTotals,
+		GrandTotal:   grand,
+	}
+}
+
+func groupAgentsByTeam(agents []repository.AgentReportAgent, columns []AgentReportColumn, byAgent map[string]map[string]int) []AgentReportGroup {
+	order := []string{}
+	byTeam := map[string][]AgentReportRow{}
+	rawTeam := map[string]string{}
+	for _, agent := range agents {
+		key := strings.ToLower(agent.Team)
+		if _, ok := byTeam[key]; !ok {
+			order = append(order, key)
+			rawTeam[key] = agent.Team
+		}
+		counts, total := countsForColumns(columns, byAgent[agent.AgentID])
+		byTeam[key] = append(byTeam[key], AgentReportRow{
 			AgentID:   agent.AgentID,
 			AgentName: agent.AgentName,
 			Team:      agent.Team,
 			Counts:    counts,
 			Total:     total,
-		}
+		})
 	}
 
-	return AgentReportResponse{
-		Columns:              columns,
-		Rows:                 rows,
-		ColumnTotals:         columnTotals,
-		GrandTotal:           grand,
-		CasosSinAgenteActivo: agg.CasosSinAgenteActivo,
+	groups := make([]AgentReportGroup, 0, len(order))
+	for _, key := range order {
+		rows := byTeam[key]
+		counts := map[string]int{}
+		total := 0
+		for _, col := range columns {
+			sum := 0
+			for _, row := range rows {
+				sum += row.Counts[col.Key]
+			}
+			counts[col.Key] = sum
+			total += sum
+		}
+		groups = append(groups, AgentReportGroup{
+			Team:   rawTeam[key],
+			Label:  agentTeamLabel(rawTeam[key]),
+			Rows:   rows,
+			Counts: counts,
+			Total:  total,
+		})
 	}
+	sort.SliceStable(groups, func(i, j int) bool {
+		ri, si := agentTeamRank(groups[i].Team)
+		rj, sj := agentTeamRank(groups[j].Team)
+		if ri != rj {
+			return ri < rj
+		}
+		return si < sj
+	})
+	return groups
+}
+
+func agentTeamLabel(team string) string {
+	switch strings.ToLower(strings.TrimSpace(team)) {
+	case "riesgo bajo":
+		return "Equipo de seguimiento general"
+	case "riesgo alto":
+		return "Equipo de seguimiento de riesgo"
+	case "":
+		return "Sin equipo"
+	default:
+		return strings.TrimSpace(team)
+	}
+}
+
+func agentTeamRank(team string) (int, string) {
+	switch strings.ToLower(strings.TrimSpace(team)) {
+	case "riesgo bajo":
+		return 0, ""
+	case "riesgo alto":
+		return 1, ""
+	case "hombres":
+		return 2, ""
+	case "":
+		return 4, ""
+	default:
+		return 3, strings.ToLower(strings.TrimSpace(team))
+	}
+}
+
+func countsForColumns(columns []AgentReportColumn, source map[string]int) (map[string]int, int) {
+	counts := map[string]int{}
+	total := 0
+	for _, col := range columns {
+		n := source[col.Key]
+		counts[col.Key] = n
+		total += n
+	}
+	return counts, total
 }
 
 func normalizeAgentReportBucket(dimension, bucket string) string {
@@ -179,7 +319,7 @@ func normalizeAgentReportBucket(dimension, bucket string) string {
 	return bucket
 }
 
-func agentReportColumns(dimension string, byAgent map[string]map[string]int) []AgentReportColumn {
+func agentReportColumns(dimension string, sources []map[string]int) []AgentReportColumn {
 	catalog := agentReportCatalog(dimension)
 	known := map[string]bool{}
 	for _, col := range catalog {
@@ -188,7 +328,7 @@ func agentReportColumns(dimension string, byAgent map[string]map[string]int) []A
 
 	extraSeen := map[string]bool{}
 	var extras []string
-	for _, counts := range byAgent {
+	for _, counts := range sources {
 		for key := range counts {
 			if known[key] || extraSeen[key] {
 				continue

@@ -82,11 +82,17 @@ type AgentReportCount struct {
 	Count   int64
 }
 
-// AgentReportAggregate filas de agentes, conteos por cubo y casos fuera de un ro activo.
+// AgentReportBucketCount casos sin asignar en un cubo de la variable elegida.
+type AgentReportBucketCount struct {
+	Bucket string
+	Count  int64
+}
+
+// AgentReportAggregate filas de agentes y conteos por cubo, incluidos los sin asignar.
 type AgentReportAggregate struct {
-	Agents               []AgentReportAgent
-	Counts               []AgentReportCount
-	CasosSinAgenteActivo int64
+	Agents     []AgentReportAgent
+	Counts     []AgentReportCount
+	Unassigned []AgentReportBucketCount
 }
 
 type casesListRepository struct {

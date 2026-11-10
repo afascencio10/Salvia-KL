@@ -9,73 +9,93 @@
         </div>
     </div>
 
-    <form class="ra-filters" @submit.prevent="aplicar">
-        <label class="ra-field">
-            <span class="ra-label">Variable de columnas</span>
-            <select class="ra-control" v-model="dimension">
-                <option value="estado_caso">Estado del caso</option>
-                <option value="riesgo">Nivel de riesgo</option>
-                <option value="seguimientos">Seguimientos ejecutados</option>
-                <option value="equipo">Equipo del caso</option>
-            </select>
-        </label>
-
-        <label class="ra-field">
-            <span class="ra-label">Estado del caso</span>
-            <select class="ra-control" v-model="estado">
-                <option value="">Todos</option>
-                <option value="ra">Activo</option>
-                <option value="is">Con novedad</option>
-                <option value="cd">Cerrado</option>
-                <option value="ex">Vencido</option>
-                <option value="r">Por aprobar</option>
-                <option value="fc">Recontacto</option>
-                <option value="bo">Borrador</option>
-                <option value="in">Iniciado</option>
-                <option value="te">Terminado</option>
-                <option value="c">Completado</option>
-                <option value="iv">Inválido</option>
-            </select>
-        </label>
-
-        <label class="ra-field">
-            <span class="ra-label">Nivel de riesgo</span>
-            <select class="ra-control" v-model="riesgo">
-                <option value="">Todos</option>
-                <option value="bajo">Bajo</option>
-                <option value="moderado">Moderado</option>
-                <option value="alto">Alto</option>
-                <option value="extremo">Extremo</option>
-            </select>
-        </label>
-
-        <label class="ra-field">
-            <span class="ra-label">Equipo</span>
-            <select class="ra-control" v-model="equipo">
-                <option value="">Todos</option>
-                <option value="Riesgo bajo">Equipo de seguimiento general</option>
-                <option value="Riesgo alto">Equipo de seguimiento de riesgo</option>
-                <option value="Hombres">Hombres</option>
-            </select>
-        </label>
-
-        <div class="ra-field ra-field--range">
-            <span class="ra-label">Fecha de registro</span>
-            <div class="ra-range">
-                <input class="ra-date" type="date" v-model="registroDesde" aria-label="Fecha de registro desde">
-                <input class="ra-date" type="date" v-model="registroHasta" aria-label="Fecha de registro hasta">
+    <form class="ra-form" @submit.prevent="aplicar">
+        <section class="ra-card" aria-labelledby="ra-variable-title">
+            <h3 id="ra-variable-title" class="ra-card-title">Variable de columnas</h3>
+            <div class="ra-filters">
+                <label class="ra-field">
+                    <select class="ra-control" v-model="dimension" aria-labelledby="ra-variable-title">
+                        <option value="estado_caso">Estado del caso</option>
+                        <option value="riesgo">Nivel de riesgo</option>
+                        <option value="seguimientos">Seguimientos ejecutados</option>
+                        <option value="equipo">Equipo del caso</option>
+                    </select>
+                </label>
             </div>
-        </div>
+        </section>
 
-        <div class="ra-field ra-field--range">
-            <span class="ra-label">Fecha último seguimiento</span>
-            <div class="ra-range">
-                <input class="ra-date" type="date" v-model="seguimientoDesde" aria-label="Fecha último seguimiento desde">
-                <input class="ra-date" type="date" v-model="seguimientoHasta" aria-label="Fecha último seguimiento hasta">
+        <section class="ra-card" aria-labelledby="ra-filters-title">
+            <h3 id="ra-filters-title" class="ra-card-title">Filtros</h3>
+            <div class="ra-filters">
+                <label class="ra-field">
+                    <span class="ra-label">Estado del caso</span>
+                    <select class="ra-control" v-model="estado">
+                        <option value="">Todos</option>
+                        <option value="ra">Activo</option>
+                        <option value="is">Con novedad</option>
+                        <option value="cd">Cerrado</option>
+                        <option value="ex">Vencido</option>
+                        <option value="r">Por aprobar</option>
+                        <option value="fc">Recontacto</option>
+                        <option value="bo">Borrador</option>
+                        <option value="in">Iniciado</option>
+                        <option value="te">Terminado</option>
+                        <option value="c">Completado</option>
+                        <option value="iv">Inválido</option>
+                    </select>
+                </label>
+
+                <label class="ra-field">
+                    <span class="ra-label">Nivel de riesgo</span>
+                    <select class="ra-control" v-model="riesgo">
+                        <option value="">Todos</option>
+                        <option value="bajo">Bajo</option>
+                        <option value="moderado">Moderado</option>
+                        <option value="alto">Alto</option>
+                        <option value="extremo">Extremo</option>
+                    </select>
+                </label>
+
+                <label class="ra-field">
+                    <span class="ra-label">Equipo</span>
+                    <select class="ra-control" v-model="equipo">
+                        <option value="">Todos</option>
+                        <option value="Riesgo bajo">Equipo de seguimiento general</option>
+                        <option value="Riesgo alto">Equipo de seguimiento de riesgo</option>
+                        <option value="Hombres">Hombres</option>
+                    </select>
+                </label>
+
+                <label class="ra-field">
+                    <span class="ra-label">Casos sin asignar</span>
+                    <select class="ra-control" v-model="sinAsignar">
+                        <option value="">Todos</option>
+                        <option value="si">Solo sin asignar</option>
+                        <option value="no">Solo asignados</option>
+                    </select>
+                </label>
+
+                <div class="ra-field ra-field--range">
+                    <span class="ra-label">Fecha de registro</span>
+                    <div class="ra-range">
+                        <input class="ra-date" type="date" v-model="registroDesde" aria-label="Fecha de registro desde">
+                        <input class="ra-date" type="date" v-model="registroHasta" aria-label="Fecha de registro hasta">
+                    </div>
+                </div>
+
+                <div class="ra-field ra-field--range">
+                    <span class="ra-label">Fecha último seguimiento</span>
+                    <div class="ra-range">
+                        <input class="ra-date" type="date" v-model="seguimientoDesde" aria-label="Fecha último seguimiento desde">
+                        <input class="ra-date" type="date" v-model="seguimientoHasta" aria-label="Fecha último seguimiento hasta">
+                    </div>
+                </div>
             </div>
-        </div>
+        </section>
 
-        <button type="submit" class="ra-apply" :disabled="loading">Aplicar</button>
+        <div class="ra-actions">
+            <button type="submit" class="ra-apply" :disabled="loading">Aplicar</button>
+        </div>
     </form>
 
     <p v-if="error" class="ra-error" role="alert">${ error }</p>
@@ -85,7 +105,7 @@
         Cargando reporte…
     </div>
 
-    <p v-else-if="loaded && rows.length === 0" class="ra-empty">No hay agentes de seguimiento activos.</p>
+    <p v-else-if="loaded && groups.length === 0 && !unassigned" class="ra-empty">No hay agentes de seguimiento activos.</p>
 
     <div v-else-if="loaded" class="ra-table-scroll">
         <table class="ra-table">
@@ -97,18 +117,39 @@
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="row in rows" :key="row.agentId">
-                    <th class="ra-agent" scope="row">
-                        <span class="ra-name">${ row.agentName }</span>
-                        <span v-if="teamLabel(row.team)" class="ra-team">${ teamLabel(row.team) }</span>
-                    </th>
+                <template v-for="group in groups" :key="group.team || 'sin-equipo'">
+                    <tr class="ra-group">
+                        <th class="ra-agent" scope="row">${ group.label }</th>
+                        <td
+                            v-for="col in columns"
+                            :key="(group.team || 'sin-equipo') + '-' + col.key"
+                            class="ra-num"
+                            :class="{ 'ra-zero': cellCount(group, col.key) === 0 }"
+                        >${ cellCount(group, col.key) }</td>
+                        <td class="ra-num ra-total">${ group.total }</td>
+                    </tr>
+                    <tr v-for="row in group.rows" :key="row.agentId">
+                        <th class="ra-agent" scope="row">
+                            <span class="ra-name ra-agent-name">${ row.agentName }</span>
+                        </th>
+                        <td
+                            v-for="col in columns"
+                            :key="row.agentId + '-' + col.key"
+                            class="ra-num"
+                            :class="{ 'ra-zero': cellCount(row, col.key) === 0 }"
+                        >${ cellCount(row, col.key) }</td>
+                        <td class="ra-num ra-total">${ row.total }</td>
+                    </tr>
+                </template>
+                <tr v-if="unassigned" class="ra-unassigned">
+                    <th class="ra-agent" scope="row">Casos sin asignar</th>
                     <td
                         v-for="col in columns"
-                        :key="row.agentId + '-' + col.key"
+                        :key="'unassigned-' + col.key"
                         class="ra-num"
-                        :class="{ 'ra-zero': cellCount(row, col.key) === 0 }"
-                    >${ cellCount(row, col.key) }</td>
-                    <td class="ra-num ra-total">${ row.total }</td>
+                        :class="{ 'ra-zero': cellCount(unassigned, col.key) === 0 }"
+                    >${ cellCount(unassigned, col.key) }</td>
+                    <td class="ra-num ra-total">${ unassigned.total }</td>
                 </tr>
             </tbody>
             <tfoot>
@@ -120,10 +161,6 @@
             </tfoot>
         </table>
     </div>
-
-    <p v-if="loaded && casosSinAgenteActivo > 0" class="ra-note">
-        ${ casosSinAgenteActivo } casos del filtro no están asignados a un agente de seguimiento activo.
-    </p>
 </div>
 </main>
 
@@ -147,11 +184,12 @@
                 registroHasta: '',
                 seguimientoDesde: '',
                 seguimientoHasta: '',
+                sinAsignar: '',
                 columns: [],
-                rows: [],
+                groups: [],
+                unassigned: null,
                 columnTotals: {},
                 grandTotal: 0,
-                casosSinAgenteActivo: 0,
                 loading: false,
                 loaded: false,
                 error: '',
@@ -163,15 +201,6 @@
             this.aplicar();
         },
         methods: {
-            teamLabel: function(team) {
-                var t = (team || '').trim();
-                if (!t) return '';
-                var map = {
-                    'riesgo bajo': 'Equipo de seguimiento general',
-                    'riesgo alto': 'Equipo de seguimiento de riesgo',
-                };
-                return map[t.toLowerCase()] || t;
-            },
             cellCount: function(row, key) {
                 if (!row || !row.counts) return 0;
                 var n = row.counts[key];
@@ -195,6 +224,7 @@
                 if (self.registroHasta) params.set('filter_fecha_registro_hasta', self.registroHasta);
                 if (self.seguimientoDesde) params.set('filter_fecha_ultimo_seguimiento_desde', self.seguimientoDesde);
                 if (self.seguimientoHasta) params.set('filter_fecha_ultimo_seguimiento_hasta', self.seguimientoHasta);
+                if (self.sinAsignar) params.set('filter_sin_asignar', self.sinAsignar);
 
                 fetch('/api/v1/reporte-agentes?' + params.toString())
                     .then(function(res) {
@@ -208,19 +238,19 @@
                     })
                     .then(function(data) {
                         self.columns = data.columns || [];
-                        self.rows = data.rows || [];
+                        self.groups = data.groups || [];
+                        self.unassigned = data.unassigned || null;
                         self.columnTotals = data.columnTotals || {};
                         self.grandTotal = data.grandTotal || 0;
-                        self.casosSinAgenteActivo = data.casosSinAgenteActivo || 0;
                         self.loaded = true;
                         self.loading = false;
                     })
                     .catch(function(err) {
                         self.columns = [];
-                        self.rows = [];
+                        self.groups = [];
+                        self.unassigned = null;
                         self.columnTotals = {};
                         self.grandTotal = 0;
-                        self.casosSinAgenteActivo = 0;
                         self.loaded = false;
                         self.loading = false;
                         self.error = (err && err.message) ? err.message : 'No se pudo cargar el reporte.';

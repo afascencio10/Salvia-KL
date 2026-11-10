@@ -6,9 +6,18 @@ El conteo usa `victim_case.agent_id`, el mismo campo que Lista de casos usa en �
 
 ## Filas
 
-Un usuario entra en la matriz si tiene rol `ro` y `general_user_status = 'e'` (el mismo criterio de agente activo de la reasignación). El orden es el nombre. Si no tiene casos dentro del filtro, la fila sigue y las celdas quedan en 0.
+Un usuario entra en la matriz si tiene rol `ro` y `general_user_status = 'e'` (el mismo criterio de agente activo de la reasignación). Si no tiene casos dentro del filtro, la fila sigue y las celdas quedan en 0.
 
-Los casos del filtro cuyo `agent_id` no es un `ro` activo no ocupan fila. El API los devuelve en `casosSinAgenteActivo` y la pantalla los menciona cuando el número es mayor que cero.
+Los agentes van agrupados por su equipo (`general_user_team`). Cada grupo es una fila de encabezado con el nombre del equipo y la suma de sus agentes, y debajo van las filas de esos agentes. El orden de los grupos es Equipo de seguimiento general (`Riesgo bajo`), Equipo de seguimiento de riesgo (`Riesgo alto`), Hombres, luego cualquier otro equipo por nombre, y al final Sin equipo. Dentro del grupo, los agentes van por nombre. Un grupo solo aparece si tiene al menos un agente activo. Un agente sin equipo entra en Sin equipo.
+
+## Casos sin asignar
+
+La fila **Casos sin asignar** va después de los grupos y antes del total general. Entra un caso del filtro cuando:
+
+- `agent_id` es nulo o está vacío, o
+- `agent_id` es un usuario con rol `ro` y `general_user_status` distinto de `e`.
+
+Un caso asignado a otro rol no entra en las filas de agentes ni en esta fila. La fila usa los mismos cubos de la variable. Si aparece un valor que los agentes no tienen, ese valor suma una columna. El total general y los totales de columna la incluyen cuando está visible.
 
 ## Columnas
 
@@ -23,7 +32,7 @@ Un selector, una variable a la vez. Valor inicial: `estado_caso`. El catálogo s
 
 ## Filtros
 
-Se combinan. El botón **Aplicar** los envía junto con la variable. La carga inicial no envía filtros.
+La variable de columnas y los filtros van en tarjetas distintas. El botón **Aplicar** queda fuera de las dos y los envía juntos. La carga inicial no envía filtros.
 
 | Control | Query param | Criterio (igual que Lista de casos) |
 |---|---|---|
@@ -32,6 +41,7 @@ Se combinan. El botón **Aplicar** los envía junto con la variable. La carga in
 | Equipo | `filter_equipo` | `victim_case_team` igual al valor (`Riesgo bajo`, `Riesgo alto`, `Hombres`). |
 | Estado del caso | `filter_estado_caso` | Código de estado. Activo incluye el estado vacío. |
 | Nivel de riesgo | `filter_riesgo` | `bajo`, `moderado`, `alto`, `extremo`. |
+| Casos sin asignar | `filter_sin_asignar` | Vacío: grupos y la fila de sin asignar. `si`: solo esa fila. `no`: solo los grupos. |
 
 Si la variable de las columnas y un filtro nombran la misma dimensión (columnas = estado y filtro = Activo), las demás columnas quedan en 0.
 
@@ -42,22 +52,30 @@ Un día que no sea `YYYY-MM-DD` se ignora. Si desde es posterior a hasta, la con
 ```json
 {
   "columns": [{ "key": "ra", "label": "Activo" }],
-  "rows": [{
-    "agentId": "…",
-    "agentName": "…",
+  "groups": [{
     "team": "Riesgo bajo",
+    "label": "Equipo de seguimiento general",
+    "rows": [{
+      "agentId": "…",
+      "agentName": "…",
+      "team": "Riesgo bajo",
+      "counts": { "ra": 3 },
+      "total": 3
+    }],
     "counts": { "ra": 3 },
     "total": 3
   }],
-  "columnTotals": { "ra": 3 },
-  "grandTotal": 3,
-  "casosSinAgenteActivo": 0
+  "unassigned": { "counts": { "ra": 1 }, "total": 1 },
+  "columnTotals": { "ra": 4 },
+  "grandTotal": 4
 }
 ```
 
-`rows[].total` es la suma de `counts`. `columnTotals` suma cada columna. `grandTotal` suma los totales de fila. `counts` trae todas las columnas, con 0 donde no hay casos.
+`rows[].total` y `groups[].total` son la suma de su `counts`. `columnTotals` suma cada columna visible. `grandTotal` suma los grupos visibles y, si está, la fila de sin asignar. `counts` trae todas las columnas, con 0 donde no hay casos.
 
-`team` es el equipo guardado del agente (`general_user_team`). La pantalla lo muestra con las mismas etiquetas de Lista de casos: «Riesgo bajo» → Equipo de seguimiento general, «Riesgo alto» → Equipo de seguimiento de riesgo.
+`groups[].team` es el equipo guardado del agente (`general_user_team`). `label` es el texto del encabezado: «Riesgo bajo» → Equipo de seguimiento general, «Riesgo alto» → Equipo de seguimiento de riesgo, vacío → Sin equipo.
+
+`unassigned` falta cuando el filtro es `no`. `groups` llega vacío cuando el filtro es `si`.
 
 ## Acceso
 

@@ -3,12 +3,38 @@
     padding-bottom: 32px;
 }
 
+.ra-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px 0 18px;
+}
+
+.ra-card {
+    background: #fff;
+    border: 1px solid #e8e4f0;
+    border-radius: 12px;
+    padding: 16px 18px 18px;
+}
+
+.ra-card-title {
+    margin: 0 0 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #888;
+}
+
 .ra-filters {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 12px 16px;
-    padding: 16px 0 18px;
+}
+
+.ra-actions {
+    display: flex;
 }
 
 .ra-field {
@@ -75,7 +101,6 @@
 }
 
 .ra-error,
-.ra-note,
 .ra-empty,
 .ra-loading {
     margin: 8px 0 16px;
@@ -88,10 +113,6 @@
     border: 1px solid #fed7aa;
     border-radius: 10px;
     color: #92400e;
-}
-
-.ra-note {
-    color: #6b6280;
 }
 
 .ra-empty,
@@ -218,12 +239,20 @@
     font-size: 0.84rem;
 }
 
-.ra-team {
-    display: block;
-    margin-top: 2px;
-    font-weight: 600;
-    font-size: 0.72rem;
-    color: #8b849c;
-    text-transform: none;
-    letter-spacing: normal;
+.ra-agent-name {
+    padding-left: 18px;
+}
+
+.ra-group th,
+.ra-group td {
+    background: #f3f0fb;
+    font-weight: 700;
+    color: #2b2438;
+}
+
+.ra-unassigned th,
+.ra-unassigned td {
+    background: #faf6ff;
+    font-weight: 700;
+    color: #2b2438;
 }
