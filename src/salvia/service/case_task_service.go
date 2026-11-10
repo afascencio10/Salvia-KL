@@ -962,9 +962,10 @@ func (s *caseTaskService) completeRevisionEquipoTecnico(ctx context.Context, tas
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
 			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
+				"form_data":        formData,
+				"status":           models.CaseTaskStatusDone,
+				"completed_at":     now,
+				"assigned_user_id": userID,
 			})
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la revisión: %w", res.Error)
@@ -1074,9 +1075,10 @@ func (s *caseTaskService) completeDevolucionRevision(ctx context.Context, task *
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
 			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
+				"form_data":        formData,
+				"status":           models.CaseTaskStatusDone,
+				"completed_at":     now,
+				"assigned_user_id": userID,
 			})
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la revisión: %w", res.Error)

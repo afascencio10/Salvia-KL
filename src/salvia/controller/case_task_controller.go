@@ -341,7 +341,9 @@ func (c *CaseTaskController) filterTasksForEntityRole(ctx *gin.Context, items []
 // tareas "comite_caso" que estén en el pool (sin dueño, assigned_user_id vacío),
 // para que cualquiera del equipo técnico pueda tomarlas y gestionarlas. Las tareas
 // comite_caso ya reclamadas por otro 'te' (assigned_user_id con su icode) no se
-// muestran. Otros roles y ausencia de sesión no filtran.
+// muestran. También ve los registros ya cerrados que alimentan "Análisis del caso":
+// articulacion_territorial y revision_equipo_tecnico en Done. Otros roles y
+// ausencia de sesión no filtran.
 func (c *CaseTaskController) filterTasksForTeamRole(ctx *gin.Context, items []models.CaseTask) []models.CaseTask {
 	s := optionalSession(ctx)
 	if s == nil || s.CurrentRole != "te" {
@@ -362,6 +364,12 @@ func (c *CaseTaskController) filterTasksForTeamRole(ctx *gin.Context, items []mo
 		// Done): son un registro del caso, no una tarea personal del enlace, así que el
 		// equipo técnico debe verlas en "Análisis del caso" aunque no sean suyas.
 		if t.Type == models.CaseTaskTypeArticulacionTerritorial && t.Status == models.CaseTaskStatusDone {
+			out = append(out, t)
+			continue
+		}
+		// Revisiones ya cerradas del Equipo Técnico de Medidas: el concepto queda
+		// en Análisis del caso. Las pendientes siguen ocultas para este rol.
+		if t.Type == models.CaseTaskTypeRevisionEquipoTecnico && t.Status == models.CaseTaskStatusDone {
 			out = append(out, t)
 		}
 	}
