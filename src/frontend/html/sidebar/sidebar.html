@@ -26,8 +26,8 @@
 
         <nav class="salvia-sidebar__nav" aria-label="Navegación principal">
             {{/* Reportes exige get_victim_cases, que ps/ts/et no tienen.
-                 El Equipo Técnico (te), Mecanismo (mc) y Entidad Territorial (et) tampoco ven "Reportes". */}}
-            {{ if and (ne .currentRole "ps") (ne .currentRole "ts") (ne .currentRole "te") (ne .currentRole "mc") (ne .currentRole "et") (ne .currentRole "sm") (ne .currentRole "em") (ne .currentRole "sc") (ne .currentRole "cr") (ne .currentRole "am") }}
+                 El Equipo Técnico (te), Mecanismo (mc) y Entidad Territorial (et) tampoco ven "Reportes". El Administrador (ad) tampoco: esa pantalla no tiene vista para su rol. */}}
+            {{ if and (ne .currentRole "ps") (ne .currentRole "ts") (ne .currentRole "te") (ne .currentRole "mc") (ne .currentRole "et") (ne .currentRole "sm") (ne .currentRole "em") (ne .currentRole "sc") (ne .currentRole "cr") (ne .currentRole "am") (ne .currentRole "ad") }}
             <a href="/salvia/casos" class="salvia-sidebar__nav-link">
                 <i class="fas fa-home" aria-hidden="true"></i>
                 <span>Reportes</span>
