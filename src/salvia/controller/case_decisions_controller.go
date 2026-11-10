@@ -149,6 +149,7 @@ func casesListInputFromQuery(ctx *gin.Context) service.CasesListInput {
 		FilterSeguimientosEjecutados:      ctx.Query("filter_seguimientos_ejecutados"),
 		FilterEstadoCaso:                  ctx.Query("filter_estado_caso"),
 		FilterBarrerasActivas:             ctx.Query("filter_barreras_activas"),
+		FilterSinAsignar:                  ctx.Query("filter_sin_asignar"),
 		FilterFechaRegistroDesde:          ctx.Query("filter_fecha_registro_desde"),
 		FilterFechaRegistroHasta:          ctx.Query("filter_fecha_registro_hasta"),
 		FilterFechaUltimoSeguimientoDesde: ctx.Query("filter_fecha_ultimo_seguimiento_desde"),

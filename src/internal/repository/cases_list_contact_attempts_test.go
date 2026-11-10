@@ -122,3 +122,20 @@ func TestBuildCasesListWhereDateFilters(t *testing.T) {
 		t.Fatalf("un día inválido no debe bindear args, obtuvo %#v", args)
 	}
 }
+
+func TestBuildCasesListWhereSinAsignar(t *testing.T) {
+	where, _ := buildCasesListWhere(CasesListFilters{FilterSinAsignar: "si"})
+	if !strings.Contains(where, agentReportUnassignedPredicate) {
+		t.Fatalf("sin asignar debe usar el mismo predicado del reporte de agentes:\n%s", where)
+	}
+
+	where, _ = buildCasesListWhere(CasesListFilters{})
+	if strings.Contains(where, "general_user_status <> 'e'") {
+		t.Fatalf("sin filtro no debe exigir agente inactivo:\n%s", where)
+	}
+
+	where, _ = buildCasesListWhere(CasesListFilters{FilterSinAsignar: "no"})
+	if strings.Contains(where, agentReportUnassignedPredicate) {
+		t.Fatalf("otro valor no debe aplicar el predicado:\n%s", where)
+	}
+}

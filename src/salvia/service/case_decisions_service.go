@@ -292,6 +292,7 @@ func decisionListFilters(input CasesListInput) repository.CasesListFilters {
 		FilterSeguimientosEjecutados:      input.FilterSeguimientosEjecutados,
 		FilterEstadoCaso:                  input.FilterEstadoCaso,
 		FilterBarrerasActivas:             input.FilterBarrerasActivas,
+		FilterSinAsignar:                  strings.TrimSpace(input.FilterSinAsignar),
 		FilterFechaRegistroDesde:          input.FilterFechaRegistroDesde,
 		FilterFechaRegistroHasta:          input.FilterFechaRegistroHasta,
 		FilterFechaUltimoSeguimientoDesde: input.FilterFechaUltimoSeguimientoDesde,

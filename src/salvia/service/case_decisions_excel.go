@@ -18,18 +18,19 @@ const (
 	decisionSheetCases  = "Casos"
 	decisionSheetAgents = "Agentes"
 
-	decisionColCaseID     = "ID caso"
-	decisionColVictim     = "Víctima"
-	decisionColDoc        = "Documento"
-	decisionColRegistered = "Fecha de registro"
-	decisionColRisk       = "Nivel de riesgo"
-	decisionColCompleted  = "Seguimientos realizados"
-	decisionColLastFollow = "Último seguimiento ejecutado"
-	decisionColFacts      = "Hechos del caso"
-	decisionColAgentName  = "Nombre agente"
-	decisionColStatus     = "Estado"
-	decisionColAgentEmail = "Correo agente"
-	decisionColEmailAlias = "Correo"
+	decisionColCaseID      = "ID caso"
+	decisionColVictim      = "Víctima"
+	decisionColDoc         = "Documento"
+	decisionColRegistered  = "Fecha de registro"
+	decisionColRisk        = "Nivel de riesgo"
+	decisionColCompleted   = "Seguimientos realizados"
+	decisionColLastFollow  = "Último seguimiento ejecutado"
+	decisionColFacts       = "Hechos del caso"
+	decisionColAgentName   = "Nombre agente"
+	decisionColStatus      = "Estado"
+	decisionColAgentEmail  = "Correo agente"
+	decisionColEmailAlias  = "Correo"
+	decisionUnassignedMark = "sin asignar"
 
 	decisionSheetPassword = "salvia-decisiones"
 	decisionErrorCap      = 100
@@ -264,6 +265,10 @@ func decisionRiskLabel(slug string) string {
 
 func normalizeDecisionEmail(value string) string {
 	return strings.ToLower(strings.TrimSpace(value))
+}
+
+func isDecisionUnassigned(value string) bool {
+	return foldDecisionKey(value) == decisionUnassignedMark
 }
 
 func formatDecisionDate(iso string) string {
@@ -591,8 +596,11 @@ func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current m
 	if isWorkflowStatus(code) {
 		return nil, false, "Borrador, Iniciado y Terminado no se pueden asignar desde este archivo."
 	}
+	if email == "" {
+		return nil, false, "Falta el correo del agente. Para quitarlo escriba sin asignar."
+	}
 	currentAgent := strings.TrimSpace(cur.AgentID)
-	clearAgent := email == ""
+	clearAgent := isDecisionUnassigned(email)
 	var agent DecisionAgent
 	if !clearAgent {
 		var message string

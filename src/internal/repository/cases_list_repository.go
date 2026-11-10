@@ -28,6 +28,7 @@ type CasesListFilters struct {
 	FilterSeguimientosEjecutados      string // filter_seguimientos_ejecutados (E-12)
 	FilterEstadoCaso                  string // filter_estado_caso (E-13)
 	FilterBarrerasActivas             string // filter_barreras_activas (E-16)
+	FilterSinAsignar                  string // filter_sin_asignar=si: sin agente o agente de seguimiento inactivo
 	FilterFechaRegistroDesde          string // filter_fecha_registro_desde (E-17)
 	FilterFechaRegistroHasta          string // filter_fecha_registro_hasta (E-17)
 	FilterFechaUltimoSeguimientoDesde string // filter_fecha_ultimo_seguimiento_desde (E-17)
@@ -429,6 +430,11 @@ func buildCasesListWhere(filters CasesListFilters) (string, []interface{}) {
 	// Un valor que no sea YYYY-MM-DD válido se ignora. Sin extremos, no hay cláusula.
 	clauses, args = appendCalendarRange(clauses, args, registrationDateExpr, filters.FilterFechaRegistroDesde, filters.FilterFechaRegistroHasta)
 	clauses, args = appendCalendarRange(clauses, args, lastExecutedFollowUpDateExpr, filters.FilterFechaUltimoSeguimientoDesde, filters.FilterFechaUltimoSeguimientoHasta)
+
+	// Mismo criterio que la fila Casos sin asignar del reporte de agentes.
+	if strings.TrimSpace(filters.FilterSinAsignar) == "si" {
+		clauses = append(clauses, agentReportUnassignedPredicate)
+	}
 
 	// E-16: casos con al menos una barrera en el status indicado (p. ej. OPEN)
 	if barrerasStatus := casesListBarrerasActivasFilterValue(filters); barrerasStatus != "" {

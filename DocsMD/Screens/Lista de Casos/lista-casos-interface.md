@@ -47,6 +47,12 @@ list_cases  (.salvia-main > .container)
 `canDescargarReporte` = rol `sv` o `ad`.  
 `canGestionarDecisiones` = rol `sv`.
 
+## Casos sin asignar (solo supervisor)
+
+El desplegable **Casos sin asignar** aparece junto a Persona asignada cuando el rol es `sv`. Mis casos y los demás roles no lo ven. La opción **Sin asignar** envía `filter_sin_asignar=si` y se combina con el resto de filtros. Sin esa opción, el listado no acota por asignación.
+
+Entra un caso cuando `agent_id` es nulo o está vacío, o cuando ese id es un usuario con rol `ro` y `general_user_status` distinto de `e`. Es el mismo criterio de la fila Casos sin asignar del reporte de agentes. Un caso asignado a otro rol no entra. `GET /api/v1/cases/list` descarta el parámetro si la sesión no es `sv`. La descarga de decisiones lo conserva, porque esa ruta ya exige `sv`.
+
 ## Decisiones de casos (solo supervisor)
 
 «Descargar casos» exporta todas las filas que coinciden con los filtros de la tabla, no solo la página visible. El tope es 5.000. Si hay más, el servidor pide acotar.
@@ -59,7 +65,7 @@ La importación no depende del orden. Alcanza con que existan, en cualquier posi
 
 «Importar decisiones» muestra una vista previa y, al confirmar, escribe solo las filas válidas:
 
-- El agente se identifica por el correo, sin distinguir mayúsculas. Tiene que coincidir con un solo agente activo. Si no existe o lo comparten dos agentes activos, la fila se rechaza. Una celda vacía quita el agente: `victim_case.agent_id` queda vacío y el caso deja de verse en Mis casos de quien lo tenía. Los seguimientos que no están realizados ni cerrados también quedan sin agente; el equipo del caso no cambia. Si el caso ya no tenía agente, la celda vacía no es un cambio. Escribir otro correo del mismo agente no lo reasigna. La reasignación usa el mismo `i_code` de la reasignación masiva: equipo y seguimientos abiertos.
+- El agente se identifica por el correo, sin distinguir mayúsculas. Tiene que coincidir con un solo agente activo. Si falta, no existe o lo comparten dos agentes activos, la fila se rechaza. Para quitar el agente hay que escribir `sin asignar`: `victim_case.agent_id` queda vacío y el caso deja de verse en Mis casos de quien lo tenía. Los seguimientos que no están realizados ni cerrados también quedan sin agente; el equipo del caso no cambia. Si el caso ya no tenía agente, `sin asignar` no es un cambio. Una celda vacía no quita la asignación. Escribir otro correo del mismo agente no lo reasigna. La reasignación usa el mismo `i_code` de la reasignación masiva: equipo y seguimientos abiertos.
 - El estado solo actualiza `victim_case_status` y deja timeline. No llama al cierre formal y no toca el calendario de seguimientos. Pasar a Cerrado deja los seguimientos pendientes abiertos.
 - Borrador, Iniciado y Terminado no se aceptan ni como estado actual ni como destino.
 

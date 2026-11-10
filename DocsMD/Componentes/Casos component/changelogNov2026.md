@@ -1,3 +1,11 @@
+## 2026-11-10 — Lista de casos: filtro Casos sin asignar
+
+El supervisor ve el desplegable Casos sin asignar. La opción Sin asignar deja los casos sin agente y los asignados a un agente de seguimiento inactivo, el mismo criterio del reporte de agentes. Se combina con los demás filtros y la descarga de decisiones lo respeta. Otros roles no ven el filtro y el listado ignora el parámetro.
+
+## 2026-11-10 — Excel de decisiones: quitar agente con «sin asignar»
+
+Para dejar un caso sin agente, el supervisor escribe `sin asignar` en Correo agente. Una celda vacía ya no quita la asignación: esa fila se rechaza.
+
 ## 2026-11-09 — Excel de decisiones: riesgo, hechos y correo del agente
 
 El Excel del supervisor suma nivel de riesgo, seguimientos realizados y hechos del caso como columnas de solo lectura. El agente deja de identificarse por ID y pasa a identificarse por su correo registrado. La importación lee `ID caso`, `Estado` y `Correo agente` por el nombre del encabezado, en cualquier orden. Un archivo descargado con `ID agente` hay que volver a generarlo.
