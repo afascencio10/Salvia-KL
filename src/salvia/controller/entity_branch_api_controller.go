@@ -103,18 +103,11 @@ func (c *EntityBranchAPIController) ListByTownCode(ctx *gin.Context) {
 		return
 	}
 
-	// Mapear sector de barrera a código de entity_sector
+	// El sector del formulario (y el de otras_instituciones del modal de
+	// entidades) se traduce al código de entity.entity_sector. Un sector
+	// desconocido no filtra: así no se esconden sedes por un valor nuevo.
 	barrierSector := ctx.Query("sector")
-	entitySectorCode := ""
-	if barrierSector != "" {
-		sectorMap := map[string]string{
-			"salud":               "he",
-			"proteccion":          "pt",
-			"justicia":            "js",
-			"otras_instituciones": "os",
-		}
-		entitySectorCode = sectorMap[barrierSector]
-	}
+	entitySectorCode := models.SectorFormAEntitySector(barrierSector)
 
 	municipio := models.DivipolaMunicipio(townCode)
 	log.Printf("[DEBUG] entity-branches: town_code=%q municipio=%q barrierSector=%q entitySectorCode=%q", townCode, municipio, barrierSector, entitySectorCode)

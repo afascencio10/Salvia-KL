@@ -165,6 +165,7 @@
                     hasMedidas: '',
                     currentEntities: [],
                     statesColombia: [],
+                    identDepartamentos: [],
                     identEntidades: [],
                     entidadesConocidas: [],
                     ident: { barrera: [] },
@@ -239,6 +240,9 @@
                         entityBranchId: e.entityBranchId,
                         nombre: e.entityBranchName,
                         sector: e.sector,
+                        departmentId: e.departmentId || '',
+                        cityId: e.cityId || '',
+                        townCode: e.townCode || '',
                         obligaciones: [],
                     }));
                     await Promise.all(this.formState.currentEntities.map(async (entity, idx) => {
@@ -247,7 +251,9 @@
                             if (!oblRes.ok) return;
                             const oblData = await oblRes.json();
                             const items = Array.isArray(oblData.items) ? oblData.items : [];
-                            this.formState.currentEntities[idx].obligaciones = items.map(item => ({ value: item.id, label: item.label }));
+                            const opciones = items.map(item => ({ value: item.id, label: item.label }));
+                            opciones.push({ value: 'otra', label: 'Otra' });
+                            this.formState.currentEntities[idx].obligaciones = opciones;
                         } catch (e) {
                             console.warn('[HS v4] obligaciones', entity.entityCaseId, e);
                         }
@@ -264,7 +270,11 @@
                         fetch('/api/v1/locations/departments'),
                         fetch('/api/v1/locations/cities'),
                     ]);
-                    if (deptRes.ok) this.formState.statesColombia = await deptRes.json();
+                    if (deptRes.ok) {
+                        const depts = await deptRes.json();
+                        this.formState.statesColombia = depts;
+                        this.formState.identDepartamentos = SeguimientoV4.departamentosIdent(depts);
+                    }
                     if (cityRes.ok) this.allCities = await cityRes.json();
                 } catch (e) {
                     console.warn('[HS v4] loadLocations', e);

@@ -218,6 +218,8 @@ question(seg, { key: 'seg.info', type: 'info', label: 'El listado lo trae el sis
 question(seg, { key: 'seg.entidadesSel', type: 'multiple', label: 'Selección de la entidad a actualizar', required: true, statePath: 'currentEntities' });
 const segRep = repeater(seg, 'segEntidades', 'Entidades del caso', 'Entidad', { stateItems: 'currentEntities' });
 question(segRep, { key: 'seg.completadas', type: 'multiple', label: 'Acciones institucionales que ya se completaron', statePath: 'currentEntities.{_entryIndex}.obligaciones' });
+question(segRep, { key: 'seg.otraCompletada', type: 'text', label: 'Cuál acción completada', required: true });
+when('seg.otraCompletada', 'seg.completadas', 'otra', 'INCLUDES');
 question(segRep, { key: 'seg.infoBarreras', type: 'info', label: 'Seguimiento a barreras de esta entidad. Las barreras ya asociadas las trae el sistema.' });
 whenState('seg.infoBarreras', 'QUESTION', 'currentEntities.{_entryIndex}.hasBarriers', 'true');
 const segBarrerasActivas = repeater(seg, 'segBarrerasActivas', 'Seguimiento a barreras de esta entidad', 'Barrera', {
@@ -257,16 +259,23 @@ question(ident, { key: 'ident.conocimiento', type: 'boolean', label: '¿Ha puest
 const identRep = repeater(ident, 'identEntidades', 'Entidades a las que ya acudió', 'Entidad');
 when('identEntidades', 'ident.conocimiento', 'true');
 question(identRep, { key: 'ident.sector', type: 'dropdown', label: 'Sector de la entidad', required: true, options: ctx.SECTORES });
-question(identRep, { key: 'ident.depto', type: 'dropdown', label: 'Departamento', required: true, statePath: 'statesColombia' });
+question(identRep, { key: 'ident.depto', type: 'dropdown', label: 'Departamento', required: true, statePath: 'identDepartamentos' });
 question(identRep, { key: 'ident.municipio', type: 'dropdown', label: 'Municipio', required: true, statePath: 'identEntidades.{_entryIndex}.municipios' });
-question(identRep, { key: 'ident.ciudad', type: 'dropdown', label: 'Ciudad', required: true, statePath: 'identEntidades.{_entryIndex}.ciudades' });
+when('ident.municipio', 'ident.depto', '__nacional__', 'NOT_EQUALS');
+question(identRep, { key: 'ident.ciudad', type: 'dropdown', label: 'Vereda o zona', required: true, statePath: 'identEntidades.{_entryIndex}.ciudades' });
+when('ident.ciudad', 'ident.depto', '__nacional__', 'NOT_EQUALS');
+when('ident.ciudad', 'ident.municipio', '__departamental__', 'NOT_EQUALS');
 question(identRep, { key: 'ident.entidad', type: 'dropdown', label: 'Entidad', required: true, statePath: 'identEntidades.{_entryIndex}.entidades' });
 question(identRep, { key: 'ident.otraEntidad', type: 'text', label: 'Otra ¿cuál?', required: true });
 when('ident.otraEntidad', 'ident.entidad', 'otra');
 question(identRep, { key: 'ident.radicado', type: 'text', label: 'Número de radicado (NUNC, medida de protección). Escriba tipo y número', required: true });
 question(identRep, { key: 'ident.fecha', type: 'date', label: 'Fecha en la que reportó a la entidad', required: true });
 question(identRep, { key: 'ident.completadas', type: 'multiple', label: 'Acciones institucionales completadas', required: true, statePath: 'identEntidades.{_entryIndex}.obligaciones' });
+question(identRep, { key: 'ident.otraCompletada', type: 'text', label: 'Cuál acción completada', required: true });
+when('ident.otraCompletada', 'ident.completadas', 'otra', 'INCLUDES');
 question(identRep, { key: 'ident.pendientes', type: 'multiple', label: 'Acciones institucionales pendientes', required: true, statePath: 'identEntidades.{_entryIndex}.obligaciones' });
+question(identRep, { key: 'ident.otraPendiente', type: 'text', label: 'Cuál acción pendiente', required: true });
+when('ident.otraPendiente', 'ident.pendientes', 'otra', 'INCLUDES');
 question(identRep, { key: 'ident.otraRuta', type: 'text', label: 'Otra información asociada a la Ruta', required: true });
 question(identRep, { key: 'ident.nuevaBarrera', type: 'boolean', label: '¿Se identifica alguna nueva barrera con relación a esta entidad?', required: true });
 const identBarreras = repeater(ident, 'identBarreras', 'Barreras nuevas de esta entidad', 'Barrera', { parentKey: 'identEntidades' });
@@ -512,3 +521,74 @@ console.log('options', options.length);
 console.log('conditions', conditions.length);
 console.log('bytes', fs.statSync(out).size);
 console.log('medidas', fs.statSync(addOut).size);
+
+function questionInsert(q) {
+    return '    (' + [sql(q.id), sql(q.formId), sql(q.sectionId), sql(q.repeaterId), sql(q.type), sql(q.description), q.required ? 'true' : 'false', sql(q.statePath), q.order].join(', ') + ')';
+}
+function conditionInsert(c) {
+    const trigger = byKey[c.triggerKey];
+    if (!trigger) throw new Error('trigger ' + c.triggerKey);
+    return '    (' + [sql(c.id), sql(c.targetType), sql(targetId(c)), sql(trigger.id), sql(c.statePath), sql(c.value), sql(c.op)].join(', ') + ')';
+}
+const alcanceKeys = {
+    'ident.municipio': true,
+    'ident.ciudad': true,
+    'ident.otraCompletada': true,
+    'ident.otraPendiente': true,
+    'seg.otraCompletada': true,
+};
+const alcanceConditions = conditions.filter(function (c) { return alcanceKeys[c.targetKey]; });
+const segOtra = byKey['seg.otraCompletada'];
+const identOtraC = byKey['ident.otraCompletada'];
+const identOtraP = byKey['ident.otraPendiente'];
+const identPend = byKey['ident.pendientes'];
+const identDepto = byKey['ident.depto'];
+const alcance = [];
+alcance.push('-- Agrega sede nacional, departamental, el texto de la acción libre');
+alcance.push('-- y el rótulo Vereda o zona. Sin borrar envíos.');
+alcance.push('-- Idempotente. Generado por scripts/gen_seguimiento_v4_seed.js. No editar a mano.');
+alcance.push('DO $$');
+alcance.push('BEGIN');
+alcance.push('  IF NOT EXISTS (');
+alcance.push('    SELECT 1 FROM salvia.form');
+alcance.push('     WHERE id = ' + sql(FORM_ID) + ' AND deleted_at IS NULL');
+alcance.push('  ) THEN');
+alcance.push('    RETURN;');
+alcance.push('  END IF;');
+alcance.push('');
+alcance.push('  UPDATE salvia.question');
+alcance.push('     SET state_options_path = ' + sql('identDepartamentos'));
+alcance.push('   WHERE id = ' + sql(identDepto.id) + ';');
+alcance.push('');
+alcance.push('  IF NOT EXISTS (SELECT 1 FROM salvia.question WHERE id = ' + sql(segOtra.id) + ') THEN');
+alcance.push('    UPDATE salvia.question');
+alcance.push('       SET "order" = "order" + 1');
+alcance.push('     WHERE repeater_group_id = ' + sql(repByKey.segEntidades.id));
+alcance.push('       AND "order" >= 2;');
+alcance.push('    INSERT INTO salvia.question (id, form_id, form_section_id, repeater_group_id, question_type, description, required, state_options_path, "order") VALUES');
+alcance.push(questionInsert(segOtra) + ';');
+alcance.push('  END IF;');
+alcance.push('');
+alcance.push('  IF NOT EXISTS (SELECT 1 FROM salvia.question WHERE id = ' + sql(identOtraC.id) + ') THEN');
+alcance.push('    UPDATE salvia.question');
+alcance.push('       SET "order" = "order" + 2');
+alcance.push('     WHERE repeater_group_id = ' + sql(repByKey.identEntidades.id));
+alcance.push('       AND "order" >= 10;');
+alcance.push('    UPDATE salvia.question SET "order" = 11 WHERE id = ' + sql(identPend.id) + ';');
+alcance.push('    INSERT INTO salvia.question (id, form_id, form_section_id, repeater_group_id, question_type, description, required, state_options_path, "order") VALUES');
+alcance.push([questionInsert(identOtraC), questionInsert(identOtraP)].join(',\n') + ';');
+alcance.push('  END IF;');
+alcance.push('');
+alcance.push('  UPDATE salvia.question');
+alcance.push('     SET description = ' + sql('Vereda o zona'));
+alcance.push('   WHERE id = ' + sql(byKey['ident.ciudad'].id));
+alcance.push('     AND description = ' + sql('Ciudad') + ';');
+alcance.push('');
+alcance.push('  INSERT INTO salvia.visibility_condition (id, target_type, target_id, trigger_question_id, trigger_state_path, trigger_value, operator) VALUES');
+alcance.push(alcanceConditions.map(conditionInsert).join(',\n'));
+alcance.push('  ON CONFLICT (id) DO NOTHING;');
+alcance.push('END $$;');
+alcance.push('');
+const alcanceOut = 'src/internal/seed/seguimiento_v4_alcance.sql';
+fs.writeFileSync(alcanceOut, alcance.join('\n'));
+console.log('alcance', fs.statSync(alcanceOut).size);

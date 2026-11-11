@@ -867,6 +867,7 @@ function checkVisibility(fs, submission, entryAnswers, item, formState) {
                 case 'includes':
                 case 'contains':           condFailed = !stateVal.includes(trigVal); break;
                 case 'not_contains':       condFailed = stateVal.includes(trigVal); break;
+                case 'not_equals':         condFailed = stateVal === trigVal; break;
                 default:                   condFailed = false;
             }
             if (condFailed) failedConditions.push({ ...cond });
@@ -881,6 +882,7 @@ function checkVisibility(fs, submission, entryAnswers, item, formState) {
                     case 'includes':
                     case 'contains':           condFailed = !answer.value.includes(trigVal); break;
                     case 'not_contains':       condFailed = answer.value.includes(trigVal); break;
+                    case 'not_equals':         condFailed = answer.value === trigVal; break;
                     default:                   condFailed = false;
                 }
             }
@@ -1854,6 +1856,25 @@ app.component('dinamic-form', {
                 // info banners no tienen respuesta — no crear clave en localAnswers
                 if (q.questionTypeId === 'info') continue;
                 newAnswers[this.answerKey(q.id, tempId)] = '';
+            }
+            if (parentEntryId && window.SeguimientoV4 && typeof SeguimientoV4.prefillNuevaBarrera === 'function') {
+                let parentIteration = 0;
+                const items = (this.currentSectionRender && this.currentSectionRender.formItems) || [];
+                for (const formItem of items) {
+                    if (formItem.type !== 'repeater') continue;
+                    const found = (formItem.entries || []).find(e => e.entry.id === parentEntryId);
+                    if (found) { parentIteration = found.entry.iteration || 0; break; }
+                }
+                const filled = SeguimientoV4.prefillNuevaBarrera({
+                    repeaterId: item.repeater.id,
+                    parentIteration,
+                    formState: this.formState,
+                    readParent: (questionId) => newAnswers[this.answerKey(questionId, parentEntryId)] || '',
+                }) || {};
+                Object.keys(filled).forEach((questionId) => {
+                    const key = this.answerKey(questionId, tempId);
+                    if (newAnswers[key] === '' && filled[questionId]) newAnswers[key] = String(filled[questionId]);
+                });
             }
             this.localAnswers = newAnswers;
 

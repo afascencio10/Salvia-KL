@@ -182,6 +182,18 @@ func main() {
 		log.Printf("[INFO] pregunta de riesgo inminente agregada al seguimiento V.4")
 	}
 
+	if creadas, err := seed.EnsureEntidadesGenericas(gormDB); err != nil {
+		log.Printf("[WARN] entidades genéricas por sector: %v", err)
+	} else if creadas > 0 {
+		log.Printf("[INFO] %d entidad(es) genérica(s) por sector creada(s)", creadas)
+	}
+
+	if aplicado, err := seed.EnsureSeguimientoV4Alcance(gormDB); err != nil {
+		log.Printf("[WARN] alcance de entidades del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] seguimiento V.4: sedes nacional y departamental y acción libre")
+	}
+
 	if creadas, err := seed.EnsureValidationTasks(gormDB); err != nil {
 		log.Printf("[WARN] reparación de tareas de validación de remisiones: %v", err)
 	} else if creadas > 0 {
@@ -312,6 +324,7 @@ func main() {
 		EntityObligationRepo:         entityObligationRepo,
 		EntityCaseObligationRepo:     entityCaseObligationRepo,
 		EntityCaseFollowUpRepo:       entityCaseFollowUpRepo,
+		OtraSede:                     service.NewGormOtraSede(gormDB),
 	})
 	caseDetailSvc := service.NewCaseDetailService(caseDetailRepo, gormDB)
 	caseInfoSvc := service.NewCaseInfoService(caseInfoRepo)
