@@ -154,7 +154,7 @@ func TestFormService_Update(t *testing.T) {
 	})
 }
 
-func TestFormService_OnEndFormSubmission_CaseClosure_Critical(t *testing.T) {
+func TestFormService_OnEndFormSubmission_CaseClosure_NoCreaOficio(t *testing.T) {
 	ctx := context.Background()
 
 	followUpRepo := new(MockFollowUpRepo)
@@ -184,27 +184,7 @@ func TestFormService_OnEndFormSubmission_CaseClosure_Critical(t *testing.T) {
 	answerRepo.On("FindDirectBySubmissionID", ctx, submissionID).Return(answers, nil)
 	caseRepo.On("UpdateStatus", ctx, "case-123", "cd").Return(nil)
 
-	entityLetterRepo.On("Create", ctx, mock.MatchedBy(func(el *models.EntityLetter) bool {
-		return el.CaseID == "case-123" &&
-			el.State == models.EntityLetterStatePorProyectar &&
-			el.Priority == "normal" &&
-			*el.AgentID == actorID &&
-			*el.RegisterBy == actorID
-	})).Run(func(args mock.Arguments) {
-		el := args.Get(1).(*models.EntityLetter)
-		el.ID = "letter-888"
-	}).Return(nil)
-
-	caseTaskRepo.On("Create", ctx, mock.MatchedBy(func(ct *models.CaseTask) bool {
-		return ct.CaseID == "case-123" &&
-			ct.Category == "Oficios" &&
-			ct.Type == "Escribir oficio" &&
-			ct.AssignedUserID == actorID &&
-			ct.Status == models.CaseTaskStatusToDo &&
-			*ct.FollowUpID == "fu-456" &&
-			*ct.EntityLetterID == "letter-888"
-	})).Return(nil)
-
+	// Sin expectativas de Create: el mock fallaría (panic) si se intentara crear oficio o tarea.
 	svc := service.NewFormService(service.FormServiceDeps{
 		FollowUpRepo:     followUpRepo,
 		AnswerRepo:       answerRepo,
@@ -219,8 +199,8 @@ func TestFormService_OnEndFormSubmission_CaseClosure_Critical(t *testing.T) {
 	followUpRepo.AssertExpectations(t)
 	answerRepo.AssertExpectations(t)
 	caseRepo.AssertExpectations(t)
-	entityLetterRepo.AssertExpectations(t)
-	caseTaskRepo.AssertExpectations(t)
+	entityLetterRepo.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
+	caseTaskRepo.AssertNotCalled(t, "Create", mock.Anything, mock.Anything)
 }
 
 // --- Mock FollowUpRepository ---

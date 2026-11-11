@@ -2944,40 +2944,46 @@ func (s *formService) processCaseClosureSubmission(ctx context.Context, submissi
 		return fmt.Errorf("processCaseClosureSubmission: cerrar seguimientos del caso: %w", err)
 	}
 
-	// 5.1 Crear Oficio (EntityLetter) y Tarea (CaseTask) si cumple condición crítica de cierre
-	motivo := answerMap[qMotivoCierre]
-	rutaVal := answerMap[qRutaAtencionPrevia]
-	if motivo == "perdida_contacto" && rutaVal == "false" {
-		letter := &models.EntityLetter{
-			CaseID:     fu.CaseID,
-			State:      models.EntityLetterStatePorProyectar, // "por_proyectar"
-			Priority:   "normal",
-			AgentID:    &actorID,
-			RegisterBy: &actorID,
-		}
-		if err := s.entityLetterRepo.Create(ctx, letter); err != nil {
-			log.Printf("[WARN] No se pudo crear EntityLetter de cierre obligatorio: %v", err)
-			return fmt.Errorf("crear entity_letter: %w", err)
-		}
-
-		task := &models.CaseTask{
-			Category:       "Oficios",
-			Type:           "Escribir oficio",
-			Description:    "Debido a que no se registran acciones previas y se ha perdido el contacto, el protocolo exige la activación de la ruta de emergencia al cierre. Se generará el oficio de cierre obligatorio para proteger el estado de la usuaria.",
-			AssignedUserID: actorID,
-			Status:         models.CaseTaskStatusToDo, // "ToDo"
-			CaseID:         fu.CaseID,
-			FollowUpID:     &fu.ID,
-			EntityLetterID: &letter.ID,
-			CreatedAt:      time.Now(),
-			UpdatedAt:      time.Now(),
-		}
-		if err := s.caseTaskRepo.Create(ctx, task); err != nil {
-			log.Printf("[WARN] No se pudo crear CaseTask de cierre obligatorio: %v", err)
-		} else {
-			log.Printf("[CaseTask] Creado oficio de cierre obligatorio exitosamente para caso %s", fu.CaseID)
-		}
-	}
+	// 5.1 DESACTIVADO: oficio de cierre obligatorio.
+	// Decisión de negocio: el oficio de cierre es discrecional del profesional, no una
+	// regla. Además la tarea "Escribir oficio" no tenía handler ni modal y quedaba
+	// colgada. Para reactivarlo: descomentar este bloque y revertir el test
+	// TestFormService_OnEndFormSubmission_CaseClosure_NoCreaOficio
+	// (form_service_test.go), que hoy exige que NO se cree el oficio ni la tarea.
+	//
+	// motivo := answerMap[qMotivoCierre]
+	// rutaVal := answerMap[qRutaAtencionPrevia]
+	// if motivo == "perdida_contacto" && rutaVal == "false" {
+	// 	letter := &models.EntityLetter{
+	// 		CaseID:     fu.CaseID,
+	// 		State:      models.EntityLetterStatePorProyectar, // "por_proyectar"
+	// 		Priority:   "normal",
+	// 		AgentID:    &actorID,
+	// 		RegisterBy: &actorID,
+	// 	}
+	// 	if err := s.entityLetterRepo.Create(ctx, letter); err != nil {
+	// 		log.Printf("[WARN] No se pudo crear EntityLetter de cierre obligatorio: %v", err)
+	// 		return fmt.Errorf("crear entity_letter: %w", err)
+	// 	}
+	//
+	// 	task := &models.CaseTask{
+	// 		Category:       "Oficios",
+	// 		Type:           "Escribir oficio",
+	// 		Description:    "Debido a que no se registran acciones previas y se ha perdido el contacto, el protocolo exige la activación de la ruta de emergencia al cierre. Se generará el oficio de cierre obligatorio para proteger el estado de la usuaria.",
+	// 		AssignedUserID: actorID,
+	// 		Status:         models.CaseTaskStatusToDo, // "ToDo"
+	// 		CaseID:         fu.CaseID,
+	// 		FollowUpID:     &fu.ID,
+	// 		EntityLetterID: &letter.ID,
+	// 		CreatedAt:      time.Now(),
+	// 		UpdatedAt:      time.Now(),
+	// 	}
+	// 	if err := s.caseTaskRepo.Create(ctx, task); err != nil {
+	// 		log.Printf("[WARN] No se pudo crear CaseTask de cierre obligatorio: %v", err)
+	// 	} else {
+	// 		log.Printf("[CaseTask] Creado oficio de cierre obligatorio exitosamente para caso %s", fu.CaseID)
+	// 	}
+	// }
 
 	// 6. Crear evento en el timeline
 	if s.caseTimelineRepo != nil {

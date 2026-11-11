@@ -5,6 +5,7 @@ import (
 	"bitsflow/internal/repository"
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"time"
 )
@@ -68,6 +69,11 @@ type EmergencyReferralDetail struct {
 	ChildrenNumber      *int   `json:"childrenNumber"`
 	ChildrenAges        string `json:"childrenAges"`
 	RequiresInterpreter bool   `json:"requiresInterpreter"`
+	// Caracterizacion es la última versión guardada de la entrevista (solo
+	// lectura); null si la remisión aún no tiene. CaracterizacionError avisa que
+	// existe pero no se pudo leer, sin tumbar el resto del detalle.
+	Caracterizacion      *CaracterizacionDetalle `json:"caracterizacion"`
+	CaracterizacionError string                  `json:"caracterizacionError,omitempty"`
 }
 
 // EmergencyReferralItem es una fila del listado.
@@ -128,12 +134,26 @@ type EmergencyMeasureReferralService interface {
 }
 
 type emergencyMeasureReferralService struct {
-	repo   repository.EmergencyMeasureReferralRepository
-	agents repository.AgentLightRepository
+	repo            repository.EmergencyMeasureReferralRepository
+	agents          repository.AgentLightRepository
+	caracterizacion CaracterizacionReader
 }
 
-func NewEmergencyMeasureReferralService(repo repository.EmergencyMeasureReferralRepository, agents repository.AgentLightRepository) EmergencyMeasureReferralService {
-	return &emergencyMeasureReferralService{repo: repo, agents: agents}
+// EmergencyReferralOption ajusta dependencias opcionales del servicio.
+type EmergencyReferralOption func(*emergencyMeasureReferralService)
+
+// WithCaracterizacionReader habilita el bloque "Entrevista de caracterización"
+// en el detalle de la remisión.
+func WithCaracterizacionReader(r CaracterizacionReader) EmergencyReferralOption {
+	return func(s *emergencyMeasureReferralService) { s.caracterizacion = r }
+}
+
+func NewEmergencyMeasureReferralService(repo repository.EmergencyMeasureReferralRepository, agents repository.AgentLightRepository, opts ...EmergencyReferralOption) EmergencyMeasureReferralService {
+	s := &emergencyMeasureReferralService{repo: repo, agents: agents}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func (s *emergencyMeasureReferralService) List(ctx context.Context, in EmergencyReferralListInput) (*EmergencyReferralListResponse, error) {
@@ -203,6 +223,17 @@ func (s *emergencyMeasureReferralService) Detail(ctx context.Context, vista, ses
 		ChildrenNumber:        row.ChildrenNumber,
 		ChildrenAges:          row.ChildrenAges,
 		RequiresInterpreter:   row.RequiresInterpreter,
+	}
+	// Solo se llega aquí si FindDetail ya validó el alcance de la vista; el bloque
+	// hereda el permiso get_remision_medida_detalle del endpoint.
+	if s.caracterizacion != nil {
+		c, err := s.caracterizacion.PorRemision(ctx, row.ID)
+		if err != nil {
+			log.Printf("[EmergencyReferral.Detail] WARN: no se pudo leer la caracterización de %s: %v", row.ID, err)
+			detail.CaracterizacionError = "No se pudo cargar la entrevista de caracterización."
+		} else {
+			detail.Caracterizacion = c
+		}
 	}
 	return detail, nil
 }

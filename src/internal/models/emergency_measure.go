@@ -25,7 +25,10 @@ type EmergencyMeasure struct {
 	ReferralID *string `gorm:"type:uuid;column:referral_id" json:"referralId,omitempty"`
 	// RiesgoInminente marca las medidas de una remisión que el seguimiento
 	// declaró de riesgo inminente. Las filas anteriores quedan en false.
-	RiesgoInminente bool           `gorm:"column:riesgo_inminente;not null;default:false" json:"riesgoInminente"`
+	RiesgoInminente bool `gorm:"column:riesgo_inminente;not null;default:false" json:"riesgoInminente"`
+	// ProgressPercent es el avance (0 a 100) que escriben am, cr, en y sv en la
+	// pestaña "Medidas de emergencia" del detalle de la remisión.
+	ProgressPercent int            `gorm:"column:progress_percent;not null;default:0" json:"progressPercent"`
 	CreatedAt       time.Time      `json:"createdAt"`
 	UpdatedAt       time.Time      `json:"updatedAt"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`

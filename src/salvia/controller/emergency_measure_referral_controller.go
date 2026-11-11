@@ -90,7 +90,7 @@ func (c *EmergencyMeasureReferralController) Detail(ctx *gin.Context) {
 		ctx.JSON(http.StatusForbidden, gin.H{"error": "este rol no tiene bandeja de medidas"})
 		return
 	}
-	item, err := c.svc.Detail(ctx.Request.Context(), vista, s.UserICode, ctx.Param("id"))
+	item, err := c.svc.Detail(ctx.Request.Context(), vista, referralScopeKey(s, vista), ctx.Param("id"))
 	if err != nil {
 		writeReferralErr(ctx, err)
 		return
@@ -177,6 +177,15 @@ func (c *EmergencyMeasureReferralController) Review(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, item)
+}
+
+// referralScopeKey es el segundo dato del recorte de scopeClause: el icode de
+// sesión, salvo en la vista del enlace (en), que se acota por su departamento.
+func referralScopeKey(s *utils.CommonSession, vista string) string {
+	if vista == salvia_config.VistaMedidasEnlace {
+		return strings.TrimSpace(s.AssignedDepartmentID)
+	}
+	return s.UserICode
 }
 
 func referralPage(raw string) int {

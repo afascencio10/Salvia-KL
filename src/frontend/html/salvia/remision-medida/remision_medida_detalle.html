@@ -64,6 +64,7 @@
             <div class="rmd-tabbar">
                 <button type="button" class="rmd-tab" :class="{ 'is-active': activeTab === 'info' }" @click="activeTab = 'info'">📋 Info Medida</button>
                 <button type="button" class="rmd-tab" :class="{ 'is-active': activeTab === 'tareas' }" @click="activeTab = 'tareas'">✅ Tareas</button>
+                <button type="button" class="rmd-tab" :class="{ 'is-active': activeTab === 'medidas' }" @click="abrirMedidas">🛟 Medidas de emergencia</button>
                 <button type="button" class="rmd-tab" :class="{ 'is-active': activeTab === 'timeline' }" @click="activeTab = 'timeline'">📊 Timeline</button>
             </div>
 
@@ -131,6 +132,39 @@
                         </div>
                     </article>
 
+                    <article class="rmd-panel rmd-carac">
+                        <h2>Entrevista de caracterización</h2>
+                        <p v-if="remision.caracterizacionError" class="rmd-error-inline">${ remision.caracterizacionError }</p>
+                        <p v-else-if="!remision.caracterizacion || !remision.caracterizacion.secciones || !remision.caracterizacion.secciones.length" class="rmd-muted">Sin caracterización registrada</p>
+                        <template v-else>
+                            <section v-for="(seccion, si) in remision.caracterizacion.secciones" :key="'cs' + si" class="rmd-carac-sec">
+                                <h3>${ seccion.nombre }</h3>
+                                <div class="rmd-grid">
+                                    <template v-for="(bloque, bi) in seccion.bloques" :key="'cb' + si + '-' + bi">
+                                        <div v-if="bloque.tipo === 'pregunta'" class="rmd-field" :class="{ 'rmd-span-2': valorLargo(bloque.valor) }">
+                                            <small>${ bloque.etiqueta }</small>
+                                            <p class="rmd-carac-valor">${ bloque.valor }</p>
+                                        </div>
+                                        <div v-else class="rmd-field rmd-span-2">
+                                            <small>${ bloque.etiqueta } (${ bloque.entradas.length })</small>
+                                            <ul class="rmd-carac-lista">
+                                                <li v-for="(entrada, ei) in bloque.entradas" :key="'ce' + si + '-' + bi + '-' + ei">
+                                                    <strong>${ entrada.titulo }</strong>
+                                                    <dl class="rmd-carac-dl">
+                                                        <div v-for="(resp, ri) in entrada.respuestas" :key="'cr' + ri">
+                                                            <dt>${ resp.etiqueta }</dt>
+                                                            <dd>${ resp.valor }</dd>
+                                                        </div>
+                                                    </dl>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </template>
+                                </div>
+                            </section>
+                        </template>
+                    </article>
+
                     <article v-if="puedeReasignar" class="rmd-panel">
                         <h2>Asignación</h2>
                         <div v-if="reasignarAbierto" class="rmd-assign">
@@ -148,6 +182,51 @@
 
                 <div v-if="activeTab === 'tareas'">
                     <case-tasks :case-id="remision.caseICode" :referral-id="remisionId" :user-id="currentUserId" :user-role="currentRole" @task-completed="refrescar"></case-tasks>
+                </div>
+
+                <div v-if="activeTab === 'medidas'" class="rmd-stack">
+                    <p v-if="medidasCargando" class="rmd-muted">Cargando medidas…</p>
+                    <p v-if="medidasError" class="rmd-error-inline">${ medidasError }</p>
+                    <p v-if="!medidasCargando && !medidasError && !medidas.length" class="rmd-muted">Esta remisión no tiene medidas registradas.</p>
+                    <article v-for="medida in medidas" :key="medida.id" class="rmd-panel rmd-med-card">
+                        <div class="rmd-med-head">
+                            <h2>${ medida.typeLabel }</h2>
+                            <span class="rmd-med-tag" :class="{ 'rmd-med-tag--riesgo': medida.origin === 'riesgo_inminente' }">Origen: ${ medida.originLabel }</span>
+                            <span class="rmd-med-tag" :class="{ 'rmd-med-tag--otorgada': medida.otorgada }">${ medida.statusLabel }</span>
+                        </div>
+
+                        <div class="rmd-med-progress">
+                            <div class="rmd-med-progress-label">${ medida.typeLabel }: ${ medida.progress } %</div>
+                            <div class="rmd-med-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="medida.progress" :aria-label="'Avance de ' + medida.typeLabel">
+                                <div class="rmd-med-bar-fill" :style="{ width: medida.progress + '%' }"></div>
+                            </div>
+                        </div>
+
+                        <div class="rmd-med-actions" v-if="!medida.otorgada && (medidasPermisos.editarAvance || (medidasPermisos.otorgar && medida.progress === 100))">
+                            <template v-if="medidasPermisos.editarAvance">
+                                <label :for="'av-' + medida.id" class="rmd-sub">Avance (0 a 100)</label>
+                                <input :id="'av-' + medida.id" type="number" min="0" max="100" step="1" class="rmd-med-input" v-model="avanceDraft[medida.id]" :placeholder="String(medida.progress)">
+                                <button type="button" class="rmd-btn" :disabled="medidaOcupada === medida.id" @click="guardarAvance(medida)">Guardar avance</button>
+                            </template>
+                            <button v-if="medidasPermisos.otorgar && medida.progress === 100" type="button" class="rmd-btn" :disabled="medidaOcupada === medida.id" @click="otorgarMedida(medida)">Marcar como otorgada</button>
+                        </div>
+                        <p v-if="medidaErrores[medida.id]" class="rmd-error-inline">${ medidaErrores[medida.id] }</p>
+
+                        <h3>Trazabilidad</h3>
+                        <ul class="rmd-med-traza">
+                            <li v-for="(ev, i) in medida.traza" :key="medida.id + '-' + i">
+                                <strong>${ ev.titulo }</strong>
+                                <small>${ formatearFecha(ev.fecha) }<span v-if="ev.actor"> · ${ ev.actor }</span><span v-if="ev.fuente === 'derivado'"> · dato del flujo</span></small>
+                                <p v-if="ev.detalle" class="rmd-med-detalle">${ ev.detalle }</p>
+                            </li>
+                        </ul>
+
+                        <div v-if="medidasPermisos.comentar" class="rmd-med-comment">
+                            <label :for="'cm-' + medida.id" class="rmd-sub">Agregar comentario (no se puede editar después)</label>
+                            <textarea :id="'cm-' + medida.id" maxlength="2000" v-model="comentarioDraft[medida.id]"></textarea>
+                            <div><button type="button" class="rmd-btn" :disabled="medidaOcupada === medida.id || !(comentarioDraft[medida.id] || '').trim()" @click="guardarComentario(medida)">Guardar comentario</button></div>
+                        </div>
+                    </article>
                 </div>
 
                 <div v-if="activeTab === 'timeline'">
@@ -183,6 +262,14 @@
                 reasignando: false,
                 cargandoAgentes: false,
                 agentes: [],
+                medidas: [],
+                medidasPermisos: { editarAvance: false, otorgar: false, comentar: false },
+                medidasCargando: false,
+                medidasError: '',
+                medidaOcupada: '',
+                medidaErrores: {},
+                avanceDraft: {},
+                comentarioDraft: {},
             };
         },
         computed: {
@@ -216,6 +303,9 @@
         methods: {
             inicial: function(nombre) {
                 return nombre ? nombre.charAt(0).toUpperCase() : '?';
+            },
+            valorLargo: function(valor) {
+                return !!valor && valor.length > 80;
             },
             claseRiesgo: function(nivel) {
                 if (nivel === 'Extremo' || nivel === 'Alto (feminicidio)' || nivel === 'Crítico') return 'rmd-badge--critico';
@@ -283,6 +373,75 @@
                         self.error = err.message || 'No se pudo cargar la remisión.';
                         self.cargando = false;
                     });
+            },
+            medidasUrl: function(sufijo) {
+                return '/api/v1/emergency-measure-referrals/' + encodeURIComponent(this.remisionId) + '/medidas' + (sufijo || '');
+            },
+            formatearFecha: function(valor) {
+                if (!valor) return '';
+                var d = new Date(valor);
+                return isNaN(d.getTime()) ? '' : d.toLocaleString('es-CO');
+            },
+            abrirMedidas: function() {
+                this.activeTab = 'medidas';
+                this.cargarMedidas();
+            },
+            cargarMedidas: function() {
+                var self = this;
+                this.medidasCargando = true;
+                this.medidasError = '';
+                return fetch(this.medidasUrl(), { credentials: 'same-origin' })
+                    .then(function(res) { return self.leerJSON(res); })
+                    .then(function(data) {
+                        self.medidas = data.items || [];
+                        self.medidasPermisos = data.permisos || { editarAvance: false, otorgar: false, comentar: false };
+                    })
+                    .catch(function(err) { self.medidasError = err.message || 'No se pudieron cargar las medidas.'; })
+                    .finally(function() { self.medidasCargando = false; });
+            },
+            // Envía una acción de la medida y refresca la pestaña y el detalle.
+            accionMedida: function(medida, sufijo, metodo, cuerpo) {
+                var self = this;
+                if (this.medidaOcupada) return;
+                this.medidaOcupada = medida.id;
+                this.medidaErrores[medida.id] = '';
+                var opts = { method: metodo, credentials: 'same-origin' };
+                if (cuerpo) {
+                    opts.headers = { 'Content-Type': 'application/json' };
+                    opts.body = JSON.stringify(cuerpo);
+                }
+                return fetch(this.medidasUrl('/' + encodeURIComponent(medida.id) + sufijo), opts)
+                    .then(function(res) { return self.leerJSON(res); })
+                    .then(function() { return self.cargarMedidas(); })
+                    .then(function() { return true; })
+                    .catch(function(err) {
+                        self.medidaErrores[medida.id] = err.message || 'No se pudo completar la acción.';
+                        return false;
+                    })
+                    .finally(function() { self.medidaOcupada = ''; });
+            },
+            guardarAvance: function(medida) {
+                var raw = this.avanceDraft[medida.id];
+                var n = Number(raw);
+                if (raw === undefined || raw === null || String(raw).trim() === '' || !Number.isInteger(n) || n < 0 || n > 100) {
+                    this.medidaErrores[medida.id] = 'El avance debe ser un entero entre 0 y 100.';
+                    return;
+                }
+                var self = this;
+                this.accionMedida(medida, '/avance', 'PUT', { percent: n }).then(function(ok) {
+                    if (ok) self.avanceDraft[medida.id] = '';
+                });
+            },
+            otorgarMedida: function(medida) {
+                this.accionMedida(medida, '/otorgar', 'POST', null);
+            },
+            guardarComentario: function(medida) {
+                var texto = (this.comentarioDraft[medida.id] || '').trim();
+                if (!texto) return;
+                var self = this;
+                this.accionMedida(medida, '/comentarios', 'POST', { text: texto }).then(function(ok) {
+                    if (ok) self.comentarioDraft[medida.id] = '';
+                });
             },
             abrirReasignar: function() {
                 var self = this;

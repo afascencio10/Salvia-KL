@@ -28,6 +28,11 @@ type EmergencyMeasureReferral struct {
 	CreatedAt            time.Time      `json:"createdAt"`
 	UpdatedAt            time.Time      `json:"updatedAt"`
 	DeletedAt            gorm.DeletedAt `gorm:"index" json:"-"`
+
+	// CharacterizationSubmissionID es el salvia.form_submission de la entrevista
+	// de caracterización de esta remisión. Lo escribe el init de la entrevista y
+	// el cierre con resultado caracterizado; AutoMigrate crea la columna.
+	CharacterizationSubmissionID *string `gorm:"type:varchar(36);column:characterization_submission_id;index" json:"characterizationSubmissionId,omitempty"`
 }
 
 func (EmergencyMeasureReferral) TableName() string { return "salvia.emergency_measure_referral" }

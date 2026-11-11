@@ -709,6 +709,30 @@ func scopeClause(vista, agentICode string) (string, []interface{}) {
 		return "AND r.assigned_agent_id = ? AND r.status IN ?", []interface{}{agentICode, models.EmergencyReferralStatusesAgente()}
 	case "remitente":
 		return "AND BTRIM(r.submitted_by::text) = ?", []interface{}{agentICode}
+	case "enlace":
+		// Enlace Territorial (en). Aquí agentICode lleva el departamento asignado
+		// del enlace en sesión (AssignedDepartmentID), no un icode. La remisión
+		// entra si tiene una tarea gestionar_territorio (cualquier estado) y el
+		// caso es de ese departamento (mismo criterio que las barreras del enlace:
+		// town -> city.department_id). Sin departamento no ve ninguna. La cláusula
+		// no depende de los joins del listado.
+		if strings.TrimSpace(agentICode) == "" {
+			return "AND 1 = 0", nil
+		}
+		return `AND EXISTS (
+			SELECT 1 FROM salvia.case_task gt
+			 WHERE gt.emergency_measure_referral_id = r.id
+			   AND gt.type = ?
+			   AND gt.deleted_at IS NULL
+		)
+		AND EXISTS (
+			SELECT 1
+			  FROM salvia.victim_case vcd
+			  JOIN security.town td ON td.town_code = vcd.victim_case_victim_town_code
+			  JOIN security.city cd ON cd.city_id = td.city_id
+			 WHERE vcd.victim_case_i_code = BTRIM(r.case_id::text)
+			   AND cd.department_id::text = ?
+		)`, []interface{}{models.CaseTaskTypeGestionarTerritorio, strings.TrimSpace(agentICode)}
 	default:
 		return "", nil
 	}

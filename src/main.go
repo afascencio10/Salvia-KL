@@ -108,6 +108,7 @@ func main() {
 		&models.FollowUpV2{},
 		&models.EmergencyMeasureReferral{},
 		&models.EmergencyMeasure{},
+		&models.EmergencyMeasureEvent{},
 		&models.Dupla{},
 		&models.PsychosocialSupport{},
 		&models.TeamContact{},
@@ -397,6 +398,7 @@ func main() {
 		MechanismRepo:    articulatingMechanismRepo,
 		MechanismSvc:     articulatingMechanismSvc,
 		DB:               gormDB,
+		FormSvc:          formSvc,
 	})
 	caseTaskCtrl := salvia_ctrl.NewCaseTaskController(caseTaskSvc)
 
@@ -408,8 +410,11 @@ func main() {
 	agentsSearchCtrl := salvia_ctrl.NewAgentsSearchController(agentsSearchSvc)
 	psychosocialSupportManualCtrl := salvia_ctrl.NewPsychosocialSupportGinController(psychosocialSupportSvc, victimCaseLightRepo, caseTaskRepo)
 	psychosocialListCtrl := salvia_ctrl.NewPsychosocialListController(psychosocialListSvc)
-	referralSvc := service.NewEmergencyMeasureReferralService(referralRepo, agentLightRepo)
+	referralSvc := service.NewEmergencyMeasureReferralService(referralRepo, agentLightRepo,
+		service.WithCaracterizacionReader(service.NewCaracterizacionReader(gormDB, formSvc)))
 	referralCtrl := salvia_ctrl.NewEmergencyMeasureReferralController(referralSvc)
+	measureTrackingCtrl := salvia_ctrl.NewEmergencyMeasureTrackingController(
+		service.NewEmergencyMeasureTrackingService(referralRepo, repository.NewEmergencyMeasureTrackingRepository(gormDB)))
 	psychosocialDetailCtrl := salvia_ctrl.NewPsychosocialDetailController(gormDB)
 	psychosocialReassignCtrl := salvia_ctrl.NewPsychosocialReassignController(psychosocialReassignSvc)
 	duplaAdminCtrl := salvia_ctrl.NewDuplaAdminController(duplaAdminSvc)
@@ -477,6 +482,7 @@ func main() {
 	psychosocialSupportManualCtrl.RegisterRoutes(api)
 	psychosocialListCtrl.RegisterRoutes(api)
 	referralCtrl.RegisterRoutes(api)
+	measureTrackingCtrl.RegisterRoutes(api)
 	psychosocialDetailCtrl.RegisterRoutes(api)
 	psychosocialReassignCtrl.RegisterRoutes(api)
 	duplaAdminCtrl.RegisterRoutes(api)

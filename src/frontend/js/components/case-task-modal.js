@@ -452,7 +452,8 @@
 
         /* Entrevista de caracterización (rol am) ───────────────────────────── */
         /* El modal se agranda en el paso 3 (entrevista completa). */
-        .ctm-modal.ctm-caracterizacion-grande { max-width: 680px; }
+        /* Ocupa casi toda la pantalla para que el formulario dinámico sea cómodo de diligenciar. */
+        .ctm-modal.ctm-caracterizacion-grande { max-width: min(1200px, 95vw); max-height: 95vh; }
         /* Línea verde de contacto efectivo confirmado. */
         .ctm-car-contacto {
             display: flex; align-items: center; gap: 8px;
