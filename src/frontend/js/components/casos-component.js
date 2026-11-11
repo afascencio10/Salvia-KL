@@ -653,7 +653,7 @@
                 params.set('chip_filter', 'casos_nuevos');
             }
 
-            var dropdownParamKeys = ['riesgo', 'equipo', 'seguimientos_ejecutados', 'estado_caso', 'barreras_activas', 'estado_reporte', 'sin_asignar'];
+            var dropdownParamKeys = ['riesgo', 'equipo', 'seguimientos_ejecutados', 'estado_caso', 'barreras_activas', 'estado_reporte', 'sin_asignar', 'agente_inactivo'];
             dropdownParamKeys.forEach(function(dk) {
                 var val = self.activeDropdowns[dk];
                 if (!val) {
@@ -1151,8 +1151,9 @@
             self.autocompleteError[key] = false;
 
             var params = new URLSearchParams({
-                q:     queryText,
-                limit: '10',
+                q:               queryText,
+                limit:           '10',
+                includeInactive: '1',
             });
 
             fetch('/api/v1/agents/search?' + params.toString())
@@ -1171,6 +1172,7 @@
                             return {
                                 value: a.icode,
                                 label: ((a.names || '') + ' ' + (a.lastNames || '')).trim(),
+                                inactive: !!a.inactive,
                             };
                         });
                     }
@@ -1249,6 +1251,7 @@
             this.autocompleteSelected[key] = {
                 value: opt.value,
                 label: opt.label,
+                inactive: !!opt.inactive,
             };
             this.autocompleteText[key] = '';
             this.autocompleteError[key] = false;

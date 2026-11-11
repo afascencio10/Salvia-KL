@@ -28,7 +28,8 @@ type CasesListFilters struct {
 	FilterSeguimientosEjecutados      string // filter_seguimientos_ejecutados (E-12)
 	FilterEstadoCaso                  string // filter_estado_caso (E-13)
 	FilterBarrerasActivas             string // filter_barreras_activas (E-16)
-	FilterSinAsignar                  string // filter_sin_asignar=si: sin agente o agente de seguimiento inactivo
+	FilterSinAsignar                  string // filter_sin_asignar=si: agent_id nulo o vacío
+	FilterAgenteInactivo              string // filter_agente_inactivo=si: agente de seguimiento inactivo
 	FilterFechaRegistroDesde          string // filter_fecha_registro_desde (E-17)
 	FilterFechaRegistroHasta          string // filter_fecha_registro_hasta (E-17)
 	FilterFechaUltimoSeguimientoDesde string // filter_fecha_ultimo_seguimiento_desde (E-17)
@@ -431,9 +432,17 @@ func buildCasesListWhere(filters CasesListFilters) (string, []interface{}) {
 	clauses, args = appendCalendarRange(clauses, args, registrationDateExpr, filters.FilterFechaRegistroDesde, filters.FilterFechaRegistroHasta)
 	clauses, args = appendCalendarRange(clauses, args, lastExecutedFollowUpDateExpr, filters.FilterFechaUltimoSeguimientoDesde, filters.FilterFechaUltimoSeguimientoHasta)
 
-	// Mismo criterio que la fila Casos sin asignar del reporte de agentes.
-	if strings.TrimSpace(filters.FilterSinAsignar) == "si" {
+	// Casos sin agente y casos de un agente de seguimiento inactivo.
+	// Si los dos filtros están activos, se unen con OR.
+	withoutAgent := strings.TrimSpace(filters.FilterSinAsignar) == "si"
+	inactiveAgent := strings.TrimSpace(filters.FilterAgenteInactivo) == "si"
+	switch {
+	case withoutAgent && inactiveAgent:
 		clauses = append(clauses, agentReportUnassignedPredicate)
+	case withoutAgent:
+		clauses = append(clauses, caseWithoutAgentPredicate)
+	case inactiveAgent:
+		clauses = append(clauses, caseInactiveFollowUpAgentPredicate)
 	}
 
 	// E-16: casos con al menos una barrera en el status indicado (p. ej. OPEN)

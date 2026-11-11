@@ -14,6 +14,7 @@ type AgentSearchItem struct {
 	Names     string `json:"names"`
 	LastNames string `json:"lastNames"`
 	Team      string `json:"team"`
+	Inactive  bool   `json:"inactive"`
 }
 
 // AgentsSearchResponse respuesta JSON del autocomplete de persona asignada.
@@ -38,7 +39,7 @@ type AgentsPsicosocialSearchResponse struct {
 
 // AgentsSearchService contrato de búsqueda de agentes para casos-component.
 type AgentsSearchService interface {
-	Search(ctx context.Context, query string, limit int) (AgentsSearchResponse, error)
+	Search(ctx context.Context, query string, limit int, includeInactive bool) (AgentsSearchResponse, error)
 	SearchPsicosocial(ctx context.Context, query string, limit int) (AgentsPsicosocialSearchResponse, error)
 	ListByRole(ctx context.Context, roleCode string) (AgentsSearchResponse, error)
 }
@@ -51,13 +52,13 @@ func NewAgentsSearchService(repo repository.AgentLightRepository) AgentsSearchSe
 	return &agentsSearchService{repo: repo}
 }
 
-func (s *agentsSearchService) Search(ctx context.Context, query string, limit int) (AgentsSearchResponse, error) {
+func (s *agentsSearchService) Search(ctx context.Context, query string, limit int, includeInactive bool) (AgentsSearchResponse, error) {
 	query = strings.TrimSpace(query)
 	if len(query) < agentsSearchMinQueryLen {
 		return AgentsSearchResponse{Agents: []AgentSearchItem{}}, nil
 	}
 
-	rows, err := s.repo.SearchByName(ctx, query, limit)
+	rows, err := s.repo.SearchByName(ctx, query, limit, includeInactive)
 	if err != nil {
 		return AgentsSearchResponse{}, err
 	}
@@ -69,6 +70,7 @@ func (s *agentsSearchService) Search(ctx context.Context, query string, limit in
 			Names:     row.Names,
 			LastNames: row.LastNames,
 			Team:      row.Team,
+			Inactive:  strings.TrimSpace(row.Status) != "" && strings.TrimSpace(row.Status) != "e",
 		}
 	}
 

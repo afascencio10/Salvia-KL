@@ -140,23 +140,31 @@
                     return this.casosAvailableFilters;
                 }
                 var filters = this.casosAvailableFilters.slice();
-                var extra = {
-                    key: 'sin_asignar',
-                    type: 'dropdown',
-                    label: 'Casos sin asignar',
-                    options: [{ value: 'si', label: 'Sin asignar' }],
-                };
+                var extra = [
+                    {
+                        key: 'sin_asignar',
+                        type: 'dropdown',
+                        label: 'Casos sin asignar',
+                        options: [{ value: 'si', label: 'Sin agente' }],
+                    },
+                    {
+                        key: 'agente_inactivo',
+                        type: 'dropdown',
+                        label: 'Agente inactivo',
+                        options: [{ value: 'si', label: 'Inactivo' }],
+                    },
+                ];
                 var index = -1;
                 for (var i = 0; i < filters.length; i++) {
-                    if (filters[i].key === 'persona_asignada') {
+                    if (filters[i].key === 'fecha_ultimo_seguimiento') {
                         index = i;
                         break;
                     }
                 }
                 if (index < 0) {
-                    filters.push(extra);
+                    filters = filters.concat(extra);
                 } else {
-                    filters.splice(index + 1, 0, extra);
+                    filters.splice.apply(filters, [index + 1, 0].concat(extra));
                 }
                 return filters;
             },

@@ -1,3 +1,7 @@
+## 2026-11-11 — Lista de casos: inactivos y dos filtros de asignación
+
+Persona asignada también encuentra agentes inactivos y los marca con la etiqueta Inactivo. Los activos siguen primero. Casos sin asignar y Agente inactivo son dos desplegables: el primero deja los casos sin agente y el segundo los de un agente de seguimiento inactivo. Si los dos están activos, el listado une los grupos.
+
 ## 2026-11-10 — Lista de casos: filtro Casos sin asignar
 
 El supervisor ve el desplegable Casos sin asignar. La opción Sin asignar deja los casos sin agente y los asignados a un agente de seguimiento inactivo, el mismo criterio del reporte de agentes. Se combina con los demás filtros y la descarga de decisiones lo respeta. Otros roles no ven el filtro y el listado ignora el parámetro.

@@ -47,11 +47,17 @@ list_cases  (.salvia-main > .container)
 `canDescargarReporte` = rol `sv` o `ad`.  
 `canGestionarDecisiones` = rol `sv`.
 
-## Casos sin asignar (solo supervisor)
+## Asignación (solo supervisor)
 
-El desplegable **Casos sin asignar** aparece junto a Persona asignada cuando el rol es `sv`. Mis casos y los demás roles no lo ven. La opción **Sin asignar** envía `filter_sin_asignar=si` y se combina con el resto de filtros. Sin esa opción, el listado no acota por asignación.
+Después de Fecha último seguimiento, el rol `sv` ve dos desplegables. Mis casos y los demás roles no los ven.
 
-Entra un caso cuando `agent_id` es nulo o está vacío, o cuando ese id es un usuario con rol `ro` y `general_user_status` distinto de `e`. Es el mismo criterio de la fila Casos sin asignar del reporte de agentes. Un caso asignado a otro rol no entra. `GET /api/v1/cases/list` descarta el parámetro si la sesión no es `sv`. La descarga de decisiones lo conserva, porque esa ruta ya exige `sv`.
+Persona asignada busca también agentes inactivos de los mismos equipos. El nombre lleva la etiqueta **Inactivo**. Los activos no llevan marca y aparecen primero.
+
+**Casos sin asignar**, opción Sin agente, envía `filter_sin_asignar=si`. Entra el caso si `agent_id` es nulo o está vacío.
+
+**Agente inactivo**, opción Inactivo, envía `filter_agente_inactivo=si`. Entra el caso si `agent_id` es un usuario con rol `ro` y `general_user_status` distinto de `e`. Un caso asignado a otro rol no entra.
+
+Si los dos están en Sí, el listado une las condiciones con OR. Cada uno por separado acota solo su grupo. El reporte de agentes sigue sumando los dos grupos en una sola fila. `GET /api/v1/cases/list` descarta ambos parámetros si la sesión no es `sv`. La descarga de decisiones los conserva, porque esa ruta ya exige `sv`.
 
 ## Decisiones de casos (solo supervisor)
 

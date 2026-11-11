@@ -7,4 +7,5 @@ type AgentLight struct {
 	Names     string `json:"names" gorm:"column:general_user_profile_names"`
 	LastNames string `json:"last_names" gorm:"column:general_user_profile_last_names"`
 	Team      string `json:"team" gorm:"column:general_user_team"`
+	Status    string `json:"-" gorm:"column:general_user_status"`
 }

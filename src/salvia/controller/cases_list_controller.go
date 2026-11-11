@@ -25,7 +25,7 @@ func NewCasesListController(svc service.CasesListService) *CasesListController {
 //
 //	GET /api/v1/cases/list?filter_key=&filter_value=&chip_filter=
 //	    &filter_riesgo=&filter_equipo=&filter_seguimientos_ejecutados=&filter_estado_caso=
-//	    &filter_barreras_activas=&filter_sin_asignar=
+//	    &filter_barreras_activas=&filter_sin_asignar=&filter_agente_inactivo=
 //	    &dropdown_filter_key=&dropdown_filter_value=
 //	    &filter_fecha_registro_desde=&filter_fecha_registro_hasta=
 //	    &filter_fecha_ultimo_seguimiento_desde=&filter_fecha_ultimo_seguimiento_hasta=
@@ -49,6 +49,7 @@ func (c *CasesListController) List(ctx *gin.Context) {
 	}
 	if s == nil || s.CurrentRole != "sv" {
 		input.FilterSinAsignar = ""
+		input.FilterAgenteInactivo = ""
 	}
 
 	result, err := c.svc.List(ctx.Request.Context(), input)

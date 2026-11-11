@@ -415,12 +415,28 @@
 }
 
 .cc-autocomplete-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     padding: 8px 12px;
     font-size: 0.82rem;
     color: #333;
     cursor: pointer;
     transition: background 0.12s;
     border-bottom: 1px solid #f5f3ff;
+}
+
+.cc-agent-inactive {
+    flex-shrink: 0;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #9a3412;
+    background: #ffedd5;
+    border-radius: 999px;
+    padding: 1px 6px;
 }
 
 .cc-autocomplete-item:last-child {
