@@ -191,6 +191,8 @@ type FormServiceDeps struct {
 	// OtraSede crea o reutiliza la sede de «Otra ¿cuál?». Nil: esa opción no
 	// crea entity_case.
 	OtraSede OtraSedeResolver
+	// EntityUsers cuenta los usuarios de la sede. Nil: Mi Salvia no se valida.
+	EntityUsers EntityUserCounter
 }
 
 type formService struct {
@@ -229,6 +231,7 @@ type formService struct {
 	entityCaseObligationRepo     repository.EntityCaseObligationRepository
 	entityCaseFollowUpRepo       repository.EntityCaseFollowUpRepository
 	otraSede                     OtraSedeResolver
+	entityUsers                  EntityUserCounter
 }
 
 func NewFormService(deps FormServiceDeps) FormService {
@@ -268,6 +271,7 @@ func NewFormService(deps FormServiceDeps) FormService {
 		entityCaseObligationRepo:     deps.EntityCaseObligationRepo,
 		entityCaseFollowUpRepo:       deps.EntityCaseFollowUpRepo,
 		otraSede:                     deps.OtraSede,
+		entityUsers:                  deps.EntityUsers,
 	}
 }
 

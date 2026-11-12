@@ -175,8 +175,10 @@ Canales del V.4, los mismos en identificación, seguimiento y conclusión. `ning
 | `notificacion` Notificación SALVIA | `entity_letter` `por_proyectar` y `case_task` Entidades · `proyectar_oficio` · «Proyectar oficio de activación de ruta» |
 | `articulacion` Articulación institucional telefónica o por mensajería | `case_task` Entidades · `gestion_llamada` · «Articulación institucional telefónica o por mensajería» |
 | `denuncia` Denuncia fácil | `case_task` Entidades · `gestion_llamada` · «Denuncia fácil» |
-| `misalvia` Mi Salvia | `case_task` Entidades · `solicitud_entidad`. Las pendientes de esa entidad no se escriben todavía: van en el checklist de la tarea |
+| `misalvia` Mi Salvia | Solo si esa sede tiene exactamente un usuario. Entonces `case_task` Entidades · `solicitud_entidad`, y las pendientes van en el checklist de la tarea. Con cero o con más de uno no se crea la tarea: las pendientes se escriben como pendientes y el resto de canales de la fila sí corre |
 | `ninguna` | Nada |
+
+Mi Salvia cuenta los usuarios de `security.general_user` con `entity_branch_id` de esa sede. En el formulario, la opción no se agrega y aparece el aviso «Mi Salvia requiere que la sede tenga exactamente un usuario. Esta entidad no lo tiene.» «Otra» todavía no tiene sede, así que tampoco se puede marcar. Si un borrador ya trae `misalvia` y al completar el conteo no es uno, esa tarea no se crea y las pendientes no se pierden.
 
 ### Entidad que no está registrada
 

@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // seguimientoV4ID reproduce id() de scripts/gen_seguimiento_v4_seed.js:
@@ -312,7 +314,7 @@ func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2,
 			}
 			entityCaseID = s.v4EnsureEntityCase(ctx, fu.CaseID, branch, objetivo, radicado, actorID)
 			if entityCaseID != "" {
-				canales := entry.answers[v4Key("q:ident.canales")]
+				canales := s.v4CanalesEfectivos(ctx, branch, entry.answers[v4Key("q:ident.canales")])
 				deferirPendientes := v4BothYes(entry.answers, acuerdo, debida) && canalIncluye(canales, "misalvia")
 				s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.completadas")], models.EntityCaseObligationStatusCompletada, entry.answers[v4Key("q:ident.otraCompletada")])
 				if !deferirPendientes {
@@ -383,7 +385,7 @@ func (s *formService) v4SeguimientoEntidad(ctx context.Context, fu *models.Follo
 	activa := v4BothYes(answers, acuerdoKey, debidaKey)
 	canales := ""
 	if activa {
-		canales = strings.TrimSpace(answers[v4Key("q:seg.canales")])
+		canales = s.v4CanalesEfectivos(ctx, branch, answers[v4Key("q:seg.canales")])
 	}
 	if s.entityCaseFollowUpRepo != nil {
 		row := &models.EntityCaseFollowUp{
@@ -535,6 +537,56 @@ func (s *formService) v4AddCustomObligation(ctx context.Context, entityCaseID, f
 	if err := s.entityCaseObligationRepo.Create(ctx, eco); err != nil {
 		v4Warn("no se pudo crear la obligación libre de %s: %v", entityCaseID, err)
 	}
+}
+
+// EntityUserCounter cuenta los usuarios de Mi Salvia de una sede.
+// Exactamente uno permite crear la tarea solicitud_entidad.
+type EntityUserCounter interface {
+	CountByBranch(ctx context.Context, branchID int64) (int64, error)
+}
+
+type gormEntityUsers struct {
+	db *gorm.DB
+}
+
+func NewGormEntityUsers(db *gorm.DB) EntityUserCounter {
+	return &gormEntityUsers{db: db}
+}
+
+func (g *gormEntityUsers) CountByBranch(ctx context.Context, branchID int64) (int64, error) {
+	var n int64
+	err := g.db.WithContext(ctx).Raw(
+		`SELECT COUNT(*) FROM security.general_user WHERE entity_branch_id = ?`, branchID,
+	).Scan(&n).Error
+	if err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// v4CanalesEfectivos quita misalvia cuando la sede no tiene exactamente un
+// usuario. El resto de canales sigue. Sin contador no se valida: los tests
+// que no lo instalan conservan el comportamiento anterior.
+func (s *formService) v4CanalesEfectivos(ctx context.Context, branch int64, canales string) string {
+	if s.entityUsers == nil || !canalIncluye(canales, "misalvia") {
+		return canales
+	}
+	n, err := s.entityUsers.CountByBranch(ctx, branch)
+	if err != nil {
+		v4Warn("no se pudo contar los usuarios de la sede %d: %v", branch, err)
+		n = 0
+	}
+	if n == 1 {
+		return canales
+	}
+	v4Warn("Mi Salvia omitida: la sede %d tiene %d usuarios", branch, n)
+	var kept []string
+	for _, canal := range splitCSVValues(canales) {
+		if canal != "misalvia" {
+			kept = append(kept, canal)
+		}
+	}
+	return strings.Join(kept, ",")
 }
 
 func (s *formService) v4ProcesarCanales(ctx context.Context, caseID string, followUpID *string, actorID, entityCaseID string, branch int64, canalRaw string, checklist []solicitudChecklistItem) {
@@ -928,7 +980,7 @@ func (s *formService) v4ProcessConclusion(ctx context.Context, fu *models.Follow
 		return
 	}
 	entityCaseID := s.v4EnsureEntityCase(ctx, fu.CaseID, branch, nil, nil, actorID)
-	canales := direct[v4Key("q:con.canales")]
+	canales := s.v4CanalesEfectivos(ctx, branch, direct[v4Key("q:con.canales")])
 	var checklist []solicitudChecklistItem
 	if canalIncluye(canales, "misalvia") {
 		checklist = []solicitudChecklistItem{}

@@ -1435,6 +1435,7 @@ app.component('dinamic-form', {
                 }
             }
             this.localAnswers = map;
+            this._revisarMiSalviaEnSeccion();
         },
 
         // Limpia un valor guardado que ya no existe en las opciones actuales de la pregunta.
@@ -1528,9 +1529,124 @@ app.component('dinamic-form', {
             // 5. Emitir respuestas actuales al padre
             console.log('[onAnswer] emitiendo answers-updated | questionId:', questionId, '| value:', value, '| entryId:', entryId);
             this._emitAnswersUpdated();
+            this._revisarMiSalviaDeEntidad(questionId, entryId);
+        },
+
+        _esFormularioV4() {
+            return this.formId === 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f' && !!window.SeguimientoV4;
+        },
+        _entryIteration(entryId) {
+            if (!entryId || !this.currentSectionRender) return 1;
+            const walk = (entries) => {
+                for (const ed of entries || []) {
+                    if (ed.entry && ed.entry.id === entryId) return ed.entry.iteration || 1;
+                    for (const child of ed.childRepeaters || []) {
+                        const found = walk(child.entries);
+                        if (found) return found;
+                    }
+                }
+                return 0;
+            };
+            for (const item of this.currentSectionRender.formItems || []) {
+                if (item.type !== 'repeater') continue;
+                const found = walk(item.entries);
+                if (found) return found;
+            }
+            return 1;
+        },
+        _avisarMiSalvia(questionId, entryId) {
+            const key = this.answerKey(questionId, entryId);
+            this.questionErrors = { ...this.questionErrors, [key]: window.SeguimientoV4.avisoMiSalvia };
+        },
+        _quitarAvisoMiSalvia(questionId, entryId) {
+            const key = this.answerKey(questionId, entryId);
+            if (this.questionErrors[key] !== window.SeguimientoV4.avisoMiSalvia) return;
+            const errors = { ...this.questionErrors };
+            delete errors[key];
+            this.questionErrors = errors;
+        },
+        _quitarMiSalvia(questionId, entryId) {
+            const actual = this.getLocalAnswer(questionId, entryId);
+            const kept = actual.split(',').map(v => v.trim()).filter(v => v && v !== 'misalvia');
+            if (kept.join(',') === actual) return;
+            this.setLocalAnswer(questionId, kept.join(','), entryId);
+            this._avisarMiSalvia(questionId, entryId);
+            this._emitAnswersUpdated();
+        },
+        _revisarMiSalvia(questionId, entryId, iteration) {
+            if (!this._esFormularioV4() || !window.SeguimientoV4.esCanalMiSalvia(questionId)) return;
+            if (!this.isMultipleSelected(questionId, 'misalvia', entryId)) return;
+            const branch = window.SeguimientoV4.sedeDeCanal(
+                this.formState,
+                questionId,
+                (qid) => this.getLocalAnswer(qid, entryId),
+                iteration,
+            );
+            window.SeguimientoV4.puedeMiSalvia(branch).then((ok) => {
+                if (!this.isMultipleSelected(questionId, 'misalvia', entryId)) return;
+                if (ok) {
+                    this._quitarAvisoMiSalvia(questionId, entryId);
+                    return;
+                }
+                this._quitarMiSalvia(questionId, entryId);
+            });
+        },
+        _revisarMiSalviaDeEntidad(questionId, entryId) {
+            if (!this._esFormularioV4()) return;
+            const canalId = window.SeguimientoV4.canalDeEntidad(questionId);
+            if (!canalId) return;
+            if (!this.isMultipleSelected(canalId, 'misalvia', entryId)) {
+                this._quitarAvisoMiSalvia(canalId, entryId);
+                return;
+            }
+            this._revisarMiSalvia(canalId, entryId, this._entryIteration(entryId));
+        },
+        _revisarMiSalviaEnSeccion() {
+            if (!this._esFormularioV4() || !this.currentSectionRender) return;
+            const visit = (entryData) => {
+                for (const q of entryData.questions || []) {
+                    this._revisarMiSalvia(q.question.id, entryData.entry.id, entryData.entry.iteration || 1);
+                }
+            };
+            for (const item of this.currentSectionRender.formItems || []) {
+                if (item.type === 'question') {
+                    this._revisarMiSalvia(item.question.id, null, 1);
+                } else {
+                    for (const e of item.entries || []) {
+                        visit(e);
+                        for (const child of e.childRepeaters || []) {
+                            for (const ce of child.entries || []) visit(ce);
+                        }
+                    }
+                }
+            }
         },
 
         onToggleMultipleAnswer(questionId, optionValue, entryId = null) {
+            const agregandoMiSalvia = optionValue === 'misalvia'
+                && !this.isMultipleSelected(questionId, optionValue, entryId)
+                && this._esFormularioV4()
+                && window.SeguimientoV4.esCanalMiSalvia(questionId);
+            if (agregandoMiSalvia) {
+                const iteration = this._entryIteration(entryId);
+                const branch = window.SeguimientoV4.sedeDeCanal(
+                    this.formState,
+                    questionId,
+                    (qid) => this.getLocalAnswer(qid, entryId),
+                    iteration,
+                );
+                window.SeguimientoV4.puedeMiSalvia(branch).then((ok) => {
+                    if (this.isMultipleSelected(questionId, 'misalvia', entryId)) return;
+                    if (!ok) {
+                        this._avisarMiSalvia(questionId, entryId);
+                        return;
+                    }
+                    this._quitarAvisoMiSalvia(questionId, entryId);
+                    this.toggleMultipleAnswer(questionId, optionValue, entryId);
+                    this.onAnswer(questionId, this.getLocalAnswer(questionId, entryId), entryId);
+                });
+                return;
+            }
             this.toggleMultipleAnswer(questionId, optionValue, entryId);
             this.onAnswer(questionId, this.getLocalAnswer(questionId, entryId), entryId);
         },

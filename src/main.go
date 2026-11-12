@@ -331,6 +331,7 @@ func main() {
 		EntityCaseObligationRepo:     entityCaseObligationRepo,
 		EntityCaseFollowUpRepo:       entityCaseFollowUpRepo,
 		OtraSede:                     service.NewGormOtraSede(gormDB),
+		EntityUsers:                  service.NewGormEntityUsers(gormDB),
 	})
 	caseDetailSvc := service.NewCaseDetailService(caseDetailRepo, gormDB)
 	caseInfoSvc := service.NewCaseInfoService(caseInfoRepo)

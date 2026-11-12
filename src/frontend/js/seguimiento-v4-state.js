@@ -311,10 +311,62 @@
         });
     }
 
+    var Q_CANALES = {
+        ident: '9cfcf58a-d511-4027-80c8-de1d70900a30',
+        seg: '313c47e0-0f5c-4417-b11b-f250c33b631f',
+        con: '729d7638-f568-4c87-b1c1-98aec8884ef1',
+    };
+    var Q_CON_ENTIDAD = '6ebedc93-f632-4aa5-be1a-b828f8faadab';
+    var AVISO_MI_SALVIA = 'Mi Salvia requiere que la sede tenga exactamente un usuario. Esta entidad no lo tiene.';
+    var usuariosPorSede = {};
+
+    function esCanalMiSalvia(questionId) {
+        return questionId === Q_CANALES.ident || questionId === Q_CANALES.seg || questionId === Q_CANALES.con;
+    }
+
+    function canalDeEntidad(questionId) {
+        if (questionId === Q_IDENT.entidad) return Q_CANALES.ident;
+        if (questionId === Q_CON_ENTIDAD) return Q_CANALES.con;
+        return '';
+    }
+
+    function sedeDeCanal(formState, questionId, read, iteration) {
+        if (questionId === Q_CANALES.ident) return String(read(Q_IDENT.entidad) || '').trim();
+        if (questionId === Q_CANALES.con) return String(read(Q_CON_ENTIDAD) || '').trim();
+        if (questionId === Q_CANALES.seg) {
+            var list = (formState && formState.entidadesEnSeguimiento) || [];
+            var entity = list[Math.max(0, (iteration || 1) - 1)] || {};
+            return String(entity.entityBranchId || '').trim();
+        }
+        return '';
+    }
+
+    function puedeMiSalvia(branchId) {
+        var id = String(branchId || '').trim();
+        if (!/^\d+$/.test(id)) return Promise.resolve(false);
+        if (Object.prototype.hasOwnProperty.call(usuariosPorSede, id)) {
+            return Promise.resolve(usuariosPorSede[id] === 1);
+        }
+        return fetch('/api/v1/entity-branches/' + encodeURIComponent(id) + '/usuarios-entidad')
+            .then(function (res) { return res.ok ? res.json() : { count: 0 }; })
+            .then(function (data) {
+                var n = Number(data && data.count);
+                if (!isFinite(n)) n = 0;
+                usuariosPorSede[id] = n;
+                return n === 1;
+            })
+            .catch(function () { return false; });
+    }
+
     window.SeguimientoV4 = {
         formId: 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f',
         nivelNacional: NIVEL_NACIONAL,
         nivelDepartamental: NIVEL_DEPARTAMENTAL,
+        avisoMiSalvia: AVISO_MI_SALVIA,
+        esCanalMiSalvia: esCanalMiSalvia,
+        canalDeEntidad: canalDeEntidad,
+        sedeDeCanal: sedeDeCanal,
+        puedeMiSalvia: puedeMiSalvia,
         departamentosIdent: function (departments) {
             return [{ value: NIVEL_NACIONAL, label: 'Entidad nacional' }].concat(departments || []);
         },

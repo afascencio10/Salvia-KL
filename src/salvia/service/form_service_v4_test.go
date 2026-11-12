@@ -386,6 +386,7 @@ func newV4World(level int) *v4World {
 		barrierFollowUpRepo: w.barFollows, followUpV2Svc: w.calendar, entityLetterRepo: w.letters,
 		caseTaskRepo: w.tasks, barrierV2Repo: w.barriers, emergencyMeasureRepo: w.measures,
 		emergencyMeasureReferralRepo: w.referrals, psychosocialSupportRepo: w.psicos,
+		entityUsers: &v4EntityUserFake{n: 1},
 	}
 	return w
 }
@@ -767,6 +768,34 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 	conclusion.run(t)
 	assert.Empty(t, conclusion.obligations.created)
 	assert.Empty(t, decodeChecklist(t, solicitudTask(t, conclusion.tasks.rows).FormData))
+}
+
+type v4EntityUserFake struct{ n int64 }
+
+func (f *v4EntityUserFake) CountByBranch(context.Context, int64) (int64, error) {
+	return f.n, nil
+}
+
+func TestCompleteFollowUpV4MiSalviaSinUnUsuarioNoCreaLaTarea(t *testing.T) {
+	for _, n := range []int64{0, 2} {
+		w := newV4World(1)
+		w.svc.entityUsers = &v4EntityUserFake{n: n}
+		w.direct("q:ident.conocimiento", "true")
+		w.entry("repeater:identEntidades", "ident-1", 1, "",
+			"q:ident.entidad", "42",
+			"q:ident.acuerdo", "true",
+			"q:ident.debida", "true",
+			"q:ident.canales", "notificacion,misalvia",
+			"q:ident.pendientes", "pend-1",
+		)
+		w.run(t)
+		assert.NotContains(t, taskTypes(w.tasks.rows), "solicitud_entidad")
+		assert.Contains(t, taskTypes(w.tasks.rows), "proyectar_oficio")
+		if assert.Len(t, w.obligations.created, 1) {
+			assert.Equal(t, models.EntityCaseObligationStatusPendiente, w.obligations.created[0].Status)
+			assert.Equal(t, "pend-1", *w.obligations.created[0].EntityObligationID)
+		}
+	}
 }
 
 type v4OtraSedeFake struct {
