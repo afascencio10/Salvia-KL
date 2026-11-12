@@ -53,8 +53,8 @@ INSERT INTO salvia.form_section (id, form_id, name, description, "order") VALUES
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO salvia.repeater_group (id, form_section_id, name, item_name, "order", min_repetitions, state_items, parent_repeater_group_id) VALUES
-  ('2d252cc8-b411-49d3-b14c-732911af43a4', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', 'Entidades del caso', 'Entidad', 3, 0, 'currentEntities', NULL),
-  ('c69a3952-ac2f-4134-9343-c946be8867a5', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', 'Seguimiento a barreras de esta entidad', 'Barrera', 4, 0, 'currentEntities.{_entryIndex}.barreras', '2d252cc8-b411-49d3-b14c-732911af43a4'),
+  ('2d252cc8-b411-49d3-b14c-732911af43a4', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', 'Entidades del caso', 'Entidad', 3, 0, 'entidadesEnSeguimiento', NULL),
+  ('c69a3952-ac2f-4134-9343-c946be8867a5', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', 'Seguimiento a barreras de esta entidad', 'Barrera', 4, 0, 'entidadesEnSeguimiento.{_entryIndex}.barreras', '2d252cc8-b411-49d3-b14c-732911af43a4'),
   ('c3561d3f-f207-4541-80b8-a323dce70f90', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', 'Barreras nuevas de esta entidad', 'Barrera', 5, 0, NULL, '2d252cc8-b411-49d3-b14c-732911af43a4'),
   ('2bda4735-3927-4634-a666-c7f97949be0a', 'e742200a-4bc9-4241-b552-31e4666b72b1', 'Entidades a las que ya acudió', 'Entidad', 2, 0, NULL, NULL),
   ('52387e43-9d64-412d-83b5-b2b6cbbf02c8', 'e742200a-4bc9-4241-b552-31e4666b72b1', 'Barreras nuevas de esta entidad', 'Barrera', 3, 0, NULL, '2bda4735-3927-4634-a666-c7f97949be0a')
@@ -80,7 +80,7 @@ INSERT INTO salvia.question (id, form_id, form_section_id, repeater_group_id, qu
   ('e771e46d-3d5a-4575-b385-d5891c1cf400', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'fc583234-5a64-45f1-aa9e-46e499fe6da4', NULL, 'text', 'Observaciones', true, NULL, 8),
   ('9e36e365-d720-474b-877d-c64548c348bd', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', NULL, 'info', 'El listado lo trae el sistema. Este apartado integra las acciones nuevas de la entidad, las barreras nuevas y el seguimiento a las barreras que ya tenía.', false, NULL, 1),
   ('533d2140-9070-44b8-b58f-750088837dd3', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', NULL, 'multiple', 'Selección de la entidad a actualizar', true, 'currentEntities', 2),
-  ('a92070e2-e90c-4f1b-9512-75b1d5638250', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'multiple', 'Acciones institucionales que ya se completaron', false, 'currentEntities.{_entryIndex}.obligaciones', 1),
+  ('a92070e2-e90c-4f1b-9512-75b1d5638250', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'multiple', 'Acciones institucionales que ya se completaron', false, 'entidadesEnSeguimiento.{_entryIndex}.obligaciones', 1),
   ('e59366c5-0f30-4c51-9603-9573209716cf', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'text', 'Cuál acción completada', true, NULL, 2),
   ('66f8aee9-d5f8-43e8-b91f-1bc55223632f', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'info', 'Seguimiento a barreras de esta entidad. Las barreras ya asociadas las trae el sistema.', false, NULL, 3),
   ('cd0045ff-f45d-4707-a9bb-878846648b7e', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', 'c69a3952-ac2f-4134-9343-c946be8867a5', 'boolean', '¿Las barreras persisten?', true, NULL, 1),
@@ -89,7 +89,7 @@ INSERT INTO salvia.question (id, form_id, form_section_id, repeater_group_id, qu
   ('b1c00110-0709-43f8-8dc4-a62d12e900f9', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', 'c69a3952-ac2f-4134-9343-c946be8867a5', 'single', 'Gestión de la barrera por parte de Salvia', false, NULL, 4),
   ('2b093faf-cb2d-4f35-bb2a-753c2056be5e', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', 'c69a3952-ac2f-4134-9343-c946be8867a5', 'info', 'Alerta por barreras: al guardar de verdad, esto notificaría al equipo técnico. Esta versión no envía la notificación.', false, NULL, 5),
   ('9e8f5741-3eea-4736-9f20-307ec584012e', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'info', 'Pendientes que trae el sistema para esta entidad.', false, NULL, 4),
-  ('ef11ca49-d15b-452d-933f-53a0ee0b4851', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'multiple', 'Acciones institucionales pendientes', false, 'currentEntities.{_entryIndex}.obligaciones', 5),
+  ('ef11ca49-d15b-452d-933f-53a0ee0b4851', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'multiple', 'Acciones institucionales pendientes', false, 'entidadesEnSeguimiento.{_entryIndex}.obligaciones', 5),
   ('6f5465b9-5e68-441c-8ce5-8075228b2f9f', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'text', 'Otra acción pendiente', true, NULL, 6),
   ('16a4554f-13de-4e30-83aa-de512b798c81', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'text', 'Describa cualquier actualización de la ruta desde el último seguimiento', true, NULL, 7),
   ('a3c320c2-c911-471e-bc60-2ede267c9b31', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '2d252cc8-b411-49d3-b14c-732911af43a4', 'info', 'Registro de barreras y activación de ruta', false, NULL, 8),
@@ -513,8 +513,8 @@ INSERT INTO salvia.visibility_condition (id, target_type, target_id, trigger_que
   ('1cb02c1e-ed01-4da8-b451-ae95f3a7e6ea', 'SECTION', 'fc583234-5a64-45f1-aa9e-46e499fe6da4', '86a2fa68-74e3-4e65-86bf-28dfdf2ab8c3', 'hasMedidas', 'true', 'EQUALS'),
   ('1a6b580c-7bc5-47ff-bd0e-d9bc8222d1f1', 'SECTION', '28632cfa-cdd1-4762-bc42-24e367ba5c5d', '86a2fa68-74e3-4e65-86bf-28dfdf2ab8c3', 'hasEntidades', 'true', 'EQUALS'),
   ('ad8ad5ea-9af0-4d85-ab10-038c04d8fa5c', 'QUESTION', 'e59366c5-0f30-4c51-9603-9573209716cf', 'a92070e2-e90c-4f1b-9512-75b1d5638250', NULL, 'otra', 'INCLUDES'),
-  ('99f4e104-c815-4502-a8df-d7274cf992e7', 'QUESTION', '66f8aee9-d5f8-43e8-b91f-1bc55223632f', '86a2fa68-74e3-4e65-86bf-28dfdf2ab8c3', 'currentEntities.{_entryIndex}.hasBarriers', 'true', 'EQUALS'),
-  ('cd282243-4a2b-4a2e-aa2f-eb24d0f32669', 'REPEATER_GROUP', 'c69a3952-ac2f-4134-9343-c946be8867a5', '86a2fa68-74e3-4e65-86bf-28dfdf2ab8c3', 'currentEntities.{_entryIndex}.hasBarriers', 'true', 'EQUALS'),
+  ('73992c4d-4581-4034-86b8-c25a17f89894', 'QUESTION', '66f8aee9-d5f8-43e8-b91f-1bc55223632f', '86a2fa68-74e3-4e65-86bf-28dfdf2ab8c3', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true', 'EQUALS'),
+  ('dea5220d-b192-4c6b-9bc7-bade81a7231c', 'REPEATER_GROUP', 'c69a3952-ac2f-4134-9343-c946be8867a5', '86a2fa68-74e3-4e65-86bf-28dfdf2ab8c3', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true', 'EQUALS'),
   ('4e734db9-01db-4c72-8212-277d3d65703f', 'QUESTION', '90bbfc91-9c05-43d9-8245-43ade2c9818b', '622b039e-6068-4d77-a1a4-a15db3d6bf1f', NULL, 'true', 'EQUALS'),
   ('f09cb96a-cfcd-4dea-8f78-69ec308572f8', 'QUESTION', '2b093faf-cb2d-4f35-bb2a-753c2056be5e', 'b1c00110-0709-43f8-8dc4-a62d12e900f9', NULL, 'alerta', 'EQUALS'),
   ('6cd38fcd-14e2-46aa-ab0f-90c32b045a3e', 'QUESTION', '6f5465b9-5e68-441c-8ce5-8075228b2f9f', 'ef11ca49-d15b-452d-933f-53a0ee0b4851', NULL, 'otra', 'INCLUDES'),

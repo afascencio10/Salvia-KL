@@ -352,13 +352,22 @@ func (s *formService) v4ProcessSeg(ctx context.Context, fu *models.FollowUpV2, a
 	activeKids := loaded.byGroup[v4Key("repeater:segBarrerasActivas")]
 	acuerdo := v4Key("q:seg.acuerdo")
 	debida := v4Key("q:seg.debida")
+	selected := splitCSVValues(loaded.direct[v4Key("q:seg.entidadesSel")])
+	byID := make(map[string]models.EntityCaseWithRelations, len(entidades))
+	for _, ec := range entidades {
+		byID[ec.RelID] = ec
+	}
 	count := 0
 	for i, entry := range roots {
-		if i >= len(entidades) {
+		if i >= len(selected) {
+			v4Warn("entrada de seguimiento a entidades %d sin entidad seleccionada", i)
+			continue
+		}
+		ec, ok := byID[selected[i]]
+		if !ok {
 			v4Warn("entrada de seguimiento a entidades %d sin entidad del caso", i)
 			continue
 		}
-		ec := entidades[i]
 		branch := ec.EntityBranchID
 		s.v4SeguimientoEntidad(ctx, fu, actorID, ec.RelID, branch, entry.answers, acuerdo, debida)
 		if entry.answers[v4Key("q:seg.nuevaBarrera")] == "true" {

@@ -924,6 +924,33 @@ function mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState)
     });
 }
 
+const Q_ENTIDADES_SEL = '533d2140-9070-44b8-b58f-750088837dd3';
+
+// Las fichas guardadas cuando el repetidor era toda la lista del caso
+// (sin selección) se reconocen por la posición en currentEntities.
+// Con una selección guardada, la iteración N es el id N del CSV.
+function bindSavedEntityCards(savedEntries, formState, submission) {
+    const saved = (savedEntries || []).slice().sort((a, b) => (a.iteration || 0) - (b.iteration || 0));
+    const map = {};
+    const row = ((submission && submission.directAnswers) || []).find(a => a.questionId === Q_ENTIDADES_SEL);
+    const ids = row && row.value
+        ? String(row.value).split(',').map(v => v.trim()).filter(Boolean)
+        : [];
+    if (ids.length) {
+        saved.forEach((entry, i) => {
+            if (ids[i] && !map[ids[i]]) map[ids[i]] = entry;
+        });
+        return map;
+    }
+    const full = (formState && formState.currentEntities) || [];
+    saved.forEach((entry, i) => {
+        const entity = full[i];
+        const key = entity && entity.value != null && entity.value !== '' ? String(entity.value) : '';
+        if (key && !map[key]) map[key] = entry;
+    });
+    return map;
+}
+
 function buildRepeaterView(r, sectionOrder, fs, submission, formState, entriesByRepeaterId, parentEntry, parentIndex) {
     const visItem = repeaterItem(r, sectionOrder, parentIndex);
     const parentAnswers = parentEntry ? (parentEntry.answers || []) : null;
@@ -939,6 +966,25 @@ function buildRepeaterView(r, sectionOrder, fs, submission, formState, entriesBy
         const stateArray = getObjectProperty(formState || {}, path);
         if (!Array.isArray(stateArray) || stateArray.length === 0) {
             entries = [];
+        } else if (path === 'entidadesEnSeguimiento') {
+            const bound = bindSavedEntityCards(rawSource, formState, submission);
+            entries = stateArray.map((item, idx) => {
+                const key = item && item.value != null ? String(item.value) : '';
+                const savedEntry = key ? bound[key] : null;
+                const iteration = idx + 1;
+                const entry = savedEntry
+                    ? Object.assign({}, savedEntry, { iteration, _stateValue: key })
+                    : {
+                        id: `temp-state-${r.id}-${key || iteration}`,
+                        repeaterGroupId: r.id,
+                        iteration,
+                        isTemp: true,
+                        answers: [],
+                        _stateValue: key,
+                    };
+                if (parentEntry) entry.parentEntryId = parentEntry.id;
+                return { entry, questions: mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState) };
+            });
         } else {
             const savedByIteration = {};
             rawSource.forEach(e => { savedByIteration[e.iteration] = e; });
@@ -1148,6 +1194,21 @@ app.component('dinamic-form', {
     },
     methods: {
         /* ── Render modifications ── */
+        stateEntryTitle(repeater, entryData) {
+            if (repeater && repeater.stateItems === 'entidadesEnSeguimiento') {
+                const list = getObjectProperty(this.formState || {}, repeater.stateItems);
+                const item = Array.isArray(list) ? list[(entryData.entry.iteration || 1) - 1] : null;
+                if (item && item.label) return String(item.label);
+            }
+            const name = applyRenderModifications(
+                repeater.itemName || repeater.name,
+                repeater.modifications,
+                'item_name',
+                this.formState,
+                entryData.entry.iteration - 1,
+            );
+            return name + ' #' + entryData.entry.iteration;
+        },
         applyRenderModifications(text, modifications, fieldName, formState, entryIndex) {
             const applicable = (modifications || []).filter(m => m.targetField === fieldName);
             if (applicable.length && text && text.includes && text.includes('Barrera') || (applicable.length && entryIndex !== undefined)) {
@@ -1520,6 +1581,96 @@ app.component('dinamic-form', {
             this.$emit('answers-updated', payload);
         },
 
+        // Fichas de Seguimiento a entidades: la identidad es entityCaseId (value),
+        // no la posición. Desmarcar la primera no deja sus respuestas en la segunda.
+        // Un borrador viejo, guardado con una ficha por cada entidad del caso,
+        // se reconoce en bindSavedEntityCards y después viaja con ese id.
+        _syncEntidadCards(view, stateArray) {
+            const keys = stateArray.map(item => (
+                item && item.value != null && item.value !== '' ? String(item.value) : ''
+            ));
+            if (keys.some(key => !key)) return;
+            const sig = keys.join('\0');
+            if (view._stateKeySig === sig) return;
+
+            if (!this._stateEntryCache) this._stateEntryCache = {};
+            const cache = this._stateEntryCache[view.repeater.id] || (this._stateEntryCache[view.repeater.id] = {});
+            for (const ed of view.entries) {
+                const key = ed.entry && ed.entry._stateValue;
+                if (key) cache[key] = ed;
+            }
+
+            const bucket = { ...this.localAnswers };
+            if (!view._stateHydrated) {
+                view._stateHydrated = true;
+                const saved = ((this.formSubmission && this.formSubmission.repeaterEntries) || [])
+                    .filter(e => e.repeaterGroupId === view.repeater.id && !e.parentEntryId);
+                const bound = bindSavedEntityCards(saved, this.formState, this.formSubmission);
+                Object.keys(bound).forEach(key => {
+                    if (cache[key]) return;
+                    const entry = Object.assign({}, bound[key], { _stateValue: key });
+                    cache[key] = {
+                        entry,
+                        questions: mapRepeaterQuestions(
+                            view.repeater, entry, this.currentSection.order,
+                            this.formStructure, this.formSubmission, this.formState,
+                        ),
+                    };
+                });
+            }
+
+            const newEntries = [];
+            keys.forEach((key, i) => {
+                const iteration = i + 1;
+                let ed = cache[key];
+                if (!ed) {
+                    const entry = {
+                        id: `temp-state-${view.repeater.id}-${key}`,
+                        repeaterGroupId: view.repeater.id,
+                        iteration,
+                        isTemp: true,
+                        answers: [],
+                        _stateValue: key,
+                    };
+                    ed = {
+                        entry,
+                        questions: (view.repeater.questions || []).map(q => ({
+                            question: q, answer: null, isVisible: true,
+                        })),
+                        childRepeaters: this._childRepeatersFor(view.repeater.id, entry, i),
+                    };
+                    cache[key] = ed;
+                } else {
+                    ed.entry._stateValue = key;
+                    ed.entry.iteration = iteration;
+                    if (!ed.childRepeaters) {
+                        ed.childRepeaters = this._childRepeatersFor(view.repeater.id, ed.entry, i);
+                    }
+                }
+                this._seedMissingEntryAnswers(ed, bucket);
+                newEntries.push(ed);
+            });
+            view._stateKeySig = sig;
+            view.entries = newEntries;
+            this.localAnswers = bucket;
+        },
+        _seedMissingEntryAnswers(entryView, bucket) {
+            const write = (ed) => {
+                const entryIndex = (ed.entry.iteration || 1) - 1;
+                for (const q of ed.questions || []) {
+                    if (!q.question || q.question.questionTypeId === 'info') continue;
+                    const key = this.answerKey(q.question.id, ed.entry.id);
+                    if (bucket[key] !== undefined) continue;
+                    const savedVal = q.answer?.value ?? '';
+                    bucket[key] = this._sanitizeOptionAnswer(q.question, savedVal, this.formState, entryIndex);
+                }
+            };
+            write(entryView);
+            for (const child of entryView.childRepeaters || []) {
+                for (const ce of child.entries || []) write(ce);
+            }
+        },
+
         _syncStateEntries(view, stateArray, parentEntryId) {
             const newCount = Array.isArray(stateArray) ? stateArray.length : 0;
             if (newCount === view.entries.length) return;
@@ -1574,7 +1725,10 @@ app.component('dinamic-form', {
                         repeaterItem(item.repeater, ord), fst).visible;
 
                     // ── Re-sincronizar entries si el repeater está controlado por estado ──
-                    if (item.repeater.stateItems) {
+                    if (item.repeater.stateItems === 'entidadesEnSeguimiento') {
+                        const stateArray = getObjectProperty(fst || {}, item.repeater.stateItems);
+                        this._syncEntidadCards(item, Array.isArray(stateArray) ? stateArray : []);
+                    } else if (item.repeater.stateItems) {
                         const stateArray = getObjectProperty(fst || {}, item.repeater.stateItems);
                         const newCount     = Array.isArray(stateArray) ? stateArray.length : 0;
                         const currentCount = item.entries.length;
@@ -2417,7 +2571,7 @@ app.component('dinamic-form', {
                         <!-- entries -->
                         <div v-for="entryData in item.entries" :key="entryData.entry.id" class="df-repeater-item">
                             <div class="df-repeater-item-header">
-                                <span class="df-repeater-item-title">\${ applyRenderModifications(item.repeater.itemName || item.repeater.name, item.repeater.modifications, 'item_name', formState) } #\${ entryData.entry.iteration }</span>
+                                <span class="df-repeater-item-title">\${ stateEntryTitle(item.repeater, entryData) }</span>
                                 <button v-if="canEdit && !item.repeater.stateItems" type="button" class="df-repeater-delete" @click="removeRepeaterEntry(item, entryData)">✕ Eliminar</button>
                             </div>
 

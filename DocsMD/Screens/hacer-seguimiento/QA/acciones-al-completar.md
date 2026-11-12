@@ -205,7 +205,7 @@ Aparece solo si el caso ya tiene al menos una `emergency_measure`. Las seis resp
 
 ### Seguimiento a entidades
 
-Una fila por entidad que el caso ya tenía, en el mismo orden. Si no hay entidades, la sección no se muestra.
+Una fila por entidad marcada en «Selección de la entidad a actualizar», en el orden en que se marcó. Sin marcas, esta sección no actualiza entidades. Si el caso no tiene entidades, la sección no se muestra.
 
 | Pregunta y respuesta | Efecto |
 |---|---|

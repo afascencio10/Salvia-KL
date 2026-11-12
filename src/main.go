@@ -194,6 +194,12 @@ func main() {
 		log.Printf("[INFO] seguimiento V.4: sedes nacional y departamental y acción libre")
 	}
 
+	if aplicado, err := seed.EnsureSeguimientoV4EntidadesSel(gormDB); err != nil {
+		log.Printf("[WARN] selección de entidades del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] seguimiento V.4: las fichas de entidad siguen la selección")
+	}
+
 	if creadas, err := seed.EnsureValidationTasks(gormDB); err != nil {
 		log.Printf("[WARN] reparación de tareas de validación de remisiones: %v", err)
 	} else if creadas > 0 {

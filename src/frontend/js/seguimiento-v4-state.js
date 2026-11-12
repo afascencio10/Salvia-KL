@@ -5,6 +5,7 @@
  */
 (function () {
     var IDENT_GROUP = '2bda4735-3927-4634-a666-c7f97949be0a';
+    var Q_ENTIDADES_SEL = '533d2140-9070-44b8-b58f-750088837dd3';
     var NIVEL_NACIONAL = '__nacional__';
     var NIVEL_DEPARTAMENTAL = '__departamental__';
     var Q_IDENT = {
@@ -88,6 +89,7 @@
         if (!fs.seg) fs.seg = { barrera: [] };
         if (!fs.ident.barrera) fs.ident.barrera = [];
         if (!fs.seg.barrera) fs.seg.barrera = [];
+        if (!fs.entidadesEnSeguimiento) fs.entidadesEnSeguimiento = [];
         if (!vm._v4cache) vm._v4cache = {};
     }
 
@@ -121,8 +123,35 @@
             });
             entity.barreras = mine;
             entity.hasBarriers = mine.length > 0 ? 'true' : '';
+            entity.label = entity.nombre || entity.label || '';
+            if (entity.entityCaseId) entity.value = String(entity.entityCaseId);
         });
+        if (!formState.entidadesEnSeguimiento) formState.entidadesEnSeguimiento = [];
         knownEntities(formState);
+    }
+
+    // El selector sigue leyendo currentEntities. Las fichas solo muestran
+    // las marcadas, en el orden del CSV, y reutilizan el mismo objeto
+    // (obligaciones, barreras y hasBarriers).
+    function updateEntidadesEnSeguimiento(vm, payload) {
+        var fs = vm.formState;
+        var direct = (payload && payload.answers && payload.answers.directAnswers) || [];
+        var found = direct.find(function (a) { return a.questionId === Q_ENTIDADES_SEL; });
+        var ids = found && found.value
+            ? String(found.value).split(',').map(function (v) { return v.trim(); }).filter(Boolean)
+            : [];
+        var byId = {};
+        (fs.currentEntities || []).forEach(function (entity) {
+            if (entity && entity.value != null && entity.value !== '') byId[String(entity.value)] = entity;
+        });
+        var next = [];
+        var seen = {};
+        ids.forEach(function (id) {
+            if (seen[id] || !byId[id]) return;
+            seen[id] = true;
+            next.push(byId[id]);
+        });
+        fs.entidadesEnSeguimiento = next;
     }
 
     function updateIdent(vm, entries) {
@@ -257,7 +286,7 @@
                 municipio = '';
             }
         } else {
-            var list = (ctx.formState && ctx.formState.currentEntities) || [];
+            var list = (ctx.formState && ctx.formState.entidadesEnSeguimiento) || [];
             var entity = list[Math.max(0, (ctx.parentIteration || 1) - 1)] || {};
             sector = SECTOR_BARRERA[String(entity.sector || '').trim()] || '';
             var lugar = territorioSede(ctx.formState || {}, entity);
@@ -274,6 +303,7 @@
     function onAnswers(vm, payload) {
         ensure(vm);
         vm._lastAnswers = payload;
+        updateEntidadesEnSeguimiento(vm, payload);
         var entries = (payload && payload.answers && payload.answers.repeaterEntries) || [];
         updateIdent(vm, entries.filter(function (e) { return e.repeaterGroupId === IDENT_GROUP; }));
         Object.keys(BARRERAS).forEach(function (groupId) {

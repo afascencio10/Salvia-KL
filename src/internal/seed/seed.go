@@ -40,6 +40,9 @@ var seguimientoV4RiesgoInminenteSQL string
 //go:embed seguimiento_v4_alcance.sql
 var seguimientoV4AlcanceSQL string
 
+//go:embed seguimiento_v4_entidades_sel.sql
+var seguimientoV4EntidadesSelSQL string
+
 //go:embed validation_tasks.sql
 var validationTasksSQL string
 
@@ -310,6 +313,40 @@ func EnsureSeguimientoV4Alcance(db *gorm.DB) (bool, error) {
 		return false, fmt.Errorf("el seguimiento V.4 no quedó con las dos preguntas de acción completada")
 	}
 	return antes < 2, nil
+}
+
+// EnsureSeguimientoV4EntidadesSel apunta las fichas de Seguimiento a entidades
+// a entidadesEnSeguimiento, la lista de las que el agente marcó. El selector
+// sigue leyendo currentEntities. Si el formulario no existe, o el repetidor
+// ya apunta a la lista filtrada, no escribe nada.
+func EnsureSeguimientoV4EntidadesSel(db *gorm.DB) (bool, error) {
+	const repeaterID = "2d252cc8-b411-49d3-b14c-732911af43a4"
+	var path string
+	err := db.Raw(
+		`SELECT COALESCE(MAX(state_items), '') FROM salvia.repeater_group WHERE id = ?`,
+		repeaterID,
+	).Scan(&path).Error
+	if err != nil {
+		return false, fmt.Errorf("verificando las fichas de seguimiento a entidades: %w", err)
+	}
+	if path == "" || path == "entidadesEnSeguimiento" {
+		return false, nil
+	}
+
+	if err := db.Exec(seguimientoV4EntidadesSelSQL).Error; err != nil {
+		return false, fmt.Errorf("apuntando las fichas de seguimiento a entidades a la selección: %w", err)
+	}
+
+	if err := db.Raw(
+		`SELECT COALESCE(MAX(state_items), '') FROM salvia.repeater_group WHERE id = ?`,
+		repeaterID,
+	).Scan(&path).Error; err != nil {
+		return false, fmt.Errorf("verificando las fichas de seguimiento a entidades tras el cambio: %w", err)
+	}
+	if path != "entidadesEnSeguimiento" {
+		return false, fmt.Errorf("el repetidor de entidades del caso no quedó en entidadesEnSeguimiento")
+	}
+	return true, nil
 }
 
 func ensureQuestion(db *gorm.DB, questionID, sql, nombre string) (bool, error) {

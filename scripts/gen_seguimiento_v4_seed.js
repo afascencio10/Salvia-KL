@@ -216,17 +216,17 @@ const seg = section('segEntidades', 'Seguimiento a entidades', 'Solo si el caso 
 whenState('segEntidades', 'SECTION', 'hasEntidades', 'true');
 question(seg, { key: 'seg.info', type: 'info', label: 'El listado lo trae el sistema. Este apartado integra las acciones nuevas de la entidad, las barreras nuevas y el seguimiento a las barreras que ya tenía.' });
 question(seg, { key: 'seg.entidadesSel', type: 'multiple', label: 'Selección de la entidad a actualizar', required: true, statePath: 'currentEntities' });
-const segRep = repeater(seg, 'segEntidades', 'Entidades del caso', 'Entidad', { stateItems: 'currentEntities' });
-question(segRep, { key: 'seg.completadas', type: 'multiple', label: 'Acciones institucionales que ya se completaron', statePath: 'currentEntities.{_entryIndex}.obligaciones' });
+const segRep = repeater(seg, 'segEntidades', 'Entidades del caso', 'Entidad', { stateItems: 'entidadesEnSeguimiento' });
+question(segRep, { key: 'seg.completadas', type: 'multiple', label: 'Acciones institucionales que ya se completaron', statePath: 'entidadesEnSeguimiento.{_entryIndex}.obligaciones' });
 question(segRep, { key: 'seg.otraCompletada', type: 'text', label: 'Cuál acción completada', required: true });
 when('seg.otraCompletada', 'seg.completadas', 'otra', 'INCLUDES');
 question(segRep, { key: 'seg.infoBarreras', type: 'info', label: 'Seguimiento a barreras de esta entidad. Las barreras ya asociadas las trae el sistema.' });
-whenState('seg.infoBarreras', 'QUESTION', 'currentEntities.{_entryIndex}.hasBarriers', 'true');
+whenState('seg.infoBarreras', 'QUESTION', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true');
 const segBarrerasActivas = repeater(seg, 'segBarrerasActivas', 'Seguimiento a barreras de esta entidad', 'Barrera', {
     parentKey: 'segEntidades',
-    stateItems: 'currentEntities.{_entryIndex}.barreras',
+    stateItems: 'entidadesEnSeguimiento.{_entryIndex}.barreras',
 });
-whenState('segBarrerasActivas', 'REPEATER_GROUP', 'currentEntities.{_entryIndex}.hasBarriers', 'true');
+whenState('segBarrerasActivas', 'REPEATER_GROUP', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true');
 question(segBarrerasActivas, { key: 'seg.barreraActiva.persisten', type: 'boolean', label: '¿Las barreras persisten?', required: true });
 question(segBarrerasActivas, { key: 'seg.barreraActiva.cierre', type: 'boolean', label: '¿Se realiza cierre de la barrera?', required: true });
 question(segBarrerasActivas, { key: 'seg.barreraActiva.motivoCierre', type: 'single', label: 'Motivo del cierre', required: true, options: ctx.CIERRE_MOTIVOS });
@@ -235,7 +235,7 @@ question(segBarrerasActivas, { key: 'seg.barreraActiva.gestion', type: 'single',
 question(segBarrerasActivas, { key: 'seg.barreraActiva.infoAlerta', type: 'info', label: 'Alerta por barreras: al guardar de verdad, esto notificaría al equipo técnico. Esta versión no envía la notificación.' });
 when('seg.barreraActiva.infoAlerta', 'seg.barreraActiva.gestion', 'alerta');
 question(segRep, { key: 'seg.infoPend', type: 'info', label: 'Pendientes que trae el sistema para esta entidad.' });
-question(segRep, { key: 'seg.pendientes', type: 'multiple', label: 'Acciones institucionales pendientes', statePath: 'currentEntities.{_entryIndex}.obligaciones' });
+question(segRep, { key: 'seg.pendientes', type: 'multiple', label: 'Acciones institucionales pendientes', statePath: 'entidadesEnSeguimiento.{_entryIndex}.obligaciones' });
 question(segRep, { key: 'seg.otraPendiente', type: 'text', label: 'Otra acción pendiente', required: true });
 when('seg.otraPendiente', 'seg.pendientes', 'otra', 'INCLUDES');
 question(segRep, { key: 'seg.actualizacion', type: 'text', label: 'Describa cualquier actualización de la ruta desde el último seguimiento', required: true });

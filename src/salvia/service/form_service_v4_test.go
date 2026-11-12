@@ -475,6 +475,7 @@ func TestCompleteFollowUpV4Barriers(t *testing.T) {
 		"q:ident.barrera.gestion", "activacion",
 		"q:ident.barrera.descripcion", "demora",
 	)
+	w.direct("q:seg.entidadesSel", "ec-1")
 	w.entry("repeater:segEntidades", "seg-1", 1, "",
 		"q:seg.actualizacion", "hubo cambios",
 		"q:seg.completadas", "obl-1",
@@ -654,6 +655,7 @@ func TestCompleteFollowUpV4Conclusion(t *testing.T) {
 
 func TestCompleteFollowUpV4AlertaDeBarreraActiva(t *testing.T) {
 	w := newV4World(1)
+	w.direct("q:seg.entidadesSel", "ec-1")
 	w.entry("repeater:segEntidades", "seg-1", 1, "",
 		"q:seg.actualizacion", "sin cambios",
 		"q:seg.acuerdo", "false",
@@ -740,6 +742,7 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 	}
 
 	seguimiento := newV4World(1)
+	seguimiento.direct("q:seg.entidadesSel", "ec-1")
 	seguimiento.entry("repeater:segEntidades", "seg-1", 1, "",
 		"q:seg.acuerdo", "true",
 		"q:seg.debida", "true",
@@ -851,6 +854,7 @@ func TestCompleteFollowUpV4OtraCreaSedeYAccionLibre(t *testing.T) {
 	}
 
 	seg := newV4World(1)
+	seg.direct("q:seg.entidadesSel", "ec-1")
 	seg.entry("repeater:segEntidades", "seg-1", 1, "",
 		"q:seg.actualizacion", "sin cambios",
 		"q:seg.completadas", "obl-1,otra",
@@ -890,4 +894,65 @@ func TestCompleteFollowUpV4SecondSaveDoesNotRepeat(t *testing.T) {
 		}
 	}
 	assert.True(t, edited)
+}
+
+func TestCompleteFollowUpV4SoloEntidadSeleccionada(t *testing.T) {
+	w := newV4World(1)
+	w.entities.items = []models.EntityCaseWithRelations{
+		{RelID: "ec-1", EntityBranchID: 9},
+		{RelID: "ec-2", EntityBranchID: 15},
+	}
+	w.direct("q:seg.entidadesSel", "ec-2")
+	w.entry("repeater:segEntidades", "seg-2", 1, "",
+		"q:seg.actualizacion", "solo la segunda",
+		"q:seg.acuerdo", "false",
+	)
+	w.run(t)
+	if assert.Len(t, w.entFollows.rows, 1) {
+		assert.Equal(t, "ec-2", w.entFollows.rows[0].EntityCaseID)
+		assert.True(t, w.entFollows.rows[0].RutaActualizada)
+	}
+}
+
+func TestCompleteFollowUpV4SeleccionInvertida(t *testing.T) {
+	w := newV4World(1)
+	w.entities.items = []models.EntityCaseWithRelations{
+		{RelID: "ec-1", EntityBranchID: 9},
+		{RelID: "ec-2", EntityBranchID: 15},
+	}
+	w.direct("q:seg.entidadesSel", "ec-2,ec-1")
+	w.entry("repeater:segEntidades", "seg-2", 1, "",
+		"q:seg.actualizacion", "segunda primero",
+		"q:seg.acuerdo", "false",
+	)
+	w.entry("repeater:segEntidades", "seg-1", 2, "",
+		"q:seg.actualizacion", "primera despues",
+		"q:seg.acuerdo", "false",
+	)
+	w.run(t)
+	if assert.Len(t, w.entFollows.rows, 2) {
+		assert.Equal(t, "ec-2", w.entFollows.rows[0].EntityCaseID)
+		assert.Equal(t, "ec-1", w.entFollows.rows[1].EntityCaseID)
+	}
+}
+
+func TestCompleteFollowUpV4SinSeleccionNoProcesa(t *testing.T) {
+	w := newV4World(1)
+	w.entry("repeater:segEntidades", "seg-1", 1, "",
+		"q:seg.actualizacion", "no debio",
+		"q:seg.acuerdo", "false",
+	)
+	w.run(t)
+	assert.Empty(t, w.entFollows.rows)
+	assert.Empty(t, w.entities.actions)
+
+	desconocida := newV4World(1)
+	desconocida.direct("q:seg.entidadesSel", "ec-no-existe")
+	desconocida.entry("repeater:segEntidades", "seg-x", 1, "",
+		"q:seg.actualizacion", "tampoco",
+		"q:seg.acuerdo", "false",
+	)
+	desconocida.run(t)
+	assert.Empty(t, desconocida.entFollows.rows)
+	assert.Empty(t, desconocida.entities.actions)
 }
