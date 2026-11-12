@@ -178,7 +178,19 @@ Canales del V.4, los mismos en identificación, seguimiento y conclusión. `ning
 | `misalvia` Mi Salvia | `case_task` Entidades · `solicitud_entidad`. Las pendientes de esa entidad no se escriben todavía: van en el checklist de la tarea |
 | `ninguna` | Nada |
 
-«Otra» en la entidad no es un id de sede. Al completar, se busca o se crea una `entity_branch` con el texto de «Otra ¿cuál?», colgada de la entidad genérica de ese sector (`generica-salud`, `generica-justicia`, `generica-proteccion`, `generica-educacion`, `generica-ministerio`, `generica-territorial`, `generica-osc`, `generica-clave`, `generica-otra`). El territorio queda vacío si eligió Entidad nacional, el código del departamento y seis ceros si eligió Entidad departamental, y el DIVIPOLA de la ciudad si llegó hasta el municipio. El mismo nombre, sector y territorio reutiliza la sede. Con esa sede sigue el camino de `entity_case` y los canales. Si la sede no se puede crear, esa fila no crea `entity_case` ni canales.
+### Entidad que no está registrada
+
+Solo en Identificación de entidades, y solo al completar por primera vez. Si en Entidad eligió «Otra», ese valor no es un id de sede: el texto de «Otra ¿cuál?» crea o reutiliza una `entity_branch` colgada de la entidad genérica del sector. Con esa sede sigue el mismo camino de `entity_case`, obligaciones y canales. Si la sede no se puede crear, esa fila no crea `entity_case`, obligaciones ni canales.
+
+La genérica ya existe al arrancar (`generica-salud`, `generica-justicia`, `generica-proteccion`, `generica-educacion`, `generica-ministerio`, `generica-territorial`, `generica-osc`, `generica-clave`, `generica-otra`). No se crea otra organización. La sede queda con dirección «Sin dirección registrada».
+
+| Lo que eligió | Territorio que se guarda |
+|---|---|
+| Entidad nacional | Vacío |
+| Entidad departamental | Código DANE del departamento y seis ceros |
+| Municipio y Vereda o zona | DIVIPOLA de esa vereda o zona |
+
+El mismo nombre, sector y territorio devuelve la sede que ya está. Seguimiento a entidades no ofrece esta vía: ahí «Otra» es el texto de una acción, no una sede nueva. En la conclusión, elegir «Otra» no crea entidad ni tareas.
 
 ### Valoración del riesgo
 
@@ -224,6 +236,7 @@ Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, de
 |---|---|
 | ¿Ha puesto en conocimiento? = No | Esta sección no crea entidades, obligaciones, canales ni barreras, aunque hubiera filas guardadas antes |
 | ¿Ha puesto en conocimiento? = Sí y eligió una sede real | `entity_case`. Si la sede ya está, reutiliza ese registro. Objetivo = «Otra información asociada a la Ruta». Radicado si lo escribió |
+| ¿Ha puesto en conocimiento? = Sí y eligió «Otra» | La sede de [Entidad que no está registrada](#entidad-que-no-está-registrada), y con ella el mismo `entity_case`, las obligaciones y los canales |
 | Acciones completadas | `entity_case_obligation` completada. Si el valor es `otra`, `entity_obligation_id` queda nulo y `custom_label` es el texto de «Cuál acción completada» |
 | Acciones pendientes | Igual, en pendiente, con el texto de «Cuál acción pendiente». Si acuerdo, debida diligencia y Mi Salvia están los tres en sí, las pendientes van al checklist de la tarea y ese checklist usa el texto escrito |
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de canales |
@@ -279,5 +292,6 @@ Reasignación, al final de esta sección. Un extremo en un caso de nivel 1 o 2 g
 | Salvia Dignidad | La opción existe y no crea remisión | No está en Equipos |
 | OSIGNH | No existe | Crea remisión psicosocial tipo `osignh` y tarea de validación |
 | Criterio de Hombres | Sin `criterio_hombres` no hay remisión | Marcar el equipo basta |
-| Acción institucional en la conclusión | Solo se guarda | Si hay sede real, crea la entidad y los canales |
+| Acción institucional en la conclusión | Solo se guarda | Si hay sede real, crea la entidad y los canales. «Otra» no crea sede |
+| Entidad que no está en el catálogo | No crea sede | En Identificación, «Otra» crea o reutiliza la sede de la entidad genérica del sector |
 | Seguimiento a medidas ya otorgadas | No hay sección | Hay sección y no crea registros |

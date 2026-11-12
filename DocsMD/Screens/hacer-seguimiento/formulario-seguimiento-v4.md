@@ -344,6 +344,10 @@ Hoja: `2. Identificación de entidades`. Obligatorio según la hoja Orden. Es el
 | Otra información asociada a la Ruta | Texto | Sí | | |
 | Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención | Múltiple | Sí | | Notificación SALVIA. Articulación institucional telefónica o por mensajería. Denuncia fácil. Mi Salvia |
 
+En el formulario sembrado, la pregunta Ciudad de esta sección se llama Vereda o zona y sigue guardando el centro poblado DIVIPOLA.
+
+Al completar, si Entidad es «Otra», el nombre escrito no busca una sede del catálogo. Crea o reutiliza una sede de la entidad genérica de ese sector y con ella asocia la entidad al caso. El detalle, el territorio y lo que no crea está en [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md#entidad-que-no-está-registrada).
+
 ---
 
 ## 4. Identificación de barreras
