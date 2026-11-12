@@ -28,6 +28,8 @@ func (c *EmergencyMeasureTrackingController) RegisterRoutes(rg *gin.RouterGroup)
 	rg.POST("/emergency-measure-referrals/:id/medidas/:measureId/comentarios", c.Comment)
 	rg.PUT("/emergency-measure-referrals/:id/medidas/:measureId/avance", c.Progress)
 	rg.POST("/emergency-measure-referrals/:id/medidas/:measureId/otorgar", c.Grant)
+	rg.PUT("/emergency-measure-referrals/:id/medidas/:measureId/cotizacion", c.Quote)
+	rg.POST("/emergency-measure-referrals/:id/medidas/enviar-cotizaciones", c.SendQuotes)
 }
 
 // trackingSession resuelve la sesión, exige el permiso y calcula la vista y la
@@ -61,9 +63,9 @@ func writeTrackingErr(ctx *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrReferralNotFound), errors.Is(err, service.ErrMedidaNoEncontrada):
 		ctx.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-	case errors.Is(err, service.ErrMedidaComentarioInvalido), errors.Is(err, service.ErrMedidaAvanceInvalido):
+	case errors.Is(err, service.ErrMedidaComentarioInvalido), errors.Is(err, service.ErrMedidaAvanceInvalido), errors.Is(err, service.ErrCotizacionInvalida):
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-	case errors.Is(err, service.ErrMedidaConflicto):
+	case errors.Is(err, service.ErrMedidaConflicto), errors.Is(err, service.ErrCotizacionNoEnviada):
 		ctx.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 	default:
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error al procesar las medidas de la remisión"})
@@ -76,17 +78,19 @@ func (c *EmergencyMeasureTrackingController) List(ctx *gin.Context) {
 	if s == nil {
 		return
 	}
-	items, err := c.svc.List(ctx.Request.Context(), vista, key, ctx.Param("id"))
+	res, err := c.svc.List(ctx.Request.Context(), vista, key, ctx.Param("id"))
 	if err != nil {
 		writeTrackingErr(ctx, err)
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{
-		"items": items,
+		"items":      res.Items,
+		"cotizacion": res.Cotizacion,
 		"permisos": gin.H{
 			"editarAvance": salvia_config.PermissionsByRole["edit_avance_medida_emergencia"][s.CurrentRole],
 			"otorgar":      salvia_config.PermissionsByRole["otorgar_medida_emergencia"][s.CurrentRole],
 			"comentar":     salvia_config.PermissionsByRole["comentar_medida_emergencia"][s.CurrentRole],
+			"cotizar":      salvia_config.PermissionsByRole["cotizar_medida_emergencia"][s.CurrentRole],
 		},
 	})
 }
@@ -125,6 +129,44 @@ func (c *EmergencyMeasureTrackingController) Progress(ctx *gin.Context) {
 		return
 	}
 	if err := c.svc.SetProgress(ctx.Request.Context(), vista, key, ctx.Param("id"), ctx.Param("measureId"), body.Percent, s.UserICode, actorName(s)); err != nil {
+		writeTrackingErr(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// Quote: PUT .../medidas/:measureId/cotizacion. Roles cr, sv. Valor obligatorio
+// (0 permitido), comentario y link opcionales. 403 sin permiso, 409 si la remisión
+// no está por cotizar o no hay tarea cargar_cotizaciones pendiente.
+func (c *EmergencyMeasureTrackingController) Quote(ctx *gin.Context) {
+	s, vista, key := trackingSession(ctx, "cotizar_medida_emergencia")
+	if s == nil {
+		return
+	}
+	var body struct {
+		Value   *float64 `json:"value"`
+		Comment string   `json:"comment"`
+		Link    string   `json:"link"`
+	}
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "body inválido"})
+		return
+	}
+	if err := c.svc.SaveQuote(ctx.Request.Context(), vista, key, ctx.Param("id"), ctx.Param("measureId"), body.Value, body.Comment, body.Link, s.UserICode, actorName(s)); err != nil {
+		writeTrackingErr(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// SendQuotes: POST .../medidas/enviar-cotizaciones. Roles cr, sv. Completa la tarea
+// cargar_cotizaciones (remisión por_cotizar -> por_aprobar_cotizaciones).
+func (c *EmergencyMeasureTrackingController) SendQuotes(ctx *gin.Context) {
+	s, vista, key := trackingSession(ctx, "cotizar_medida_emergencia")
+	if s == nil {
+		return
+	}
+	if err := c.svc.SendQuotes(ctx.Request.Context(), vista, key, ctx.Param("id"), s.UserICode, actorName(s)); err != nil {
 		writeTrackingErr(ctx, err)
 		return
 	}

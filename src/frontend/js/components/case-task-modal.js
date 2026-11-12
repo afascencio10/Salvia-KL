@@ -815,9 +815,19 @@ app.component('case-task-modal', {
             var cot = (this.tarea && this.tarea.cotizacionesCargadas) || null;
             var filas = [];
             if (cot && typeof cot === 'object' && Object.keys(cot).length > 0) {
+                // cotizacionesDetalle: { "<medida>": { valor, comentario, link } } que
+                // escribe la pestaña "Medidas de emergencia"; ausente en cotizaciones viejas.
+                var det = (this.tarea && this.tarea.cotizacionesDetalle) || {};
                 Object.keys(cot).forEach(function(label) {
                     var num = Number(cot[label]);
-                    filas.push({ label: label, valor: isFinite(num) ? num : 0 });
+                    var d = det[label] || {};
+                    var link = String(d.link || '').trim();
+                    filas.push({
+                        label: label,
+                        valor: isFinite(num) ? num : 0,
+                        comentario: String(d.comentario || '').trim(),
+                        link: /^https?:\/\//i.test(link) ? link : ''
+                    });
                 });
                 return filas;
             }
@@ -986,6 +996,12 @@ app.component('case-task-modal', {
                     if (f.resultado === 'preaprobado') return true;
                     if (f.resultado === 'devuelto') return !!(f.observaciones && String(f.observaciones).trim());
                     return false;
+                /* ── MODAL DE cargar_cotizaciones DESACTIVADO (formularioValido) ──
+                 * Se reemplazó por la pestaña "Medidas de emergencia" del detalle de la
+                 * remisión (la cotización se carga por medida y se envía a aprobación
+                 * desde allí). Para reactivarlo: descomentar este bloque y los de
+                 * _initForm, _buildFormData y la plantilla "cargar_cotizaciones", y en
+                 * case-tasks.js quitar el desvío de esIrAMedidas/abrirModal.
                 case 'cargar_cotizaciones': {
                     // Válido solo cuando TODAS las medidas mostradas tienen un valor
                     // numérico >= 0. Se acepta 0; NO se acepta vacío/null ni texto.
@@ -1000,6 +1016,7 @@ app.component('case-task-modal', {
                     }
                     return true;
                 }
+                */
                 case 'aprobar_cotizaciones':
                     // Válido si se aprueba, o si no cumple con observaciones no vacías.
                     if (f.resultado === 'aprobado') return true;
@@ -1449,6 +1466,9 @@ app.component('case-task-modal', {
                     // placeholder del plan) se arma en computeds a partir de this.tarea.
                     this.form = { resultado: '', observaciones: '' };
                     break;
+                /* ── MODAL DE cargar_cotizaciones DESACTIVADO (_initForm) ──
+                 * Reemplazado por la pestaña "Medidas de emergencia". Ver la nota en
+                 * formularioValido para reactivarlo.
                 case 'cargar_cotizaciones': {
                     // form.cotizaciones: objeto { '<label de medida>': '<valor>' } con
                     // un campo por cada medida de la remisión (o las 2 por defecto si
@@ -1460,6 +1480,7 @@ app.component('case-task-modal', {
                     this.form = { cotizaciones: cotizaciones };
                     break;
                 }
+                */
                 case 'aprobar_cotizaciones':
                     // resultado: '' | 'aprobado' | 'no_cumple'; observaciones solo
                     // aplica cuando no cumple (devolución). El panel de resumen con los
@@ -2094,6 +2115,9 @@ app.component('case-task-modal', {
                     // Camino feliz: 'preaprobado' (el backend lo acepta como
                     // sinónimo de 'aprobado' para disparar la transición a cotizar).
                     return { resultado: 'preaprobado' };
+                /* ── MODAL DE cargar_cotizaciones DESACTIVADO (_buildFormData) ──
+                 * Reemplazado por la pestaña "Medidas de emergencia" (que envía el mismo
+                 * form_data.cotizaciones desde el backend). Ver la nota en formularioValido.
                 case 'cargar_cotizaciones': {
                     // Arma { cotizaciones: { '<medida>': <valor numérico>, ... } }
                     // con un número por cada medida mostrada. El backend guarda este
@@ -2107,6 +2131,7 @@ app.component('case-task-modal', {
                     });
                     return { cotizaciones: cotizaciones };
                 }
+                */
                 case 'aprobar_cotizaciones':
                     // No cumple → devolución automática: el backend exige observaciones
                     // y trata cualquier resultado distinto de 'aprobado' como devolución.
@@ -2417,7 +2442,7 @@ app.component('case-task-modal', {
                 <p v-else-if="tarea && tarea.type === 'revision_equipo_tecnico'" class="ctm-header-sub">\${ cargandoCasoRevision ? 'Cargando caso…' : ('Caso ' + (casoRevisionNombre || 'sin nombre') + (casoRevisionCodigo ? ' · ' + casoRevisionCodigo : '')) }</p>
                 <p v-else-if="tarea && tarea.type === 'revisar_caracterizacion'" class="ctm-header-sub">Verifica que la información y los documentos cargados estén completos, consistentes y con la calidad requerida.</p>
                 <p v-else-if="tarea && tarea.type === 'revisar_trazabilidad'" class="ctm-header-sub">Verifica que la información de beneficiarios y la gestión del caso sea suficiente para continuar con el otorgamiento.</p>
-                <p v-else-if="tarea && tarea.type === 'cargar_cotizaciones'" class="ctm-header-sub">Registra el valor cotizado para cada medida, de acuerdo con la Resolución 860 de 2024.</p>
+                <p v-else-if="tarea && tarea.type === 'cargar_cotizaciones'" class="ctm-header-sub">Las cotizaciones se cargan por medida en la pestaña «Medidas de emergencia» del detalle de la remisión.</p>
                 <p v-else-if="tarea && tarea.type === 'aprobar_cotizaciones'" class="ctm-header-sub">Verifica que los valores cotizados por Cruz Roja se ajusten a la Resolución 860 de 2024.</p>
                 <p v-else-if="tarea && tarea.type === 'gestionar_territorio'" class="ctm-header-sub">Registra las acciones realizadas en campo para ejecutar la medida.</p>
                 <p v-else-if="tarea && tarea.type === 'marcar_otorgadas'" class="ctm-header-sub">Confirma que las medidas fueron entregadas a la víctima.</p>
@@ -3429,16 +3454,23 @@ app.component('case-task-modal', {
             </div>
         </template>
 
+        <!-- MODAL DE cargar_cotizaciones DESACTIVADO (plantilla).
+             Se reemplazó por la pestaña "Medidas de emergencia" del detalle de la
+             remisión. Para reactivarlo: sustituir la plantilla de aviso de abajo por
+             este bloque (descomentado) y descomentar los de formularioValido,
+             _initForm y _buildFormData en este archivo.
         <template v-else-if="tarea && tarea.type === 'cargar_cotizaciones'">
-            <!-- Una fila por cada medida de la remisión (tarea.referralMeasures) o,
-                 si no hay, las dos por defecto. Cada input pide el valor cotizado;
-                 el botón solo se habilita cuando todas tienen un número >= 0. -->
             <p class="ctm-label" style="margin-bottom:10px">Valor cotizado por medida</p>
             <div class="ctm-field" v-for="medida in cotizacionMedidas" :key="medida" style="margin-bottom:12px">
                 <label class="ctm-label">\${ medida }</label>
                 <input type="number" min="0" step="any" class="ctm-input" v-model="form.cotizaciones[medida]" placeholder="Valor cotizado (COP)" />
             </div>
             <p class="ctm-hint">Cada medida debe tener un valor (se acepta 0). No se admiten campos vacíos.</p>
+        </template>
+        -->
+        <template v-else-if="tarea && tarea.type === 'cargar_cotizaciones'">
+            <!-- Aviso por si algún acceso antiguo aún abre esta tarea en el modal. -->
+            <p class="ctm-hint">Las cotizaciones ya no se cargan aquí. Ve al detalle de la remisión, pestaña «Medidas de emergencia», cotiza cada medida y envíalas a aprobación.</p>
         </template>
 
         <template v-else-if="tarea && tarea.type === 'aprobar_cotizaciones'">
@@ -3447,9 +3479,11 @@ app.component('case-task-modal', {
                  final con el Total. Fallback: medidas de la remisión con valor 0. -->
             <p class="ctm-label" style="margin-bottom:10px">Valores cotizados por Cruz Roja</p>
             <div class="ctm-context-box">
-                <div v-for="fila in cotizacionesAprobarResumen" :key="fila.label" class="ctm-resumen-row">
+                <div v-for="fila in cotizacionesAprobarResumen" :key="fila.label" class="ctm-resumen-row" style="flex-wrap:wrap">
                     <span class="ctm-resumen-label">\${ fila.label }:</span>
                     <span class="ctm-resumen-valor">\${ formatCOP(fila.valor) }</span>
+                    <div v-if="fila.comentario" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0">Comentario: \${ fila.comentario }</div>
+                    <div v-if="fila.link" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0">Link: <a :href="fila.link" target="_blank" rel="noopener noreferrer">\${ fila.link }</a></div>
                 </div>
                 <div class="ctm-resumen-row" style="border-top:1px solid #e5e7eb;margin-top:6px;padding-top:6px;font-weight:800">
                     <span class="ctm-resumen-label">Total:</span>

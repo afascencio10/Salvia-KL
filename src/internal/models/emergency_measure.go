@@ -28,10 +28,16 @@ type EmergencyMeasure struct {
 	RiesgoInminente bool `gorm:"column:riesgo_inminente;not null;default:false" json:"riesgoInminente"`
 	// ProgressPercent es el avance (0 a 100) que escriben am, cr, en y sv en la
 	// pestaña "Medidas de emergencia" del detalle de la remisión.
-	ProgressPercent int            `gorm:"column:progress_percent;not null;default:0" json:"progressPercent"`
-	CreatedAt       time.Time      `json:"createdAt"`
-	UpdatedAt       time.Time      `json:"updatedAt"`
-	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
+	ProgressPercent int `gorm:"column:progress_percent;not null;default:0" json:"progressPercent"`
+	// Cotización VIGENTE de la medida, escrita por cr/sv en la pestaña "Medidas de
+	// emergencia" mientras la remisión está por cotizar. Nulas = aún sin cotizar.
+	// Cada guardado además queda como evento "cotizacion" en la trazabilidad.
+	QuotedValue  *float64       `gorm:"column:quoted_value;type:numeric(18,2)" json:"quotedValue,omitempty"`
+	QuoteComment *string        `gorm:"column:quote_comment;type:text" json:"quoteComment,omitempty"`
+	QuoteLink    *string        `gorm:"column:quote_link;type:text" json:"quoteLink,omitempty"`
+	CreatedAt    time.Time      `json:"createdAt"`
+	UpdatedAt    time.Time      `json:"updatedAt"`
+	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
 func (EmergencyMeasure) TableName() string {

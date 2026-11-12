@@ -413,8 +413,11 @@ func main() {
 	referralSvc := service.NewEmergencyMeasureReferralService(referralRepo, agentLightRepo,
 		service.WithCaracterizacionReader(service.NewCaracterizacionReader(gormDB, formSvc)))
 	referralCtrl := salvia_ctrl.NewEmergencyMeasureReferralController(referralSvc)
+	// La pestaña "Medidas de emergencia" envía las cotizaciones a aprobación con
+	// la lógica de completeCargarCotizaciones del servicio de tareas.
+	caseTaskSender, _ := caseTaskSvc.(service.CotizacionesSender)
 	measureTrackingCtrl := salvia_ctrl.NewEmergencyMeasureTrackingController(
-		service.NewEmergencyMeasureTrackingService(referralRepo, repository.NewEmergencyMeasureTrackingRepository(gormDB)))
+		service.NewEmergencyMeasureTrackingService(referralRepo, repository.NewEmergencyMeasureTrackingRepository(gormDB), caseTaskSender))
 	psychosocialDetailCtrl := salvia_ctrl.NewPsychosocialDetailController(gormDB)
 	psychosocialReassignCtrl := salvia_ctrl.NewPsychosocialReassignController(psychosocialReassignSvc)
 	duplaAdminCtrl := salvia_ctrl.NewDuplaAdminController(duplaAdminSvc)

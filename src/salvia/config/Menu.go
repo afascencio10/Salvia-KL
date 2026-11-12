@@ -361,6 +361,8 @@ var PermissionsByRole map[string]map[string]bool = map[string]map[string]bool{
 	"edit_avance_medida_emergencia": {"am": true, "cr": true, "en": true, "sv": true},
 	"otorgar_medida_emergencia":     {"cr": true, "sv": true},
 	"comentar_medida_emergencia":    {"am": true, "cr": true, "en": true},
+	// Cotizar cada medida y enviar las cotizaciones a aprobación (pestaña Medidas de emergencia).
+	"cotizar_medida_emergencia": {"cr": true, "sv": true},
 
 	// ── Registrar sesión psicosocial (profesional ps / ts) ──────────────────
 	"get_registrar_sesion_psicosocial": {"ps": true, "ts": true},

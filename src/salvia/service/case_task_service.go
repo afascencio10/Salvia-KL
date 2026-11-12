@@ -2044,6 +2044,40 @@ func (s *caseTaskService) agenteDeRemision(ctx context.Context, referralID strin
 // (p.ej. el click directo histórico que manda resultado:"aprobado"), la tarea se
 // cierra igual sin persistir montos, sin romper ese camino.
 func (s *caseTaskService) completeCargarCotizaciones(ctx context.Context, task *models.CaseTask, userID string, formData datatypes.JSON, now time.Time) error {
+	return s.completeCargarCotizacionesConExtra(ctx, task, userID, formData, now, nil)
+}
+
+// CotizacionesSender lo usa la pestaña "Medidas de emergencia" para enviar las
+// cotizaciones a aprobación reutilizando completeCargarCotizaciones. extra (opcional)
+// corre dentro de la MISMA transacción que cierra la tarea: si falla, no se marca nada.
+type CotizacionesSender interface {
+	EnviarCotizaciones(ctx context.Context, referralID, userID string, formData datatypes.JSON, extra func(tx *gorm.DB) error) error
+}
+
+// EnviarCotizaciones cierra la tarea cargar_cotizaciones en ToDo de la remisión con
+// el form_data dado (misma forma que el modal anterior: { cotizaciones: {...} } más
+// cotizacionesDetalle). Devuelve error si no hay tarea abierta.
+func (s *caseTaskService) EnviarCotizaciones(ctx context.Context, referralID, userID string, formData datatypes.JSON, extra func(tx *gorm.DB) error) error {
+	if s.db == nil {
+		return fmt.Errorf("EnviarCotizaciones: sin base de datos")
+	}
+	var task models.CaseTask
+	res := s.db.WithContext(ctx).
+		Where("emergency_measure_referral_id::text = ? AND type = ? AND status = ?",
+			strings.TrimSpace(referralID), models.CaseTaskTypeCargarCotizaciones, models.CaseTaskStatusToDo).
+		Order("created_at DESC").
+		Limit(1).
+		Find(&task)
+	if res.Error != nil {
+		return fmt.Errorf("EnviarCotizaciones: buscar la tarea: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("EnviarCotizaciones: no hay una tarea de cargar cotizaciones pendiente")
+	}
+	return s.completeCargarCotizacionesConExtra(ctx, &task, userID, formData, time.Now(), extra)
+}
+
+func (s *caseTaskService) completeCargarCotizacionesConExtra(ctx context.Context, task *models.CaseTask, userID string, formData datatypes.JSON, now time.Time, extra func(tx *gorm.DB) error) error {
 	if task.Status != models.CaseTaskStatusToDo {
 		return fmt.Errorf("CompleteWithFormData: la tarea ya no está pendiente")
 	}
@@ -2095,6 +2129,11 @@ func (s *caseTaskService) completeCargarCotizaciones(ctx context.Context, task *
 		}
 		if res.RowsAffected != 1 {
 			return fmt.Errorf("CompleteWithFormData: la tarea ya no está pendiente")
+		}
+		if extra != nil {
+			if err := extra(tx); err != nil {
+				return fmt.Errorf("CompleteWithFormData: registrar la trazabilidad: %w", err)
+			}
 		}
 		return nil
 	}); err != nil {

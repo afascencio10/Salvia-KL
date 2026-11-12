@@ -844,6 +844,39 @@ func (c *CaseTaskController) lookupCotizacionesCargadas(referralID string) map[s
 	return cot
 }
 
+// lookupCotizacionesDetalle devuelve { "<label medida>": { valor, comentario, link } }
+// de la ÚLTIMA cargar_cotizaciones Done (llave form_data.cotizacionesDetalle que
+// escribe la pestaña "Medidas de emergencia" al enviar a aprobación). Nil si no hay
+// (remisiones cotizadas con el modal anterior): el modal del sc solo muestra valores.
+func (c *CaseTaskController) lookupCotizacionesDetalle(referralID string) map[string]interface{} {
+	if strings.TrimSpace(referralID) == "" {
+		return nil
+	}
+	var raw string
+	c.svc.GetDB().Raw(`
+		SELECT COALESCE(form_data::text, '')
+		FROM salvia.case_task
+		WHERE emergency_measure_referral_id::text = ?
+		  AND type = ?
+		  AND status = ?
+		  AND deleted_at IS NULL
+		ORDER BY completed_at DESC NULLS LAST, created_at DESC
+		LIMIT 1
+	`, referralID, models.CaseTaskTypeCargarCotizaciones, models.CaseTaskStatusDone).Scan(&raw)
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var fd map[string]interface{}
+	if err := json.Unmarshal([]byte(raw), &fd); err != nil {
+		return nil
+	}
+	det, ok := fd["cotizacionesDetalle"].(map[string]interface{})
+	if !ok || len(det) == 0 {
+		return nil
+	}
+	return det
+}
+
 // lookupCaracterizacionResumen devuelve los datos reales de la ÚLTIMA
 // entrevista_caracterizacion Done con resultado 'caracterizado' de la remisión
 // (hallazgos, planAccion, enlaceCruzRoja, enlaceDeclaracion y submissionId), para
@@ -988,6 +1021,10 @@ func (c *CaseTaskController) taskToJSON(t models.CaseTask, assignedUserName, ent
 		if t.Type == models.CaseTaskTypeAprobarCotizaciones {
 			if cot := c.lookupCotizacionesCargadas(*t.EmergencyMeasureReferralID); cot != nil {
 				result["cotizacionesCargadas"] = cot
+			}
+			// Comentario y link de cada medida (pestaña Medidas de emergencia).
+			if det := c.lookupCotizacionesDetalle(*t.EmergencyMeasureReferralID); det != nil {
+				result["cotizacionesDetalle"] = det
 			}
 		}
 		// Para la tarea revisar_caracterizacion (rol sm): exponer lo que el agente
