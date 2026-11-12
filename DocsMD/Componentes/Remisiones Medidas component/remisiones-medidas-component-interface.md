@@ -251,15 +251,14 @@ Abrirlo desde la barra usa la selección que ya había. "Asignar agente" no abre
 
 ## Modal Revisión Equipo Técnico
 
-Muestra el nombre y el `i_code` del caso. Select de profesional (`GET .../profesionales-revision`), textarea de concepto y tres resultados:
+Muestra el nombre y el `i_code` del caso. Select de profesional (`GET .../profesionales-revision`), textarea de concepto y dos resultados:
 
 | Valor que viaja | Label |
 |---|---|
 | `aprobado_para_caracterizacion_me` | Aprobado para caracterización ME |
 | `devuelto_para_ajuste` | Devuelto para ajuste |
-| `devuelto_para_acompanamiento` | Devuelto para acompañamiento |
 
-"Guardar revisión" se habilita con profesional, concepto con texto y un resultado. Al guardar, el estado de la remisión pasa a `por_asignar`, `devuelta_para_justificacion` o `devuelta_a_seguimiento`, en ese mismo orden.
+"Guardar revisión" se habilita con profesional, concepto con texto y un resultado. Al guardar, el estado de la remisión pasa a `por_asignar` o `devuelta_para_justificacion`, en ese mismo orden. `devuelto_para_acompanamiento` ya no se ofrece. Las remisiones que ya quedaron en `devuelta_a_seguimiento` siguen viéndose con esa etiqueta.
 
 ---
 

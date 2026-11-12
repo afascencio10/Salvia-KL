@@ -65,17 +65,22 @@ INPUT: {
     Un fallo del timeline no revierte la confirmación.
 
   CASO 'revision_equipo_tecnico':
-    formularioValido exige concepto y uno de los tres resultados.
+    formularioValido exige concepto y uno de los dos resultados:
+    aprobado_para_caracterizacion_me o devuelto_para_ajuste.
     confirmar() llama a PUT /api/v1/case-tasks/:id/complete
     con formData { concepto, resultado }.
     Si el resultado es aprobado_para_caracterizacion_me:
       la remisión pasa de pendiente_de_revision a por_asignar,
       se crea asignar_agente_medidas con assigned_role sm
       y el timeline queda "Enviada a asignación de agente".
-    Si el resultado es devuelto_para_ajuste o devuelto_para_acompanamiento:
-      la remisión pasa a devuelta_para_justificacion o devuelta_a_seguimiento,
+    Si el resultado es devuelto_para_ajuste:
+      la remisión pasa a devuelta_para_justificacion,
       se crea ajustar_remision_devuelta para submitted_by
       y el timeline "Devolución del Equipo Técnico" incluye el concepto.
+    devuelto_para_acompanamiento ya no se ofrece ni se acepta.
+    Las remisiones ya devueltas con ese resultado siguen en
+    devuelta_a_seguimiento y el ajuste pendiente conserva el texto
+    "para acompañamiento".
     Se guardan el concepto, el resultado, la fecha y el usuario de la sesión.
     Esta tarea queda Done.
     Un fallo del timeline no revierte la revisión.

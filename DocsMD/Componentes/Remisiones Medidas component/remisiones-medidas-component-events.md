@@ -12,7 +12,7 @@ Usado por: [Remisiones Medidas](../../Screens/Remisiones%20Medidas/remisiones-me
 
 Interfaz detallada: [remisiones-medidas-component-interface.md](./remisiones-medidas-component-interface.md)
 
-Changelog: [changelogOct2026.md](./changelogOct2026.md)
+Changelog: [changelogOct2026.md](./changelogOct2026.md) · [changelogNov2026.md](./changelogNov2026.md)
 
 ---
 
@@ -228,9 +228,9 @@ Requerido:    Sí
 Evento:       Cuando guarda la revisión técnica
 Tipo:         User Interaction / Backend write
 Descripción:  POST .../{id}/revision. Guarda profesional, concepto, resultado
-              y la fecha del día. El resultado pasa el estado a por_asignar,
-              devuelta_para_justificacion o devuelta_a_seguimiento.
-              Cierra el modal y recarga E-01.
+              y la fecha del día. El resultado pasa el estado a por_asignar
+              o devuelta_para_justificacion. devuelto_para_acompanamiento
+              se rechaza. Cierra el modal y recarga E-01.
 Requerido:    Sí
 ```
 

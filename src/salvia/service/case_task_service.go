@@ -925,7 +925,7 @@ func (s *caseTaskService) completeRevisionEquipoTecnico(ctx context.Context, tas
 	if concepto == "" {
 		return fmt.Errorf("CompleteWithFormData: la revisión exige concepto")
 	}
-	if resultado == models.EmergencyReferralReviewDevueltoAjuste || resultado == models.EmergencyReferralReviewDevueltoAcompanamiento {
+	if resultado == models.EmergencyReferralReviewDevueltoAjuste {
 		return s.completeDevolucionRevision(ctx, task, userID, formData, concepto, resultado, now)
 	}
 	if resultado != models.EmergencyReferralReviewAprobadoCaracterizacion {
@@ -1031,11 +1031,11 @@ func (s *caseTaskService) completeDevolucionRevision(ctx context.Context, task *
 	if s.db == nil {
 		return fmt.Errorf("CompleteWithFormData: sin base de datos")
 	}
+	if resultado != models.EmergencyReferralReviewDevueltoAjuste {
+		return fmt.Errorf("CompleteWithFormData: resultado de revisión inválido")
+	}
 	refID := strings.TrimSpace(*task.EmergencyMeasureReferralID)
 	status := models.EmergencyReferralStatusDevueltaParaJustificacion
-	if resultado == models.EmergencyReferralReviewDevueltoAcompanamiento {
-		status = models.EmergencyReferralStatusDevueltaASeguimiento
-	}
 	next := &models.CaseTask{
 		Category:                   models.CaseTaskCategoryMedidas,
 		Type:                       models.CaseTaskTypeAjustarRemisionDevuelta,
@@ -1099,20 +1099,16 @@ func (s *caseTaskService) completeDevolucionRevision(ctx context.Context, task *
 	}); err != nil {
 		return err
 	}
-	s.registrarTimelineDevolucion(ctx, task, userID, concepto, resultado, now)
+	s.registrarTimelineDevolucion(ctx, task, userID, concepto, now)
 	return nil
 }
 
-func descripcionDevolucion(concepto, resultado string) string {
-	motivo := "para ajuste"
-	if resultado == models.EmergencyReferralReviewDevueltoAcompanamiento {
-		motivo = "para acompañamiento"
-	}
-	return "El Equipo Técnico devolvió la remisión " + motivo + ". Observaciones: " + strings.TrimSpace(concepto)
+func descripcionDevolucion(concepto string) string {
+	return "El Equipo Técnico devolvió la remisión para ajuste. Observaciones: " + strings.TrimSpace(concepto)
 }
 
-func (s *caseTaskService) registrarTimelineDevolucion(ctx context.Context, task *models.CaseTask, userID, concepto, resultado string, now time.Time) {
-	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineDevolucion", models.TimelineEventDevolucionEquipoTecnico, models.TimelineTypeDevolucionEquipoTecnico, descripcionDevolucion(concepto, resultado))
+func (s *caseTaskService) registrarTimelineDevolucion(ctx context.Context, task *models.CaseTask, userID, concepto string, now time.Time) {
+	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineDevolucion", models.TimelineEventDevolucionEquipoTecnico, models.TimelineTypeDevolucionEquipoTecnico, descripcionDevolucion(concepto))
 }
 
 // completeIntentarContacto3x3 cierra el intento. Si contestó, abre la entrevista.

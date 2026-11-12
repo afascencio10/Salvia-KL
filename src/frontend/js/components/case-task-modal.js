@@ -1057,8 +1057,7 @@ app.component('case-task-modal', {
                 case 'revision_equipo_tecnico':
                     return !!(f.concepto && String(f.concepto).trim()) && (
                         f.resultado === 'aprobado_para_caracterizacion_me' ||
-                        f.resultado === 'devuelto_para_ajuste' ||
-                        f.resultado === 'devuelto_para_acompanamiento'
+                        f.resultado === 'devuelto_para_ajuste'
                     );
                 case 'ajustar_remision_devuelta':
                     return !!f.descartar || !!(f.ajuste && String(f.ajuste).trim());
@@ -3415,7 +3414,6 @@ app.component('case-task-modal', {
             <p class="ctm-label" style="margin-bottom:10px">Resultado de la revisión</p>
             <button type="button" class="ctm-resultado" :class="{ 'is-on': form.resultado === 'aprobado_para_caracterizacion_me' }" @click="form.resultado = 'aprobado_para_caracterizacion_me'">Aprobado para caracterización ME</button>
             <button type="button" class="ctm-resultado" :class="{ 'is-on': form.resultado === 'devuelto_para_ajuste' }" @click="form.resultado = 'devuelto_para_ajuste'">Devuelto para ajuste</button>
-            <button type="button" class="ctm-resultado" :class="{ 'is-on': form.resultado === 'devuelto_para_acompanamiento' }" @click="form.resultado = 'devuelto_para_acompanamiento'">Devuelto para acompañamiento</button>
         </template>
 
         <template v-else-if="tarea && tarea.type === 'revisar_caracterizacion'">

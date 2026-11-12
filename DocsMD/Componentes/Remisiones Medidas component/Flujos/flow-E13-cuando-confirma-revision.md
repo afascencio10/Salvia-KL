@@ -12,7 +12,7 @@ INPUT: {
   id:              revisionItem.id
   professionalId:  revisionProfesional     → general_user_i_code
   concepto:        revisionConcepto.trim
-  resultado:       revisionResultado       → uno de los tres códigos de M-01
+  resultado:       revisionResultado       → uno de los dos códigos de M-01 que E-13 acepta
 }
 
 
@@ -64,7 +64,6 @@ PASO 3 — Si responde 4xx o 5xx
 
     aprobado_para_caracterizacion_me → por_asignar
     devuelto_para_ajuste             → devuelta_para_justificacion
-    devuelto_para_acompanamiento     → devuelta_a_seguimiento
 
   UPDATE salvia.emergency_measure_referral
      SET review_professional_id = {professionalId},
@@ -78,8 +77,9 @@ PASO 3 — Si responde 4xx o 5xx
      AND deleted_at IS NULL
 
   Rechaza con 400 si falta professionalId, si el concepto queda vacío
-  al recortar espacios, si el resultado no es uno de los tres códigos,
+  al recortar espacios, si el resultado no es uno de los dos códigos,
   o si el profesional no está en GET .../profesionales-revision.
+  devuelto_para_acompanamiento se rechaza: ya no cambia el estado.
   Rechaza con 401 si el rol no tiene review_remisiones_medidas
   (sm, em y sv).
   Rechaza con 404 si el id no existe.

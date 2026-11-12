@@ -15,7 +15,6 @@
     var RESULTADOS_REVISION = [
         { value: 'aprobado_para_caracterizacion_me', label: 'Aprobado para caracterización ME' },
         { value: 'devuelto_para_ajuste', label: 'Devuelto para ajuste' },
-        { value: 'devuelto_para_acompanamiento', label: 'Devuelto para acompañamiento' },
     ];
 
     var ESTADOS = [

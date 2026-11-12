@@ -151,8 +151,6 @@ func EmergencyReferralStatusPorRevision(result string) (string, bool) {
 		return EmergencyReferralStatusPorAsignar, true
 	case EmergencyReferralReviewDevueltoAjuste:
 		return EmergencyReferralStatusDevueltaParaJustificacion, true
-	case EmergencyReferralReviewDevueltoAcompanamiento:
-		return EmergencyReferralStatusDevueltaASeguimiento, true
 	default:
 		return "", false
 	}
