@@ -178,7 +178,7 @@ Canales del V.4, los mismos en identificación, seguimiento y conclusión. `ning
 | `misalvia` Mi Salvia | `case_task` Entidades · `solicitud_entidad`. Las pendientes de esa entidad no se escriben todavía: van en el checklist de la tarea |
 | `ninguna` | Nada |
 
-La opción «Otra» de entidad no es un id de sede: no crea `entity_case` ni canales. El texto «Otra ¿cuál?» solo queda en `answer`.
+«Otra» en la entidad no es un id de sede. Al completar, se busca o se crea una `entity_branch` con el texto de «Otra ¿cuál?», colgada de la entidad genérica de ese sector (`generica-salud`, `generica-justicia`, `generica-proteccion`, `generica-educacion`, `generica-ministerio`, `generica-territorial`, `generica-osc`, `generica-clave`, `generica-otra`). El territorio queda vacío si eligió Entidad nacional, el código del departamento y seis ceros si eligió Entidad departamental, y el DIVIPOLA de la ciudad si llegó hasta el municipio. El mismo nombre, sector y territorio reutiliza la sede. Con esa sede sigue el camino de `entity_case` y los canales. Si la sede no se puede crear, esa fila no crea `entity_case` ni canales.
 
 ### Valoración del riesgo
 
@@ -198,7 +198,7 @@ Una fila por entidad que el caso ya tenía, en el mismo orden. Si no hay entidad
 | Pregunta y respuesta | Efecto |
 |---|---|
 | Cualquier fila | `entity_case_follow_up` y `last_action`. Si «Describa cualquier actualización de la ruta» tiene texto: ruta actualizada con ese texto. Si está vacío: «Seguimiento registrado sin cambios en la ruta» |
-| Acciones que ya se completaron | Esas `entity_case_obligation` pasan a completada. `otra` se ignora en este checklist |
+| Acciones que ya se completaron | Esas `entity_case_obligation` pasan a completada. `otra` no actualiza un id: crea una fila completada con `custom_label` = el texto de «Cuál acción completada» |
 | Acciones pendientes con la opción Otra, y Mi Salvia no está marcado | Una `entity_case_obligation` pendiente con `custom_label` = el texto de «Otra acción pendiente». El resto de pendientes del catálogo no crea filas nuevas |
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de arriba. Si Mi Salvia está marcado, las pendientes van al checklist y no se crea la obligación «Otra» |
 | Acuerdo = No, o debida diligencia = No | No hay tareas de canal |
@@ -224,10 +224,10 @@ Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, de
 |---|---|
 | ¿Ha puesto en conocimiento? = No | Esta sección no crea entidades, obligaciones, canales ni barreras, aunque hubiera filas guardadas antes |
 | ¿Ha puesto en conocimiento? = Sí y eligió una sede real | `entity_case`. Si la sede ya está, reutiliza ese registro. Objetivo = «Otra información asociada a la Ruta». Radicado si lo escribió |
-| Acciones completadas | `entity_case_obligation` completada. Si el valor es `otra`, `custom_label` = «Otra» |
-| Acciones pendientes | Igual, en pendiente, salvo que acuerdo, debida diligencia y Mi Salvia estén los tres en sí: entonces las pendientes van al checklist de la tarea |
+| Acciones completadas | `entity_case_obligation` completada. Si el valor es `otra`, `entity_obligation_id` queda nulo y `custom_label` es el texto de «Cuál acción completada» |
+| Acciones pendientes | Igual, en pendiente, con el texto de «Cuál acción pendiente». Si acuerdo, debida diligencia y Mi Salvia están los tres en sí, las pendientes van al checklist de la tarea y ese checklist usa el texto escrito |
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de canales |
-| ¿Se identifica alguna nueva barrera? = Sí | `barrier_v2` por tarjeta. Si la entidad era «Otra», la barrera se crea igual, sin sede |
+| ¿Se identifica alguna nueva barrera? = Sí | `barrier_v2` por tarjeta. Si la entidad era «Otra» y la sede se creó, la barrera queda ligada a esa sede |
 | Fecha de reporte, sector, lugar, texto de gestiones | Solo `answer` |
 
 ### Seguimiento al plan de acción

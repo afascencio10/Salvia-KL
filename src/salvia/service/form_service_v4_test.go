@@ -143,15 +143,23 @@ func (f *v4AttemptFake) GetByFollowUpID(context.Context, string) ([]models.Follo
 func (f *v4AttemptFake) CountByFollowUpID(context.Context, string) (int64, error) { return 0, nil }
 
 type v4EntityFake struct {
-	items   []models.EntityCaseWithRelations
-	created []CreateEntityCaseInput
-	actions []string
+	items           []models.EntityCaseWithRelations
+	created         []CreateEntityCaseInput
+	actions         []string
+	rejectDuplicate bool
 }
 
 func (f *v4EntityFake) ListByCase(context.Context, string) ([]models.EntityCaseWithRelations, error) {
 	return f.items, nil
 }
 func (f *v4EntityFake) Create(_ context.Context, input CreateEntityCaseInput) (*models.EntityCase, error) {
+	if f.rejectDuplicate {
+		for _, item := range f.items {
+			if item.EntityBranchID == input.EntityBranchID {
+				return nil, ErrEntityCaseDuplicate
+			}
+		}
+	}
 	f.created = append(f.created, input)
 	id := fmt.Sprintf("ec-new-%d", len(f.created))
 	f.items = append(f.items, models.EntityCaseWithRelations{RelID: id, EntityBranchID: input.EntityBranchID})
@@ -756,6 +764,106 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 	conclusion.run(t)
 	assert.Empty(t, conclusion.obligations.created)
 	assert.Empty(t, decodeChecklist(t, solicitudTask(t, conclusion.tasks.rows).FormData))
+}
+
+type v4OtraSedeFake struct {
+	id    int64
+	calls []OtraSedeInput
+}
+
+func (f *v4OtraSedeFake) FindOrCreate(_ context.Context, in OtraSedeInput) (int64, error) {
+	f.calls = append(f.calls, in)
+	if f.id == 0 {
+		f.id = 900
+	}
+	return f.id, nil
+}
+
+func TestCompleteFollowUpV4OtraCreaSedeYAccionLibre(t *testing.T) {
+	niveles := []OtraSedeInput{
+		{Sector: "salud", Nombre: "  IPS del norte  ", Departamento: "__nacional__", Municipio: "", Ciudad: ""},
+		{Sector: "justicia", Nombre: "Fiscalía", Departamento: "5", Municipio: "__departamental__", Ciudad: ""},
+		{Sector: "educacion", Nombre: "Colegio", Departamento: "5", Municipio: "05001", Ciudad: "05001000"},
+	}
+	for _, nivel := range niveles {
+		w := newV4World(1)
+		sede := &v4OtraSedeFake{id: 77}
+		w.svc.otraSede = sede
+		w.direct("q:ident.conocimiento", "true")
+		w.entry("repeater:identEntidades", "ident-otra", 1, "",
+			"q:ident.sector", nivel.Sector,
+			"q:ident.entidad", "otra",
+			"q:ident.otraEntidad", nivel.Nombre,
+			"q:ident.depto", nivel.Departamento,
+			"q:ident.municipio", nivel.Municipio,
+			"q:ident.ciudad", nivel.Ciudad,
+			"q:ident.completadas", "comp-1,otra",
+			"q:ident.otraCompletada", "Visita hecha",
+			"q:ident.pendientes", "pend-1,otra",
+			"q:ident.otraPendiente", "Visita por hacer",
+			"q:ident.acuerdo", "false",
+		)
+		w.run(t)
+
+		if assert.Len(t, sede.calls, 1) {
+			assert.Equal(t, nivel, sede.calls[0])
+		}
+		if assert.Len(t, w.entities.created, 1) {
+			assert.Equal(t, int64(77), w.entities.created[0].EntityBranchID)
+		}
+		var completada, pendiente string
+		for _, row := range w.obligations.created {
+			if row.CustomLabel == nil {
+				continue
+			}
+			switch row.Status {
+			case models.EntityCaseObligationStatusCompletada:
+				completada = *row.CustomLabel
+				assert.Nil(t, row.EntityObligationID)
+			case models.EntityCaseObligationStatusPendiente:
+				pendiente = *row.CustomLabel
+				assert.Nil(t, row.EntityObligationID)
+			}
+		}
+		assert.Equal(t, "Visita hecha", completada)
+		assert.Equal(t, "Visita por hacer", pendiente)
+	}
+
+	reuso := newV4World(1)
+	reuso.entities.rejectDuplicate = true
+	reuso.entities.items = []models.EntityCaseWithRelations{{RelID: "ec-ya", EntityBranchID: 77}}
+	reuso.svc.otraSede = &v4OtraSedeFake{id: 77}
+	reuso.direct("q:ident.conocimiento", "true")
+	reuso.entry("repeater:identEntidades", "ident-1", 1, "",
+		"q:ident.sector", "salud",
+		"q:ident.entidad", "otra",
+		"q:ident.otraEntidad", "IPS del norte",
+		"q:ident.depto", "__nacional__",
+		"q:ident.completadas", "otra",
+		"q:ident.otraCompletada", "Ya estaba",
+		"q:ident.acuerdo", "false",
+	)
+	reuso.run(t)
+	assert.Empty(t, reuso.entities.created)
+	if assert.Len(t, reuso.obligations.created, 1) {
+		assert.Equal(t, "ec-ya", reuso.obligations.created[0].EntityCaseID)
+		assert.Equal(t, "Ya estaba", *reuso.obligations.created[0].CustomLabel)
+	}
+
+	seg := newV4World(1)
+	seg.entry("repeater:segEntidades", "seg-1", 1, "",
+		"q:seg.actualizacion", "sin cambios",
+		"q:seg.completadas", "obl-1,otra",
+		"q:seg.otraCompletada", "Informe entregado",
+		"q:seg.acuerdo", "false",
+	)
+	seg.run(t)
+	assert.Equal(t, []string{"obl-1"}, seg.obligations.updated)
+	if assert.Len(t, seg.obligations.created, 1) {
+		assert.Equal(t, models.EntityCaseObligationStatusCompletada, seg.obligations.created[0].Status)
+		assert.Equal(t, "Informe entregado", *seg.obligations.created[0].CustomLabel)
+		assert.Nil(t, seg.obligations.created[0].EntityObligationID)
+	}
 }
 
 func TestCompleteFollowUpV4SecondSaveDoesNotRepeat(t *testing.T) {

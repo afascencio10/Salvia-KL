@@ -292,6 +292,12 @@ func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2,
 	count := 0
 	for _, entry := range roots {
 		branch, hasBranch := v4ParseBranch(entry.answers[v4Key("q:ident.entidad")])
+		if !hasBranch && strings.TrimSpace(entry.answers[v4Key("q:ident.entidad")]) == "otra" {
+			if id, ok := s.v4ResolverOtra(ctx, entry.answers); ok {
+				branch = id
+				hasBranch = true
+			}
+		}
 		var branchPtr *int64
 		entityCaseID := ""
 		if hasBranch {
@@ -308,14 +314,14 @@ func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2,
 			if entityCaseID != "" {
 				canales := entry.answers[v4Key("q:ident.canales")]
 				deferirPendientes := v4BothYes(entry.answers, acuerdo, debida) && canalIncluye(canales, "misalvia")
-				s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.completadas")], models.EntityCaseObligationStatusCompletada)
+				s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.completadas")], models.EntityCaseObligationStatusCompletada, entry.answers[v4Key("q:ident.otraCompletada")])
 				if !deferirPendientes {
-					s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.pendientes")], models.EntityCaseObligationStatusPendiente)
+					s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.pendientes")], models.EntityCaseObligationStatusPendiente, entry.answers[v4Key("q:ident.otraPendiente")])
 				}
 				if v4BothYes(entry.answers, acuerdo, debida) {
 					var checklist []solicitudChecklistItem
 					if deferirPendientes {
-						checklist = s.solicitudChecklist(ctx, branch, entry.answers[v4Key("q:ident.pendientes")], "")
+						checklist = s.solicitudChecklist(ctx, branch, entry.answers[v4Key("q:ident.pendientes")], entry.answers[v4Key("q:ident.otraPendiente")])
 					}
 					s.v4ProcesarCanales(ctx, fu.CaseID, &fu.ID, actorID, entityCaseID, branch, canales, checklist)
 				}
@@ -408,14 +414,13 @@ func (s *formService) v4SeguimientoEntidad(ctx context.Context, fu *models.Follo
 				v4Warn("no se pudo completar la obligación %s: %v", id, err)
 			}
 		}
+		if v4Has(answers[v4Key("q:seg.completadas")], "otra") {
+			s.v4AddCustomObligation(ctx, entityCaseID, fu.ID, actorID, v4OtraLabel(answers[v4Key("q:seg.otraCompletada")]), models.EntityCaseObligationStatusCompletada)
+		}
 	}
 	deferirPendientes := activa && canalIncluye(canales, "misalvia")
 	if v4Has(answers[v4Key("q:seg.pendientes")], "otra") && !deferirPendientes {
-		label := strings.TrimSpace(answers[v4Key("q:seg.otraPendiente")])
-		if label == "" {
-			label = "Otra"
-		}
-		s.v4AddCustomObligation(ctx, entityCaseID, fu.ID, actorID, label, models.EntityCaseObligationStatusPendiente)
+		s.v4AddCustomObligation(ctx, entityCaseID, fu.ID, actorID, v4OtraLabel(answers[v4Key("q:seg.otraPendiente")]), models.EntityCaseObligationStatusPendiente)
 	}
 	if activa {
 		var checklist []solicitudChecklistItem
@@ -456,7 +461,34 @@ func (s *formService) v4EnsureEntityCase(ctx context.Context, caseID string, bra
 	return ""
 }
 
-func (s *formService) v4AddCatalogObligations(ctx context.Context, entityCaseID, followUpID, actorID, raw, status string) {
+func v4OtraLabel(raw string) string {
+	label := strings.TrimSpace(raw)
+	if label == "" {
+		return "Otra"
+	}
+	return label
+}
+
+func (s *formService) v4ResolverOtra(ctx context.Context, answers map[string]string) (int64, bool) {
+	if s.otraSede == nil {
+		v4Warn("otraSede es nil — no se crea la sede de «Otra ¿cuál?»")
+		return 0, false
+	}
+	id, err := s.otraSede.FindOrCreate(ctx, OtraSedeInput{
+		Sector:       answers[v4Key("q:ident.sector")],
+		Nombre:       answers[v4Key("q:ident.otraEntidad")],
+		Departamento: answers[v4Key("q:ident.depto")],
+		Municipio:    answers[v4Key("q:ident.municipio")],
+		Ciudad:       answers[v4Key("q:ident.ciudad")],
+	})
+	if err != nil {
+		v4Warn("no se pudo crear la sede de «Otra ¿cuál?»: %v", err)
+		return 0, false
+	}
+	return id, true
+}
+
+func (s *formService) v4AddCatalogObligations(ctx context.Context, entityCaseID, followUpID, actorID, raw, status, otraLabel string) {
 	if s.entityCaseObligationRepo == nil || entityCaseID == "" {
 		return
 	}
@@ -468,7 +500,7 @@ func (s *formService) v4AddCatalogObligations(ctx context.Context, entityCaseID,
 			CreatedByID:  actorID,
 		}
 		if val == "otra" {
-			label := "Otra"
+			label := v4OtraLabel(otraLabel)
 			eco.CustomLabel = &label
 		} else {
 			id := val

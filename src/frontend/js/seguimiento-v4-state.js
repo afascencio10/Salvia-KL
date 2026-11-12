@@ -5,6 +5,8 @@
  */
 (function () {
     var IDENT_GROUP = '2bda4735-3927-4634-a666-c7f97949be0a';
+    var NIVEL_NACIONAL = '__nacional__';
+    var NIVEL_DEPARTAMENTAL = '__departamental__';
     var Q_IDENT = {
         sector: '55faf667-6ea2-40ff-871d-3321cd2e1f31',
         depto: '7bc62f4c-f2d9-4900-b356-0ef6751e9351',
@@ -16,17 +18,45 @@
     var BARRERAS = {
         '52387e43-9d64-412d-83b5-b2b6cbbf02c8': {
             bucket: 'ident',
+            sector: 'b1f1e669-24e7-40d6-ad7c-d3f8a2ee0459',
             depto: 'b0a00008-defe-49f0-892b-cf67e337bafd',
+            municipio: '17bbe2a5-257f-4d88-8500-a54758414494',
         },
         'c3561d3f-f207-4541-80b8-a323dce70f90': {
             bucket: 'seg',
+            sector: '42efd290-27c5-4300-830d-1cce352a585e',
             depto: 'df74f0d3-1685-4fde-9d42-57e997b12bef',
+            municipio: '4ecd6ef7-81ae-4854-bac6-230637437813',
         },
+    };
+    var SECTOR_BARRERA = {
+        salud: 'salud', justicia: 'justicia', proteccion: 'proteccion',
+        he: 'salud', js: 'justicia', pt: 'proteccion',
     };
 
     function answerValue(entry, questionId) {
         var found = (entry.answers || []).find(function (a) { return a.questionId === questionId; });
         return found ? (found.value || '') : '';
+    }
+
+    function codigoDepartamento(vm, deptId) {
+        var list = (vm.formState && vm.formState.identDepartamentos) || [];
+        var found = list.find(function (d) { return String(d.value) === String(deptId); });
+        if (!found || !found.code) return '';
+        var code = String(found.code).trim();
+        if (code.length === 1) code = '0' + code;
+        return code.length >= 2 ? code.slice(0, 2) : '';
+    }
+
+    // Nacional se consulta con 00000000. Departamental, con el código DANE
+    // y seis ceros. Municipal sigue siendo el DIVIPOLA de la ciudad.
+    function townCodeIdent(vm, dept, municipio, ciudad) {
+        if (dept === NIVEL_NACIONAL) return '00000000';
+        if (municipio === NIVEL_DEPARTAMENTAL) {
+            var code = codigoDepartamento(vm, dept);
+            return code ? code + '000000' : '';
+        }
+        return ciudad;
     }
 
     function citiesOf(vm, departmentId) {
@@ -52,6 +82,7 @@
     function ensure(vm) {
         var fs = vm.formState;
         if (!fs.identEntidades) fs.identEntidades = [];
+        if (!fs.identDepartamentos) fs.identDepartamentos = [];
         if (!fs.entidadesConocidas) fs.entidadesConocidas = [];
         if (!fs.ident) fs.ident = { barrera: [] };
         if (!fs.seg) fs.seg = { barrera: [] };
@@ -106,24 +137,30 @@
             var entidad = answerValue(entry, Q_IDENT.entidad);
             var otra = answerValue(entry, Q_IDENT.otra);
             var key = 'ident:' + (entry.id || idx);
-            var citiesReady = !dept || (vm.allCities || []).length > 0;
+            var citiesReady = !dept || dept === NIVEL_NACIONAL || (vm.allCities || []).length > 0;
+            var alcance = townCodeIdent(vm, dept, city, town);
 
             if (changed(vm, key + ':d', dept, citiesReady)) {
-                row.municipios = dept ? citiesOf(vm, dept) : [];
+                if (!dept || dept === NIVEL_NACIONAL) {
+                    row.municipios = [];
+                } else {
+                    row.municipios = [{ value: NIVEL_DEPARTAMENTAL, label: 'Entidad departamental' }]
+                        .concat(citiesOf(vm, dept));
+                }
             }
             if (changed(vm, key + ':c', city)) {
                 row.ciudades = [];
-                if (city) {
+                if (city && city !== NIVEL_DEPARTAMENTAL) {
                     fetch('/api/v1/locations/towns?city_id=' + encodeURIComponent(city))
                         .then(function (r) { return r.json(); })
                         .then(function (towns) { row.ciudades = Array.isArray(towns) ? towns : []; })
                         .catch(function () { row.ciudades = []; });
                 }
             }
-            if (changed(vm, key + ':e', town + '|' + sector)) {
+            if (changed(vm, key + ':e', alcance + '|' + sector)) {
                 row.entidades = [];
-                if (town && sector) {
-                    fetch('/api/v1/entity-branches?town_code=' + encodeURIComponent(town) + '&sector=' + encodeURIComponent(sector))
+                if (alcance && sector) {
+                    fetch('/api/v1/entity-branches?town_code=' + encodeURIComponent(alcance) + '&sector=' + encodeURIComponent(sector))
                         .then(function (r) { return r.json(); })
                         .then(function (branches) {
                             row.entidades = (Array.isArray(branches) ? branches : []).map(function (b) {
@@ -139,7 +176,9 @@
             }
             if (changed(vm, key + ':o', entidad)) {
                 row.obligaciones = [];
-                if (entidad && entidad !== 'otra') {
+                if (entidad === 'otra') {
+                    row.obligaciones = [{ value: 'otra', label: 'Otra' }];
+                } else if (entidad) {
                     fetch('/api/v1/entity-branches/' + encodeURIComponent(entidad) + '/obligations')
                         .then(function (r) { return r.json(); })
                         .then(function (opts) { row.obligaciones = Array.isArray(opts) ? opts : []; })
@@ -171,6 +210,67 @@
         });
     }
 
+    function dosDigitos(code) {
+        code = String(code || '').trim();
+        if (code.length === 1) code = '0' + code;
+        return code.length >= 2 ? code.slice(0, 2) : '';
+    }
+
+    function departamentoIdPorCodigo(formState, code) {
+        var want = dosDigitos(code);
+        if (!want) return '';
+        var lists = [formState.statesColombia, formState.identDepartamentos];
+        for (var i = 0; i < lists.length; i++) {
+            var found = (lists[i] || []).find(function (d) { return dosDigitos(d.code) === want; });
+            if (found && found.value && found.value !== NIVEL_NACIONAL) return String(found.value);
+        }
+        return '';
+    }
+
+    // La sede nacional no tiene territorio. La departamental solo tiene
+    // departamento. La municipal trae el departamento y la ciudad del join.
+    function territorioSede(formState, entity) {
+        var town = String(entity.townCode || '').trim();
+        var depto = String(entity.departmentId || '').trim();
+        var ciudad = String(entity.cityId || '').trim();
+        if (!town || town === '00000000') return { depto: '', municipio: '' };
+        if (/^\d{2}000000$/.test(town)) {
+            return { depto: depto || departamentoIdPorCodigo(formState, town.slice(0, 2)), municipio: '' };
+        }
+        return { depto: depto, municipio: ciudad };
+    }
+
+    function prefillNuevaBarrera(ctx) {
+        var cfg = BARRERAS[ctx.repeaterId];
+        if (!cfg) return {};
+        var sector = '';
+        var depto = '';
+        var municipio = '';
+        if (cfg.bucket === 'ident') {
+            sector = SECTOR_BARRERA[String(ctx.readParent(Q_IDENT.sector) || '').trim()] || '';
+            depto = String(ctx.readParent(Q_IDENT.depto) || '').trim();
+            municipio = String(ctx.readParent(Q_IDENT.municipio) || '').trim();
+            if (!depto || depto === NIVEL_NACIONAL) {
+                depto = '';
+                municipio = '';
+            } else if (!municipio || municipio === NIVEL_DEPARTAMENTAL) {
+                municipio = '';
+            }
+        } else {
+            var list = (ctx.formState && ctx.formState.currentEntities) || [];
+            var entity = list[Math.max(0, (ctx.parentIteration || 1) - 1)] || {};
+            sector = SECTOR_BARRERA[String(entity.sector || '').trim()] || '';
+            var lugar = territorioSede(ctx.formState || {}, entity);
+            depto = lugar.depto;
+            municipio = lugar.municipio;
+        }
+        var out = {};
+        if (sector) out[cfg.sector] = sector;
+        if (depto) out[cfg.depto] = depto;
+        if (municipio) out[cfg.municipio] = municipio;
+        return out;
+    }
+
     function onAnswers(vm, payload) {
         ensure(vm);
         vm._lastAnswers = payload;
@@ -183,8 +283,14 @@
 
     window.SeguimientoV4 = {
         formId: 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f',
+        nivelNacional: NIVEL_NACIONAL,
+        nivelDepartamental: NIVEL_DEPARTAMENTAL,
+        departamentosIdent: function (departments) {
+            return [{ value: NIVEL_NACIONAL, label: 'Entidad nacional' }].concat(departments || []);
+        },
         attachCase: attachCase,
         onAnswers: onAnswers,
         ensure: ensure,
+        prefillNuevaBarrera: prefillNuevaBarrera,
     };
 })();

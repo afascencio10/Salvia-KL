@@ -188,6 +188,9 @@ type FormServiceDeps struct {
 	EntityObligationRepo         repository.EntityObligationRepository
 	EntityCaseObligationRepo     repository.EntityCaseObligationRepository
 	EntityCaseFollowUpRepo       repository.EntityCaseFollowUpRepository
+	// OtraSede crea o reutiliza la sede de «Otra ¿cuál?». Nil: esa opción no
+	// crea entity_case.
+	OtraSede OtraSedeResolver
 }
 
 type formService struct {
@@ -225,6 +228,7 @@ type formService struct {
 	entityObligationRepo         repository.EntityObligationRepository
 	entityCaseObligationRepo     repository.EntityCaseObligationRepository
 	entityCaseFollowUpRepo       repository.EntityCaseFollowUpRepository
+	otraSede                     OtraSedeResolver
 }
 
 func NewFormService(deps FormServiceDeps) FormService {
@@ -263,6 +267,7 @@ func NewFormService(deps FormServiceDeps) FormService {
 		entityObligationRepo:         deps.EntityObligationRepo,
 		entityCaseObligationRepo:     deps.EntityCaseObligationRepo,
 		entityCaseFollowUpRepo:       deps.EntityCaseFollowUpRepo,
+		otraSede:                     deps.OtraSede,
 	}
 }
 
@@ -1504,6 +1509,8 @@ func checkVisibility(
 				condFailed = !strings.Contains(stateVal, trigVal)
 			case "not_contains":
 				condFailed = strings.Contains(stateVal, trigVal)
+			case "not_equals":
+				condFailed = stateVal == trigVal
 			}
 			if condFailed {
 				failed = append(failed, FailedCondition{
@@ -1543,6 +1550,8 @@ func checkVisibility(
 				condFailed = !strings.Contains(answer.Value, trigVal)
 			case "not_contains":
 				condFailed = strings.Contains(answer.Value, trigVal)
+			case "not_equals":
+				condFailed = answer.Value == trigVal
 			}
 		}
 
