@@ -6,7 +6,9 @@ import (
 	salvia_config "bitsflow/salvia/config"
 	"bitsflow/salvia/service"
 	"errors"
+	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -17,6 +19,9 @@ import (
 // relacionadas manualmente con un caso ("Gestión institucional").
 type EntityCaseController struct {
 	svc service.EntityCaseService
+	// OtraSede crea o reutiliza la sede de «Otra ¿cuál?». Nil: esa opción
+	// responde que no se pudo registrar la entidad.
+	OtraSede service.OtraSedeResolver
 }
 
 func NewEntityCaseController(svc service.EntityCaseService) *EntityCaseController {
@@ -168,10 +173,12 @@ func (c *EntityCaseController) List(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, items)
 }
 
-// Create asocia una sede de entidad (entity_branch) al caso.
+// Create asocia una sede de entidad (entity_branch) al caso. Si el cuerpo
+// trae otra, primero crea o reutiliza la sede de la entidad genérica del sector.
 //
 //	POST /api/v1/casos/:id/entidades
 //	Body: { "entityBranchId": 12, "objetivo": "...", "createdById": "icode" }
+//	  o   { "otra": { "sector", "nombre", "departamento", "municipio", "ciudad" }, ... }
 func (c *EntityCaseController) Create(ctx *gin.Context) {
 	s := requireCaseDetailAccess(ctx)
 	if s == nil {
@@ -184,21 +191,57 @@ func (c *EntityCaseController) Create(ctx *gin.Context) {
 	caseID := ctx.Param("id")
 
 	var body struct {
-		EntityBranchID int64    `json:"entityBranchId" binding:"required"`
+		EntityBranchID int64    `json:"entityBranchId"`
 		Objetivo       *string  `json:"objetivo"`
 		Solicitud      *string  `json:"solicitud"`
 		Radicado       *string  `json:"radicado"`
 		CreatedByID    string   `json:"createdById" binding:"required"`
 		ObligationIds  []string `json:"obligationIds"`
+		Otra           *struct {
+			Sector       string `json:"sector"`
+			Nombre       string `json:"nombre"`
+			Departamento string `json:"departamento"`
+			Municipio    string `json:"municipio"`
+			Ciudad       string `json:"ciudad"`
+		} `json:"otra"`
 	}
 	if err := ctx.ShouldBindJSON(&body); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
+	branchID := body.EntityBranchID
+	if body.Otra != nil {
+		if c.OtraSede == nil {
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "No se pudo registrar la entidad"})
+			return
+		}
+		id, err := c.OtraSede.FindOrCreate(ctx.Request.Context(), service.OtraSedeInput{
+			Sector:       body.Otra.Sector,
+			Nombre:       body.Otra.Nombre,
+			Departamento: body.Otra.Departamento,
+			Municipio:    body.Otra.Municipio,
+			Ciudad:       body.Otra.Ciudad,
+		})
+		if err != nil {
+			log.Printf("[entity-case] otra sede: %v", err)
+			if otraEsErrorDeDatos(err) {
+				ctx.JSON(http.StatusBadRequest, gin.H{"error": "No se pudo registrar la entidad. Revisa el nombre, el sector y el territorio."})
+				return
+			}
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "No se pudo registrar la entidad"})
+			return
+		}
+		branchID = id
+	}
+	if branchID <= 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Selecciona una entidad"})
+		return
+	}
+
 	ec, err := c.svc.Create(ctx.Request.Context(), service.CreateEntityCaseInput{
 		CaseID:         caseID,
-		EntityBranchID: body.EntityBranchID,
+		EntityBranchID: branchID,
 		Objetivo:       body.Objetivo,
 		Solicitud:      body.Solicitud,
 		Radicado:       body.Radicado,
@@ -214,6 +257,16 @@ func (c *EntityCaseController) Create(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusCreated, ec)
+}
+
+// otraEsErrorDeDatos distingue un territorio o un nombre que no se puede
+// guardar de un fallo al escribir en la base.
+func otraEsErrorDeDatos(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "sin entidad genérica") ||
+		strings.Contains(msg, "falta el nombre") ||
+		strings.Contains(msg, "no tiene código DANE") ||
+		strings.Contains(msg, "falta la ciudad")
 }
 
 // GetDetail — GET /api/v1/entity-cases/:entityCaseId/detail

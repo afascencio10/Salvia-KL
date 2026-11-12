@@ -396,6 +396,7 @@ func main() {
 	entityLetterCtrl := salvia_ctrl.NewEntityLetterController(entityLetterSvc)
 
 	entityCaseCtrl := salvia_ctrl.NewEntityCaseController(entityCaseSvc)
+	entityCaseCtrl.OtraSede = service.NewGormOtraSede(gormDB)
 	entityObligationResponseCtrl := salvia_ctrl.NewEntityObligationResponseController(entityObligationResponseSvc)
 	caseProfessionalCtrl := salvia_ctrl.NewCaseProfessionalController(caseProfessionalSvc)
 	articulatingMechanismCtrl := salvia_ctrl.NewCaseArticulatingMechanismController(articulatingMechanismSvc)

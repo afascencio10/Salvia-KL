@@ -13,7 +13,8 @@ type EntidadGenerica struct {
 }
 
 // EntidadesGenericas es una fila por opción de «Sector de la entidad»
-// en Identificación de entidades. he, js y pt ya los usan entidades reales:
+// en Identificación de entidades, más Otras instituciones del modal de
+// Gestión institucional. he, js, pt y os ya los usan entidades reales:
 // la genérica es otra fila, no las reemplaza.
 func EntidadesGenericas() []EntidadGenerica {
 	return []EntidadGenerica{
@@ -26,6 +27,7 @@ func EntidadesGenericas() []EntidadGenerica {
 		{SectorForm: "osc", SectorCode: "oc", ICode: "generica-osc", Nombre: "Entidad genérica — OSC"},
 		{SectorForm: "clave", SectorCode: "cl", ICode: "generica-clave", Nombre: "Entidad genérica — Entidades clave"},
 		{SectorForm: "otra", SectorCode: "ot", ICode: "generica-otra", Nombre: "Entidad genérica — Otra"},
+		{SectorForm: "otras_instituciones", SectorCode: "os", ICode: "generica-os", Nombre: "Entidad genérica — Otras instituciones"},
 	}
 }
 
@@ -40,15 +42,11 @@ func EntidadGenericaPorSector(sectorForm string) (EntidadGenerica, bool) {
 	return EntidadGenerica{}, false
 }
 
-// SectorFormAEntitySector traduce el valor del formulario al código de
-// salvia.entity.entity_sector. otras_instituciones es el sector del modal de
-// entidades del caso, que no está en el formulario de seguimiento.
+// SectorFormAEntitySector traduce el valor del formulario o del modal al
+// código de salvia.entity.entity_sector.
 func SectorFormAEntitySector(sectorForm string) string {
 	if g, ok := EntidadGenericaPorSector(sectorForm); ok {
 		return g.SectorCode
-	}
-	if strings.TrimSpace(sectorForm) == "otras_instituciones" {
-		return "os"
 	}
 	return ""
 }

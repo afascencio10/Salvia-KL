@@ -7,8 +7,8 @@ func TestEntidadesGenericasUnicas(t *testing.T) {
 	seenCode := map[string]bool{}
 	seenICode := map[string]bool{}
 	list := EntidadesGenericas()
-	if len(list) != 9 {
-		t.Fatalf("se esperaban 9 entidades genéricas, hay %d", len(list))
+	if len(list) != 10 {
+		t.Fatalf("se esperaban 10 entidades genéricas, hay %d", len(list))
 	}
 	for _, g := range list {
 		if seenForm[g.SectorForm] || seenCode[g.SectorCode] || seenICode[g.ICode] {
@@ -23,6 +23,9 @@ func TestEntidadesGenericasUnicas(t *testing.T) {
 	}
 	if SectorFormAEntitySector("otras_instituciones") != "os" {
 		t.Fatal("otras_instituciones debe seguir siendo os")
+	}
+	if g, ok := EntidadGenericaPorSector("otras_instituciones"); !ok || g.ICode != "generica-os" {
+		t.Fatal("otras_instituciones debe usar la entidad genérica generica-os")
 	}
 	if SectorFormAEntitySector("educacion") != "ed" {
 		t.Fatal("educacion debe mapear a ed")

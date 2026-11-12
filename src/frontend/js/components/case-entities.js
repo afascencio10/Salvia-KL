@@ -30,7 +30,7 @@
         .ce-modal-close { background:none;border:none;font-size:1.2rem;color:#9ca3af;cursor:pointer;line-height:1 }
         .ce-modal-body { padding:16px 20px;display:flex;flex-direction:column;gap:14px }
         .ce-field label { display:block;font-size:.78rem;font-weight:600;color:#374151;margin-bottom:4px }
-        .ce-field select, .ce-field textarea { width:100%;font-size:.85rem;border:1px solid #d1d5db;border-radius:8px;padding:8px 10px;outline:none;box-sizing:border-box }
+        .ce-field select, .ce-field textarea, .ce-field input { width:100%;font-size:.85rem;border:1px solid #d1d5db;border-radius:8px;padding:8px 10px;outline:none;box-sizing:border-box }
         .ce-field textarea { resize:vertical;min-height:70px;font-family:inherit }
         .ce-field-error { color:#dc2626;font-size:.72rem;margin-top:3px }
         .ce-modal-footer { display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid #f3f4f6 }
@@ -91,7 +91,7 @@ app.component('case-entities', {
             cargandoEntidades: false,
             guardando: false,
             errores: {},
-            form: { departamento: '', ciudad: '', municipio: '', sector: '', entidadId: '', objetivo: '', solicitud: '', radicado: '', obligaciones: [] },
+            form: { departamento: '', ciudad: '', municipio: '', sector: '', entidadId: '', otraNombre: '', objetivo: '', solicitud: '', radicado: '', obligaciones: [] },
 
             // Checklist de tareas de la entidad seleccionada
             tareasEntidad: [],           // catálogo de tareas de la entidad elegida [{value, label}]
@@ -119,8 +119,10 @@ app.component('case-entities', {
                 return porSector && porTexto && porBarreras;
             });
         },
+        esOtra: function() { return this.form.entidadId === 'otra'; },
         formValido: function() {
-            return !!this.form.entidadId && !!this.form.objetivo.trim();
+            var entidad = this.esOtra ? !!this.form.otraNombre.trim() : !!this.form.entidadId;
+            return entidad && !!this.form.objetivo.trim();
         },
         // Cualquier rol con acceso a la pantalla de Detalle del Caso puede ver/filtrar
         // entidades (ya lo garantiza el backend al montar este componente) — pero solo
@@ -158,7 +160,7 @@ app.component('case-entities', {
 
         // ── Modal: agregar entidad ──────────────────────────────────────────────
         abrirModalAgregar: function() {
-            this.form = { departamento: '', ciudad: '', municipio: '', sector: '', entidadId: '', objetivo: '', solicitud: '', radicado: '', obligaciones: [] };
+            this.form = { departamento: '', ciudad: '', municipio: '', sector: '', entidadId: '', otraNombre: '', objetivo: '', solicitud: '', radicado: '', obligaciones: [] };
             this.ciudades = [];
             this.municipios = [];
             this.entidadesDisponibles = [];
@@ -187,6 +189,7 @@ app.component('case-entities', {
             this.municipios = [];
             this.entidadesDisponibles = [];
             this.form.entidadId = '';
+            this.form.otraNombre = '';
             if (!this.form.departamento) return;
             if (this.esNivelNacional) { this.buscarEntidadesDisponibles(); return; }
             var self = this;
@@ -200,6 +203,7 @@ app.component('case-entities', {
             this.municipios = [];
             this.entidadesDisponibles = [];
             this.form.entidadId = '';
+            this.form.otraNombre = '';
             if (!this.form.ciudad) return;
             if (this.esNivelDepartamental) { this.buscarEntidadesDisponibles(); return; }
             var self = this;
@@ -211,6 +215,7 @@ app.component('case-entities', {
         onCambiaMunicipio: function() {
             this.entidadesDisponibles = [];
             this.form.entidadId = '';
+            this.form.otraNombre = '';
             this.tareasEntidad = [];
             this.form.obligaciones = [];
             this.buscarEntidadesDisponibles();
@@ -218,6 +223,7 @@ app.component('case-entities', {
         onCambiaSectorModal: function() {
             this.entidadesDisponibles = [];
             this.form.entidadId = '';
+            this.form.otraNombre = '';
             this.tareasEntidad = [];
             this.form.obligaciones = [];
             this.buscarEntidadesDisponibles();
@@ -251,32 +257,61 @@ app.component('case-entities', {
                     self.cargandoEntidades = false;
                 });
         },
+        // OtraSedeInput no usa los rótulos del modal: Ciudad del modal es el
+        // municipio (id de ciudad o __departamental__) y Municipio es el DIVIPOLA.
+        otraParaGuardar: function() {
+            var nombre = this.form.otraNombre.trim();
+            if (this.esNivelNacional) {
+                return { sector: this.form.sector, nombre: nombre, departamento: '__nacional__', municipio: '', ciudad: '' };
+            }
+            if (this.esNivelDepartamental) {
+                return { sector: this.form.sector, nombre: nombre, departamento: this.form.departamento, municipio: '__departamental__', ciudad: '' };
+            }
+            return {
+                sector: this.form.sector,
+                nombre: nombre,
+                departamento: this.form.departamento,
+                municipio: this.form.ciudad,
+                ciudad: this.form.municipio,
+            };
+        },
         guardarEntidad: function() {
             var self = this;
             var errores = {};
-            if (!this.form.entidadId) errores.entidad = 'Selecciona una entidad';
+            if (this.esOtra) {
+                if (!this.form.otraNombre.trim()) errores.otra = 'Escribe el nombre de la entidad';
+            } else if (!this.form.entidadId) {
+                errores.entidad = 'Selecciona una entidad';
+            }
             if (!this.form.objetivo.trim()) errores.objetivo = 'Describe el objetivo con la entidad';
             this.errores = errores;
             if (Object.keys(errores).length > 0) return;
+
+            var cuerpo = {
+                objetivo: self.form.objetivo.trim(),
+                solicitud: self.form.solicitud.trim() || null,
+                radicado: self.form.radicado.trim() || null,
+                createdById: self.userId,
+                obligationIds: self.esOtra ? [] : self.form.obligaciones,
+            };
+            if (self.esOtra) cuerpo.otra = self.otraParaGuardar();
+            else cuerpo.entityBranchId = Number(self.form.entidadId);
 
             self.guardando = true;
             fetch('/api/v1/casos/' + self.caseId + '/entidades', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    entityBranchId: Number(self.form.entidadId),
-                    objetivo: self.form.objetivo.trim(),
-                    solicitud: self.form.solicitud.trim() || null,
-                    radicado: self.form.radicado.trim() || null,
-                    createdById: self.userId,
-                    obligationIds: self.form.obligaciones,
-                }),
+                body: JSON.stringify(cuerpo),
             })
                 .then(function(res) {
                     if (res.status === 409) {
                         return res.json().then(function(d) { throw new Error(d.error || 'Esta entidad ya está asociada a este caso'); });
                     }
-                    if (!res.ok) throw new Error('Error ' + res.status);
+                    if (!res.ok) {
+                        return res.json().catch(function() { return {}; }).then(function(d) {
+                            throw new Error(d.error || ('Error ' + res.status));
+                        });
+                    }
                     return res.json();
                 })
                 .then(function() {
@@ -296,7 +331,8 @@ app.component('case-entities', {
         onCambiaEntidad: function() {
             this.tareasEntidad = [];
             this.form.obligaciones = [];
-            if (!this.form.entidadId) return;
+            if (this.form.entidadId !== 'otra') this.form.otraNombre = '';
+            if (!this.form.entidadId || this.form.entidadId === 'otra') return;
             var self = this;
             self.cargandoTareas = true;
             fetch('/api/v1/entity-branches/' + encodeURIComponent(this.form.entidadId) + '/obligations')
@@ -461,21 +497,25 @@ app.component('case-entities', {
                         </div>
 
                         <div v-if="cargandoEntidades" class="ce-hint">Buscando sedes disponibles...</div>
-                        <div v-else-if="form.sector && entidadesDisponibles.length === 0" class="ce-hint">
-                            No hay sedes registradas en este municipio y sector. Puedes crear una desde Sedes.
-                        </div>
 
-                        <div class="ce-field" v-if="entidadesDisponibles.length > 0">
+                        <div class="ce-field" v-if="form.sector && hayTerritorio && !cargandoEntidades">
                             <label>Entidad *</label>
                             <select v-model="form.entidadId" @change="onCambiaEntidad">
                                 <option value="">Seleccione la entidad</option>
                                 <option v-for="opt in entidadesDisponibles" :key="opt.id" :value="opt.id">\${ opt.name }</option>
+                                <option value="otra">Otra</option>
                             </select>
                             <div v-if="errores.entidad" class="ce-field-error">\${ errores.entidad }</div>
                         </div>
 
-                        <!-- Checklist de tareas de la entidad (solo tras elegir entidad) -->
-                        <div class="ce-field" v-if="form.entidadId">
+                        <div class="ce-field" v-if="esOtra">
+                            <label>Otra ¿cuál? *</label>
+                            <input type="text" v-model="form.otraNombre" placeholder="Nombre de la entidad" />
+                            <div v-if="errores.otra" class="ce-field-error">\${ errores.otra }</div>
+                        </div>
+
+                        <!-- Checklist de tareas de la entidad (solo tras elegir una sede del catálogo) -->
+                        <div class="ce-field" v-if="form.entidadId && !esOtra">
                             <label>Acciones institucionales</label>
                             <div v-if="cargandoTareas" class="ce-hint">Cargando tareas...</div>
                             <div v-else-if="tareasEntidad.length === 0" class="ce-hint">
