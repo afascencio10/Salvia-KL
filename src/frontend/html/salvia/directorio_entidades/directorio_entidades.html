@@ -43,6 +43,16 @@
             <option value="">Municipio</option>
             <option v-for="c in filteredCities" :key="c.iCode" :value="c.iCode">${ c.label }</option>
         </select>
+        <!-- Solo para quien puede editar: es quien completa lo que falte. -->
+        <select v-if="canEdit" class="de-select-sm" v-model="filters.missing" @change="loadEntities">
+            <option value="">Datos: todos</option>
+            <option value="any">Falta algún dato de contacto</option>
+            <option value="geo">Sin coordenadas</option>
+            <option value="email">Sin correo</option>
+            <option value="hours">Sin horario</option>
+            <option value="phone">Sin teléfono</option>
+            <option value="sector">Sin sector</option>
+        </select>
         <button v-if="hasActiveFilters" class="de-link-clear" @click="clearFilters">
             <i class="fas fa-xmark"></i> Limpiar
         </button>
@@ -80,6 +90,10 @@
                             <span v-if="e.divipola"><i class="fas fa-hashtag"></i>DIVIPOLA ${ e.divipola }</span>
                             <span v-if="e.phone"><i class="fas fa-phone"></i>${ e.phone }</span>
                             <span v-if="e.email"><i class="fas fa-envelope"></i>${ e.email }</span>
+                        </div>
+                        <div v-if="canEdit && e.missing && e.missing.length" class="de-item-missing">
+                            <i class="fas fa-triangle-exclamation"></i>
+                            <span>Falta: ${ faltantesTexto(e) }</span>
                         </div>
                         <div class="de-item-actions"
                              v-if="canEdit || canDisable || (canCreateUser && tiposConUsuario.includes(e.type))">
@@ -350,8 +364,11 @@ var deApp = Vue.createApp({
                 type: '',
                 departmentId: '',
                 cityICode: '',
-                name: ''
+                name: '',
+                missing: ''
             },
+            // Mismas claves que devuelve el backend en "missing".
+            faltantesEtiquetas: { phone: 'Teléfono', email: 'Correo', hours: 'Horario', geo: 'Coordenadas', sector: 'Sector' },
             departments: [],
             allCities: [],
             filteredCities: [],
@@ -474,10 +491,14 @@ var deApp = Vue.createApp({
         },
         hasActiveFilters() {
             const f = this.filters;
-            return !!(f.sector || f.type || f.departmentId || f.cityICode || f.name);
+            return !!(f.sector || f.type || f.departmentId || f.cityICode || f.name || f.missing);
         }
     },
     methods: {
+        faltantesTexto(e) {
+            const etiquetas = this.faltantesEtiquetas;
+            return (e.missing || []).map(function (k) { return etiquetas[k] || k; }).join(' · ');
+        },
         logout() {
             logout('/seguridad/logout');
         },
@@ -658,7 +679,7 @@ var deApp = Vue.createApp({
             this.searchTimer = setTimeout(function(){ self.loadEntities(); }, 350);
         },
         clearFilters() {
-            this.filters = { sector: '', type: '', departmentId: '', cityICode: '', name: '' };
+            this.filters = { sector: '', type: '', departmentId: '', cityICode: '', name: '', missing: '' };
             this.filteredCities = [];
             this.loadEntities();
         },
@@ -671,6 +692,7 @@ var deApp = Vue.createApp({
                 if (this.filters.departmentId) params.set('departmentId', this.filters.departmentId);
                 if (this.filters.cityICode)    params.set('cityICode', this.filters.cityICode);
                 if (this.filters.name)         params.set('name', this.filters.name);
+                if (this.filters.missing)      params.set('missing', this.filters.missing);
                 params.set('limit', '500');
                 const r = await fetch('/api/v1/directories?' + params.toString());
                 if (!r.ok) {

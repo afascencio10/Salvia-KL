@@ -595,3 +595,22 @@
     line-height: 1.4;
     color: var(--de-text-muted);
 }
+
+/* ── Datos que le faltan a una entidad (solo se muestra a quien puede editar) ─ */
+.de-item-missing {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 5px 9px;
+    width: fit-content;
+    max-width: 100%;
+    border-radius: 8px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+.de-item-missing i { flex-shrink: 0; font-size: 11px; }

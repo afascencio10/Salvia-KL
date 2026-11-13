@@ -154,6 +154,9 @@ func (c *DirectoryController) List(ctx *gin.Context) {
 	if ctx.Query("includeInactive") == "true" {
 		filters.IncludeInactive = true
 	}
+	if v := ctx.Query("missing"); v != "" {
+		filters.Missing = strings.Split(v, ",")
+	}
 
 	page := ginQueryInt(ctx, "page", 0)
 	limit := ginQueryInt(ctx, "limit", 200)
