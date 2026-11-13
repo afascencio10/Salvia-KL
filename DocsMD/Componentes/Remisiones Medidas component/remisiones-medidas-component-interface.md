@@ -243,9 +243,9 @@ Una fila tiene como máximo un botón. La regla está en `accionDe` y queda part
 
 ## Modal Reasignar remisiones
 
-Título "Reasignar remisiones". Texto con la cantidad seleccionada. Select "Agente de Medidas" cargado con `GET .../agentes`. "Reasignar" queda deshabilitado hasta elegir un agente. Cancelar, o confirmar (E-10).
+Título "Reasignar remisiones". Texto con la cantidad seleccionada. El cuerpo hace scroll. Por cada remisión seleccionada, en solo lectura: nombre del caso, medidas, motivo y concepto técnico (texto, resultado, profesional y fecha). Sin motivo se lee "Sin motivo". Sin revisión, "Sin concepto técnico." Debajo, un textarea opcional "Recomendación o comentario". El select "Agente de Medidas" es uno solo y se carga con `GET .../agentes`. "Reasignar" queda deshabilitado hasta elegir un agente. El comentario no lo bloquea. Cancelar, o confirmar (E-10).
 
-Abrirlo desde la barra usa la selección que ya había. "Asignar agente" no abre este modal.
+Abrirlo desde la barra usa la selección que ya había. "Asignar agente" no abre este modal: abre la tarea `asignar_agente_medidas`, que muestra el mismo contexto de una sola remisión.
 
 ---
 

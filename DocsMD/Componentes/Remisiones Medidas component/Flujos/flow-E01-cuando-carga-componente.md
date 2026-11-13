@@ -133,6 +133,7 @@ PASO 4 — Respuesta
     "urgencyLabel": "Riesgo inminente",
     "submittedByName": "María González",
     "referredAt": "2026-06-05",
+    "reason": "Motivo con el que se remitió",
     "status": "caracterizado",
     "statusLabel": "Caracterizado",
     "assignedAgent": { "id": "icode", "nombre": "Pedro Ramírez" },
@@ -152,7 +153,8 @@ PASO 4 — Respuesta
   3 Alto, 4 Extremo).
   municipality es town_name del municipio de la víctima.
   submittedByName es el nombre del general_user de submitted_by.
-  El listado no pinta reason ni rejection_reason.
+  La fila no pinta reason ni rejection_reason.
+  reason viaja en el ítem para el modal de reasignación (E-08).
 
   Orden de items:
 

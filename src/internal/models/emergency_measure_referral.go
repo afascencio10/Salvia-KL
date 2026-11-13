@@ -10,24 +10,27 @@ import (
 // Las medidas solicitadas viven en salvia.emergency_measure.referral_id.
 // El status de la medida no alimenta esta bandeja.
 type EmergencyMeasureReferral struct {
-	ID                   string         `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
-	CaseID               string         `gorm:"type:varchar(36);not null;column:case_id" json:"caseId"`
-	FollowUpID           *string        `gorm:"type:uuid;column:follow_up_id" json:"followUpId,omitempty"`
-	Status               string         `gorm:"type:varchar(60);not null;default:'pendiente_de_revision'" json:"status"`
-	Urgency              string         `gorm:"type:varchar(30);not null;default:'normal'" json:"urgency"`
-	AssignedAgentID      *string        `gorm:"type:varchar(36);column:assigned_agent_id" json:"assignedAgentId,omitempty"`
-	SubmittedBy          *string        `gorm:"type:varchar(36);column:submitted_by" json:"submittedBy,omitempty"`
-	SubmittedByTeam      *string        `gorm:"type:varchar(50);column:submitted_by_team" json:"submittedByTeam,omitempty"`
-	Reason               *string        `gorm:"type:text" json:"reason,omitempty"`
-	RejectionReason      *string        `gorm:"type:text;column:rejection_reason" json:"rejectionReason,omitempty"`
-	ReferredAt           *time.Time     `gorm:"type:date;column:referred_at" json:"referredAt,omitempty"`
-	ReviewProfessionalID *string        `gorm:"type:varchar(36);column:review_professional_id" json:"reviewProfessionalId,omitempty"`
-	ReviewConcept        *string        `gorm:"type:text;column:review_concept" json:"reviewConcept,omitempty"`
-	ReviewResult         *string        `gorm:"type:varchar(60);column:review_result" json:"reviewResult,omitempty"`
-	ReviewDate           *time.Time     `gorm:"type:date;column:review_date" json:"reviewDate,omitempty"`
-	CreatedAt            time.Time      `json:"createdAt"`
-	UpdatedAt            time.Time      `json:"updatedAt"`
-	DeletedAt            gorm.DeletedAt `gorm:"index" json:"-"`
+	ID                   string     `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	CaseID               string     `gorm:"type:varchar(36);not null;column:case_id" json:"caseId"`
+	FollowUpID           *string    `gorm:"type:uuid;column:follow_up_id" json:"followUpId,omitempty"`
+	Status               string     `gorm:"type:varchar(60);not null;default:'pendiente_de_revision'" json:"status"`
+	Urgency              string     `gorm:"type:varchar(30);not null;default:'normal'" json:"urgency"`
+	AssignedAgentID      *string    `gorm:"type:varchar(36);column:assigned_agent_id" json:"assignedAgentId,omitempty"`
+	SubmittedBy          *string    `gorm:"type:varchar(36);column:submitted_by" json:"submittedBy,omitempty"`
+	SubmittedByTeam      *string    `gorm:"type:varchar(50);column:submitted_by_team" json:"submittedByTeam,omitempty"`
+	Reason               *string    `gorm:"type:text" json:"reason,omitempty"`
+	RejectionReason      *string    `gorm:"type:text;column:rejection_reason" json:"rejectionReason,omitempty"`
+	ReferredAt           *time.Time `gorm:"type:date;column:referred_at" json:"referredAt,omitempty"`
+	ReviewProfessionalID *string    `gorm:"type:varchar(36);column:review_professional_id" json:"reviewProfessionalId,omitempty"`
+	ReviewConcept        *string    `gorm:"type:text;column:review_concept" json:"reviewConcept,omitempty"`
+	ReviewResult         *string    `gorm:"type:varchar(60);column:review_result" json:"reviewResult,omitempty"`
+	ReviewDate           *time.Time `gorm:"type:date;column:review_date" json:"reviewDate,omitempty"`
+	// AssignmentComment es la recomendación del coordinador al asignar el agente.
+	// Vacío no borra un comentario anterior.
+	AssignmentComment *string        `gorm:"type:text;column:assignment_comment" json:"assignmentComment,omitempty"`
+	CreatedAt         time.Time      `json:"createdAt"`
+	UpdatedAt         time.Time      `json:"updatedAt"`
+	DeletedAt         gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// CharacterizationSubmissionID es el salvia.form_submission de la entrevista
 	// de caracterización de esta remisión. Lo escribe el init de la entrevista y

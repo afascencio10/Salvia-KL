@@ -65,6 +65,7 @@ type EmergencyReferralDetail struct {
 	EmergencyReferralItem
 	Reason              string `json:"reason"`
 	RejectionReason     string `json:"rejectionReason"`
+	AssignmentComment   string `json:"assignmentComment,omitempty"`
 	SubmittedByTeam     string `json:"submittedByTeam"`
 	ChildrenNumber      *int   `json:"childrenNumber"`
 	ChildrenAges        string `json:"childrenAges"`
@@ -90,6 +91,7 @@ type EmergencyReferralItem struct {
 	UrgencyLabel    string                   `json:"urgencyLabel"`
 	SubmittedByName string                   `json:"submittedByName"`
 	ReferredAt      string                   `json:"referredAt"`
+	Reason          string                   `json:"reason"`
 	Status          string                   `json:"status"`
 	StatusLabel     string                   `json:"statusLabel"`
 	AssignedAgent   *EmergencyReferralAgent  `json:"assignedAgent"`
@@ -129,7 +131,7 @@ type EmergencyMeasureReferralService interface {
 	Detail(ctx context.Context, vista, sessionAgentID, id string) (*EmergencyReferralDetail, error)
 	Agents(ctx context.Context) (*EmergencyReferralCatalogResponse, error)
 	Reviewers(ctx context.Context) (*EmergencyReferralCatalogResponse, error)
-	Reassign(ctx context.Context, ids []string, agentID, actorID string) (*EmergencyReferralReassignResult, error)
+	Reassign(ctx context.Context, ids []string, agentID, actorID string, comments map[string]string) (*EmergencyReferralReassignResult, error)
 	Review(ctx context.Context, id, professionalID, concept, result string) (*EmergencyReferralItem, error)
 }
 
@@ -219,6 +221,7 @@ func (s *emergencyMeasureReferralService) Detail(ctx context.Context, vista, ses
 		EmergencyReferralItem: toItem(row.EmergencyReferralRow),
 		Reason:                row.Reason,
 		RejectionReason:       row.RejectionReason,
+		AssignmentComment:     row.AssignmentComment,
 		SubmittedByTeam:       row.SubmittedByTeam,
 		ChildrenNumber:        row.ChildrenNumber,
 		ChildrenAges:          row.ChildrenAges,
@@ -261,7 +264,7 @@ func (s *emergencyMeasureReferralService) catalog(ctx context.Context, role stri
 	return &EmergencyReferralCatalogResponse{Items: items}, nil
 }
 
-func (s *emergencyMeasureReferralService) Reassign(ctx context.Context, ids []string, agentID, actorID string) (*EmergencyReferralReassignResult, error) {
+func (s *emergencyMeasureReferralService) Reassign(ctx context.Context, ids []string, agentID, actorID string, comments map[string]string) (*EmergencyReferralReassignResult, error) {
 	clean := uniqueIDs(ids)
 	if len(clean) == 0 || strings.TrimSpace(agentID) == "" {
 		return nil, ErrReferralInvalidFilter
@@ -273,7 +276,7 @@ func (s *emergencyMeasureReferralService) Reassign(ctx context.Context, ids []st
 	if !ok {
 		return nil, ErrReferralInvalidAgent
 	}
-	if err := s.repo.Reassign(ctx, clean, agentID, actorID); err != nil {
+	if err := s.repo.Reassign(ctx, clean, agentID, actorID, comments); err != nil {
 		if errors.Is(err, repository.ErrReferralMissing) {
 			return nil, ErrReferralNotFound
 		}
@@ -438,6 +441,7 @@ func toItem(row repository.EmergencyReferralRow) EmergencyReferralItem {
 		UrgencyLabel:    models.EmergencyReferralUrgencyLabel(row.Urgency),
 		SubmittedByName: row.SubmittedByName,
 		ReferredAt:      row.ReferredAt,
+		Reason:          row.Reason,
 		Status:          row.Status,
 		StatusLabel:     models.EmergencyReferralStatusLabel(row.Status),
 	}

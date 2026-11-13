@@ -449,6 +449,33 @@
             margin: 6px 0 0;
             line-height: 1.4;
         }
+        .ctm-asignacion {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .ctm-asignacion-nombre {
+            margin: 0 0 8px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #111827;
+        }
+        .ctm-asignacion-texto {
+            margin: 0 0 10px;
+            font-size: 13px;
+            color: #374151;
+            white-space: pre-wrap;
+            line-height: 1.45;
+        }
+        .ctm-asignacion-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 0 0 10px;
+        }
+        .ctm-chip--static { cursor: default; }
 
         /* Entrevista de caracterización (rol am) ───────────────────────────── */
         /* El modal se agranda en el paso 3 (entrevista completa). */
@@ -614,6 +641,9 @@ app.component('case-task-modal', {
             agentesMedidas: [],
             cargandoAgentes: false,
             errorAgentes: '',
+            contextoAsignacion: null,
+            cargandoContextoAsignacion: false,
+            errorContextoAsignacion: '',
             intentosPrevios: 0,
             cargandoIntentos: false,
             medidasRemitidas: [],
@@ -1519,8 +1549,9 @@ app.component('case-task-modal', {
                     this.cargarChat();
                     break;
                 case 'asignar_agente_medidas':
-                    this.form = { agentId: '' };
+                    this.form = { agentId: '', comentario: '' };
                     this.cargarAgentesMedidas();
+                    this.cargarContextoAsignacion();
                     break;
                 case 'gestion_llamada':
                     this.form = {
@@ -1913,6 +1944,36 @@ app.component('case-task-modal', {
 
         /* ── Build formData ──────────────────────────────────────────────── */
 
+        cargarContextoAsignacion() {
+            var self = this;
+            var id = this.tarea && this.tarea.emergencyMeasureReferralId;
+            this.contextoAsignacion = null;
+            this.errorContextoAsignacion = '';
+            if (!id) {
+                this.errorContextoAsignacion = 'No se encontró la remisión de la tarea.';
+                return;
+            }
+            this.cargandoContextoAsignacion = true;
+            fetch('/api/v1/emergency-measure-referrals/' + encodeURIComponent(id), { credentials: 'same-origin' })
+                .then(function(res) { return res.json().then(function(body) { return { ok: res.ok, body: body }; }); })
+                .then(function(res) {
+                    if (!res.ok || !res.body) {
+                        self.errorContextoAsignacion = 'No se pudo cargar la remisión.';
+                        return;
+                    }
+                    self.contextoAsignacion = {
+                        caseName: res.body.caseName || '',
+                        measures: Array.isArray(res.body.measures) ? res.body.measures : [],
+                        reason: res.body.reason || '',
+                        technicalReview: res.body.technicalReview || null,
+                    };
+                })
+                .catch(function() {
+                    self.errorContextoAsignacion = 'No se pudo cargar la remisión.';
+                })
+                .finally(function() { self.cargandoContextoAsignacion = false; });
+        },
+
         cargarAgentesMedidas() {
             var self = this;
             this.cargandoAgentes = true;
@@ -2167,7 +2228,10 @@ app.component('case-task-modal', {
                         descartar: !!f.descartar,
                     };
                 case 'asignar_agente_medidas':
-                    return { agentId: f.agentId };
+                    return {
+                        agentId: f.agentId,
+                        comentario: String(f.comentario || '').trim(),
+                    };
                 case 'intentar_contacto_3x3': {
                     var contacto = {
                         contesto: f.contesto,
@@ -3530,6 +3594,32 @@ app.component('case-task-modal', {
         </template>
 
         <template v-else-if="tarea && tarea.type === 'asignar_agente_medidas'">
+            <p v-if="cargandoContextoAsignacion" class="ctm-hint">Cargando la remisión…</p>
+            <p v-else-if="errorContextoAsignacion" class="ctm-hint">\${ errorContextoAsignacion }</p>
+            <div v-else-if="contextoAsignacion" class="ctm-asignacion">
+                <p class="ctm-asignacion-nombre">\${ contextoAsignacion.caseName || 'Sin nombre' }</p>
+                <p class="ctm-label">Medidas</p>
+                <div class="ctm-asignacion-chips">
+                    <span class="ctm-chip ctm-chip--static" v-for="medida in contextoAsignacion.measures" :key="medida">\${ etiquetaMedida(medida) }</span>
+                    <span v-if="!contextoAsignacion.measures.length" class="ctm-hint">Sin medidas</span>
+                </div>
+                <p class="ctm-label">Motivo</p>
+                <p class="ctm-asignacion-texto">\${ contextoAsignacion.reason || 'Sin motivo' }</p>
+                <template v-if="contextoAsignacion.technicalReview">
+                    <p class="ctm-label">Concepto técnico</p>
+                    <p class="ctm-asignacion-texto">\${ contextoAsignacion.technicalReview.concept || 'Sin concepto técnico.' }</p>
+                    <p class="ctm-hint">
+                        \${ contextoAsignacion.technicalReview.resultLabel || '' }
+                        <template v-if="contextoAsignacion.technicalReview.professionalName"> · \${ contextoAsignacion.technicalReview.professionalName }</template>
+                        <template v-if="contextoAsignacion.technicalReview.date"> · \${ contextoAsignacion.technicalReview.date }</template>
+                    </p>
+                </template>
+                <p v-else class="ctm-asignacion-texto">Sin concepto técnico.</p>
+            </div>
+            <div class="ctm-field">
+                <label class="ctm-label">Recomendación o comentario</label>
+                <textarea class="ctm-textarea" rows="3" maxlength="2000" v-model="form.comentario" placeholder="Recomendación para el agente de medidas…"></textarea>
+            </div>
             <div class="ctm-field">
                 <label class="ctm-label">Agente de Medidas</label>
                 <select class="ctm-select" v-model="form.agentId" :disabled="cargandoAgentes">

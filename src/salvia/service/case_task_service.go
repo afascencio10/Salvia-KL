@@ -1266,6 +1266,8 @@ func (s *caseTaskService) completeAsignarAgenteMedidas(ctx context.Context, task
 	if agentID == "" {
 		return fmt.Errorf("CompleteWithFormData: el agente es obligatorio")
 	}
+	comentario, _ := fd["comentario"].(string)
+	comentario = strings.TrimSpace(comentario)
 	if s.db == nil {
 		return fmt.Errorf("CompleteWithFormData: sin base de datos")
 	}
@@ -1296,15 +1298,29 @@ func (s *caseTaskService) completeAsignarAgenteMedidas(ctx context.Context, task
 		EmergencyMeasureReferralID: &refID,
 	}
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		res := tx.Exec(`
-			UPDATE salvia.emergency_measure_referral
-			   SET assigned_agent_id = ?,
-			       status = ?,
-			       updated_at = NOW()
-			 WHERE id::text = ?
-			   AND status = ?
-			   AND deleted_at IS NULL
-		`, agentID, models.EmergencyReferralStatusAsignada, refID, models.EmergencyReferralStatusPorAsignar)
+		var res *gorm.DB
+		if comentario != "" {
+			res = tx.Exec(`
+				UPDATE salvia.emergency_measure_referral
+				   SET assigned_agent_id = ?,
+				       status = ?,
+				       assignment_comment = ?,
+				       updated_at = NOW()
+				 WHERE id::text = ?
+				   AND status = ?
+				   AND deleted_at IS NULL
+			`, agentID, models.EmergencyReferralStatusAsignada, comentario, refID, models.EmergencyReferralStatusPorAsignar)
+		} else {
+			res = tx.Exec(`
+				UPDATE salvia.emergency_measure_referral
+				   SET assigned_agent_id = ?,
+				       status = ?,
+				       updated_at = NOW()
+				 WHERE id::text = ?
+				   AND status = ?
+				   AND deleted_at IS NULL
+			`, agentID, models.EmergencyReferralStatusAsignada, refID, models.EmergencyReferralStatusPorAsignar)
+		}
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: actualizar remisión: %w", res.Error)
 		}
@@ -1331,8 +1347,16 @@ func (s *caseTaskService) completeAsignarAgenteMedidas(ctx context.Context, task
 	}); err != nil {
 		return err
 	}
-	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAsignacionAgente", models.TimelineEventAgenteMedidasAsignado, models.TimelineTypeAgenteMedidasAsignado, models.TimelineDescAgenteMedidasAsignado)
+	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAsignacionAgente", models.TimelineEventAgenteMedidasAsignado, models.TimelineTypeAgenteMedidasAsignado, descripcionAsignacionAgente(comentario))
 	return nil
+}
+
+func descripcionAsignacionAgente(comment string) string {
+	comment = strings.TrimSpace(comment)
+	if comment == "" {
+		return models.TimelineDescAgenteMedidasAsignado
+	}
+	return models.TimelineDescAgenteMedidasAsignado + " " + comment
 }
 
 // completeAjustarRemision reenvía la remisión al Equipo Técnico o la descarta.

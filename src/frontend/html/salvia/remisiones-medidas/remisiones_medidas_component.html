@@ -207,11 +207,42 @@
     </section>
 
     <div v-if="reasignarAbierto" class="rme-modal-backdrop">
-        <div class="rme-modal rme-modal--sm" role="dialog" aria-modal="true" aria-labelledby="rme-reasignar-titulo">
+        <div class="rme-modal rme-modal--asignar" role="dialog" aria-modal="true" aria-labelledby="rme-reasignar-titulo">
             <h2 id="rme-reasignar-titulo" class="rme-modal-title">Reasignar remisiones</h2>
             <p class="rme-modal-text">
                 ${ selectedIds.length } remisión${ selectedIds.length === 1 ? '' : 'es' } seleccionada${ selectedIds.length === 1 ? '' : 's' }. Elige el agente destino.
             </p>
+            <div class="rme-modal-scroll">
+                <article v-for="item in remisionesSeleccionadas" :key="item.id" class="rme-asignacion-card">
+                    <p class="rme-asignacion-nombre">${ item.caso.nombre || 'Sin nombre' }</p>
+                    <p class="rme-modal-label">Medidas</p>
+                    <div class="rme-chips">
+                        <span v-for="medida in item.medidasSolicitadas" :key="item.id + medida" class="rme-chip">${ etiquetaMedida(medida) }</span>
+                        <span v-if="!item.medidasSolicitadas.length" class="rme-asignacion-texto">Sin medidas</span>
+                    </div>
+                    <p class="rme-modal-label">Motivo</p>
+                    <p class="rme-asignacion-texto">${ item.motivo || 'Sin motivo' }</p>
+                    <template v-if="item.revisionTecnica">
+                        <p class="rme-modal-label">Concepto técnico</p>
+                        <p class="rme-asignacion-texto">${ item.revisionTecnica.concepto || 'Sin concepto técnico.' }</p>
+                        <p class="rme-asignacion-meta">
+                            ${ item.revisionTecnica.resultado }
+                            <template v-if="item.revisionTecnica.profesional"> · ${ item.revisionTecnica.profesional }</template>
+                            <template v-if="item.revisionTecnica.fecha"> · ${ item.revisionTecnica.fecha }</template>
+                        </p>
+                    </template>
+                    <p v-else class="rme-asignacion-texto">Sin concepto técnico.</p>
+                    <label class="rme-modal-label" :for="'rme-reasignar-comentario-' + item.id">Recomendación o comentario</label>
+                    <textarea
+                        :id="'rme-reasignar-comentario-' + item.id"
+                        class="rme-textarea"
+                        rows="3"
+                        maxlength="2000"
+                        v-model="reasignarComentarios[item.id]"
+                        placeholder="Recomendación para el agente de medidas…"
+                    ></textarea>
+                </article>
+            </div>
             <label class="rme-modal-label" for="rme-reasignar-agente">Agente de Medidas</label>
             <select id="rme-reasignar-agente" class="rme-input rme-input--block" v-model="reasignarAgenteId">
                 <option value="">Seleccionar agente…</option>

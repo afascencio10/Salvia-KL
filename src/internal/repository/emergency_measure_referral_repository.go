@@ -51,14 +51,15 @@ type EmergencyReferralRow struct {
 	ReviewConcept          string
 	ReviewResult           string
 	ReviewDate             string
+	Reason                 string
 }
 
 // EmergencyReferralDetailRow es la fila del detalle: la del listado más motivo,
 // devolución, equipo del remitente e hijos e intérprete del caso.
 type EmergencyReferralDetailRow struct {
 	EmergencyReferralRow
-	Reason              string
 	RejectionReason     string
+	AssignmentComment   string
 	SubmittedByTeam     string
 	ChildrenNumber      *int
 	ChildrenAges        string
@@ -84,6 +85,7 @@ type emergencyReferralScan struct {
 	ReviewConcept          string `gorm:"column:review_concept"`
 	ReviewResult           string `gorm:"column:review_result"`
 	ReviewDate             string `gorm:"column:review_date"`
+	Reason                 string `gorm:"column:reason"`
 }
 
 type emergencyReferralDetailScan struct {
@@ -107,6 +109,7 @@ type emergencyReferralDetailScan struct {
 	ReviewDate             string        `gorm:"column:review_date"`
 	Reason                 string        `gorm:"column:reason"`
 	RejectionReason        string        `gorm:"column:rejection_reason"`
+	AssignmentComment      string        `gorm:"column:assignment_comment"`
 	SubmittedByTeam        string        `gorm:"column:submitted_by_team"`
 	ChildrenNumber         sql.NullInt64 `gorm:"column:children_number"`
 	ChildrenAges           string        `gorm:"column:children_ages"`
@@ -127,7 +130,7 @@ type EmergencyMeasureReferralRepository interface {
 	// FindDetail lee una remisión dentro del recorte de la vista. Nil si no entra.
 	FindDetail(ctx context.Context, vista, agentICode, id string) (*EmergencyReferralDetailRow, error)
 	UserHasActiveRole(ctx context.Context, iCode, roleCode string) (bool, error)
-	Reassign(ctx context.Context, ids []string, agentID, actorID string) error
+	Reassign(ctx context.Context, ids []string, agentID, actorID string, comments map[string]string) error
 	Review(ctx context.Context, id, professionalID, concept, result, newStatus, reviewDate string) (found bool, pending bool, err error)
 	// CreateWithMeasures inserta la cabecera y sus medidas en una transacción.
 	// El id de la cabecera queda en referral.ID. riesgoInminente se copia en cada medida.
@@ -246,7 +249,8 @@ const referralListSelect = `
 	TRIM(CONCAT(COALESCE(review_gup.general_user_profile_names, ''), ' ', COALESCE(review_gup.general_user_profile_last_names, ''))) AS review_professional_name,
 	COALESCE(r.review_concept, '') AS review_concept,
 	COALESCE(r.review_result, '') AS review_result,
-	COALESCE(TO_CHAR(r.review_date, 'YYYY-MM-DD'), '') AS review_date
+	COALESCE(TO_CHAR(r.review_date, 'YYYY-MM-DD'), '') AS review_date,
+	COALESCE(r.reason, '') AS reason
 `
 
 const referralListFrom = `
@@ -293,8 +297,8 @@ LEFT JOIN security.general_user_profile review_gup
 `
 
 const referralDetailExtraSelect = `
-	COALESCE(r.reason, '') AS reason,
 	COALESCE(r.rejection_reason, '') AS rejection_reason,
+	COALESCE(r.assignment_comment, '') AS assignment_comment,
 	COALESCE(r.submitted_by_team, '') AS submitted_by_team,
 	kids.children_number AS children_number,
 	COALESCE(kids.children_ages, '') AS children_ages,
@@ -407,6 +411,7 @@ func (r *emergencyMeasureReferralRepository) List(ctx context.Context, f Emergen
 			ReviewConcept:          row.ReviewConcept,
 			ReviewResult:           row.ReviewResult,
 			ReviewDate:             row.ReviewDate,
+			Reason:                 strings.TrimSpace(row.Reason),
 		})
 	}
 	return out, nil
@@ -465,9 +470,10 @@ func (r *emergencyMeasureReferralRepository) FindDetail(ctx context.Context, vis
 			ReviewConcept:          scanned.ReviewConcept,
 			ReviewResult:           scanned.ReviewResult,
 			ReviewDate:             scanned.ReviewDate,
+			Reason:                 strings.TrimSpace(scanned.Reason),
 		},
-		Reason:              strings.TrimSpace(scanned.Reason),
 		RejectionReason:     strings.TrimSpace(scanned.RejectionReason),
+		AssignmentComment:   strings.TrimSpace(scanned.AssignmentComment),
 		SubmittedByTeam:     strings.TrimSpace(scanned.SubmittedByTeam),
 		ChildrenAges:        strings.TrimSpace(scanned.ChildrenAges),
 		RequiresInterpreter: scanned.InterpreterCode == "y",
@@ -497,9 +503,10 @@ type referralAssignmentNotice struct {
 	CaseID     string
 	FollowUpID string
 	TaskID     string
+	Comment    string
 }
 
-func (r *emergencyMeasureReferralRepository) Reassign(ctx context.Context, ids []string, agentID, actorID string) error {
+func (r *emergencyMeasureReferralRepository) Reassign(ctx context.Context, ids []string, agentID, actorID string, comments map[string]string) error {
 	var notices []referralAssignmentNotice
 	if err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, id := range ids {
@@ -520,14 +527,31 @@ func (r *emergencyMeasureReferralRepository) Reassign(ctx context.Context, ids [
 			if strings.TrimSpace(row.CaseID) == "" {
 				return errReferralMissing
 			}
-			res := tx.Exec(`
-				UPDATE salvia.emergency_measure_referral
-				   SET assigned_agent_id = ?,
-				       status = ?,
-				       updated_at = NOW()
-				 WHERE id::text = ?
-				   AND deleted_at IS NULL
-			`, agentID, models.EmergencyReferralStatusAsignada, id)
+			comment := ""
+			if comments != nil {
+				comment = strings.TrimSpace(comments[id])
+			}
+			var res *gorm.DB
+			if comment != "" {
+				res = tx.Exec(`
+					UPDATE salvia.emergency_measure_referral
+					   SET assigned_agent_id = ?,
+					       status = ?,
+					       assignment_comment = ?,
+					       updated_at = NOW()
+					 WHERE id::text = ?
+					   AND deleted_at IS NULL
+				`, agentID, models.EmergencyReferralStatusAsignada, comment, id)
+			} else {
+				res = tx.Exec(`
+					UPDATE salvia.emergency_measure_referral
+					   SET assigned_agent_id = ?,
+					       status = ?,
+					       updated_at = NOW()
+					 WHERE id::text = ?
+					   AND deleted_at IS NULL
+				`, agentID, models.EmergencyReferralStatusAsignada, id)
+			}
 			if res.Error != nil {
 				return res.Error
 			}
@@ -558,7 +582,11 @@ func (r *emergencyMeasureReferralRepository) Reassign(ctx context.Context, ids [
 			if err := tx.Create(next).Error; err != nil {
 				return err
 			}
-			payload, err := json.Marshal(map[string]string{"agentId": agentID})
+			payloadMap := map[string]string{"agentId": agentID}
+			if comment != "" {
+				payloadMap["comentario"] = comment
+			}
+			payload, err := json.Marshal(payloadMap)
 			if err != nil {
 				return err
 			}
@@ -595,6 +623,7 @@ func (r *emergencyMeasureReferralRepository) Reassign(ctx context.Context, ids [
 				CaseID:     row.CaseID,
 				FollowUpID: followUp,
 				TaskID:     taskID,
+				Comment:    comment,
 			})
 		}
 		return nil
@@ -603,6 +632,14 @@ func (r *emergencyMeasureReferralRepository) Reassign(ctx context.Context, ids [
 	}
 	r.registrarTimelineAsignaciones(ctx, notices, actorID)
 	return nil
+}
+
+func descripcionAsignacionAgente(comment string) string {
+	comment = strings.TrimSpace(comment)
+	if comment == "" {
+		return models.TimelineDescAgenteMedidasAsignado
+	}
+	return models.TimelineDescAgenteMedidasAsignado + " " + comment
 }
 
 func (r *emergencyMeasureReferralRepository) registrarTimelineAsignaciones(ctx context.Context, notices []referralAssignmentNotice, actorID string) {
@@ -637,7 +674,7 @@ func (r *emergencyMeasureReferralRepository) registrarTimelineAsignaciones(ctx c
 			Type:        models.TimelineTypeAgenteMedidasAsignado,
 			Icon:        models.TimelineIconRiesgoInminente,
 			Color:       models.TimelineColorRed,
-			Description: models.TimelineDescAgenteMedidasAsignado,
+			Description: descripcionAsignacionAgente(notice.Comment),
 			EventUserID: actorID,
 			ActorID:     actorID,
 			ActorName:   actorName,

@@ -26,11 +26,19 @@ PASO 1 — Qué queda seleccionado
 PASO 2 — Abrir
 
   reasignarAgenteId = ""
+  reasignarComentarios = { id: "" } por cada id seleccionado
   reasignarAbierto  = true
 
   Título: "Reasignar remisiones"
   Texto: "{N} remisión(es) seleccionada(s). Elige el agente destino."
+  El cuerpo hace scroll. Por cada remisión de la página ya cargada pinta,
+  en solo lectura, el nombre del caso, las medidas, el motivo y el concepto
+  técnico (texto, resultado, profesional y fecha).
+  Sin motivo: "Sin motivo". Sin revisión: "Sin concepto técnico."
+  Debajo de cada bloque, un textarea opcional "Recomendación o comentario".
+  El select de agente es uno solo, para todas.
   El botón "Reasignar" permanece deshabilitado mientras el select esté vacío.
+  El comentario no lo habilita ni lo bloquea.
 
 PASO 3 — Catálogo
 

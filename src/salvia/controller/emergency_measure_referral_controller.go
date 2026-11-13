@@ -139,14 +139,15 @@ func (c *EmergencyMeasureReferralController) Reassign(ctx *gin.Context) {
 		return
 	}
 	var body struct {
-		IDs     []string `json:"ids"`
-		AgentID string   `json:"agentId"`
+		IDs      []string          `json:"ids"`
+		AgentID  string            `json:"agentId"`
+		Comments map[string]string `json:"comments"`
 	}
 	if err := ctx.ShouldBindJSON(&body); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "body inválido"})
 		return
 	}
-	result, err := c.svc.Reassign(ctx.Request.Context(), body.IDs, body.AgentID, s.UserICode)
+	result, err := c.svc.Reassign(ctx.Request.Context(), body.IDs, body.AgentID, s.UserICode, body.Comments)
 	if err != nil {
 		writeReferralErr(ctx, err)
 		return

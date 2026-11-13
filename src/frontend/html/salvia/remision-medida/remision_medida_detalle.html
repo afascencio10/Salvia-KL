@@ -97,6 +97,10 @@
                                 <small>Motivo</small>
                                 <p class="rmd-motivo">${ remision.reason || '—' }</p>
                             </div>
+                            <div v-if="remision.assignmentComment" class="rmd-field rmd-span-2">
+                                <small>Recomendación del coordinador</small>
+                                <p class="rmd-motivo">${ remision.assignmentComment }</p>
+                            </div>
                             <div v-if="remision.rejectionReason" class="rmd-field rmd-span-2">
                                 <div class="rmd-devolucion">
                                     <small>Motivo de devolución</small>
