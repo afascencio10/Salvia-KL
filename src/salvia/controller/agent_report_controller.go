@@ -24,10 +24,12 @@ func NewAgentReportController(svc service.AgentReportService) *AgentReportContro
 
 // RegisterRoutes registra la matriz del reporte por agentes.
 //
-//	GET /api/v1/reporte-agentes?dimension=estado_caso|riesgo|seguimientos|equipo
+//	GET /api/v1/reporte-agentes?dimension=estado_caso|riesgo|seguimientos|equipo|intentos_3x3
 //	    &filter_riesgo=&filter_equipo=&filter_estado_caso=
 //	    &filter_fecha_registro_desde=&filter_fecha_registro_hasta=
 //	    &filter_fecha_ultimo_seguimiento_desde=&filter_fecha_ultimo_seguimiento_hasta=
+//	    &filter_fecha_seguimiento_ejecutado_desde=&filter_fecha_seguimiento_ejecutado_hasta=
+//	    &filter_intentos_3x3=lt3|3a8|gte9|sin
 //	    &filter_sin_asignar=si|no
 func (c *AgentReportController) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/reporte-agentes", c.Report)
@@ -50,15 +52,18 @@ func (c *AgentReportController) Report(ctx *gin.Context) {
 	}
 
 	result, err := c.svc.Report(ctx.Request.Context(), service.AgentReportInput{
-		Dimension:                         ctx.Query("dimension"),
-		FilterRiesgo:                      ctx.Query("filter_riesgo"),
-		FilterEquipo:                      ctx.Query("filter_equipo"),
-		FilterEstadoCaso:                  ctx.Query("filter_estado_caso"),
-		FilterFechaRegistroDesde:          ctx.Query("filter_fecha_registro_desde"),
-		FilterFechaRegistroHasta:          ctx.Query("filter_fecha_registro_hasta"),
-		FilterFechaUltimoSeguimientoDesde: ctx.Query("filter_fecha_ultimo_seguimiento_desde"),
-		FilterFechaUltimoSeguimientoHasta: ctx.Query("filter_fecha_ultimo_seguimiento_hasta"),
-		FilterSinAsignar:                  ctx.Query("filter_sin_asignar"),
+		Dimension:                            ctx.Query("dimension"),
+		FilterRiesgo:                         ctx.Query("filter_riesgo"),
+		FilterEquipo:                         ctx.Query("filter_equipo"),
+		FilterEstadoCaso:                     ctx.Query("filter_estado_caso"),
+		FilterFechaRegistroDesde:             ctx.Query("filter_fecha_registro_desde"),
+		FilterFechaRegistroHasta:             ctx.Query("filter_fecha_registro_hasta"),
+		FilterFechaUltimoSeguimientoDesde:    ctx.Query("filter_fecha_ultimo_seguimiento_desde"),
+		FilterFechaUltimoSeguimientoHasta:    ctx.Query("filter_fecha_ultimo_seguimiento_hasta"),
+		FilterFechaSeguimientoEjecutadoDesde: ctx.Query("filter_fecha_seguimiento_ejecutado_desde"),
+		FilterFechaSeguimientoEjecutadoHasta: ctx.Query("filter_fecha_seguimiento_ejecutado_hasta"),
+		FilterIntentos3x3:                    ctx.Query("filter_intentos_3x3"),
+		FilterSinAsignar:                     ctx.Query("filter_sin_asignar"),
 	})
 	if errors.Is(err, service.ErrInvalidAgentReportDimension) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "variable no válida"})

@@ -209,6 +209,65 @@ func TestAgentReportFiltroSinAsignar(t *testing.T) {
 	}
 }
 
+func TestAgentReportIntentos3x3Columnas(t *testing.T) {
+	repo := &fakeAgentReportRepo{
+		agg: repository.AgentReportAggregate{
+			Agents: []repository.AgentReportAgent{{AgentID: "a", AgentName: "Ana", Team: "Hombres"}},
+			Counts: []repository.AgentReportCount{
+				{AgentID: "a", Bucket: "2", Count: 1},
+				{AgentID: "a", Bucket: "12", Count: 4},
+				{AgentID: "a", Bucket: "sin", Count: 3},
+			},
+		},
+	}
+	resp, err := NewAgentReportService(repo).Report(context.Background(), AgentReportInput{Dimension: "intentos_3x3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Columns) != 12 || resp.Columns[0].Key != "0" || resp.Columns[9].Key != "9" {
+		t.Fatalf("catálogo 0 a 9: %+v", resp.Columns)
+	}
+	if resp.Columns[10].Key != "12" || resp.Columns[11].Key != "sin" || resp.Columns[11].Label != "Sin seguimiento abierto" {
+		t.Fatalf("un attempts mayor a 9 va antes de Sin seguimiento abierto: %+v", resp.Columns)
+	}
+	row := resp.Groups[0].Rows[0]
+	if row.Counts["2"] != 1 || row.Counts["12"] != 4 || row.Counts["sin"] != 3 || row.Total != 8 {
+		t.Fatalf("conteos: %+v", row)
+	}
+}
+
+func TestAgentReportRangoSeguimientosSoloEnEsaVariable(t *testing.T) {
+	repo := &fakeAgentReportRepo{}
+	svc := NewAgentReportService(repo)
+	_, err := svc.Report(context.Background(), AgentReportInput{
+		Dimension:                            "estado_caso",
+		FilterFechaSeguimientoEjecutadoDesde: "2026-01-01",
+		FilterFechaSeguimientoEjecutadoHasta: "2026-01-31",
+		FilterIntentos3x3:                    "lt3",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repo.got.FilterFechaSeguimientoEjecutadoDesde != "" || repo.got.FilterFechaSeguimientoEjecutadoHasta != "" {
+		t.Fatalf("el rango no se reenvía si la variable no es seguimientos: %+v", repo.got)
+	}
+	if repo.got.FilterIntentos3x3 != "lt3" {
+		t.Fatalf("el filtro 3x3 sí se reenvía: %+v", repo.got)
+	}
+
+	_, err = svc.Report(context.Background(), AgentReportInput{
+		Dimension:                            "seguimientos",
+		FilterFechaSeguimientoEjecutadoDesde: "2026-01-01",
+		FilterFechaSeguimientoEjecutadoHasta: "2026-01-31",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repo.got.Dimension != "seguimientos" || repo.got.FilterFechaSeguimientoEjecutadoDesde != "2026-01-01" || repo.got.FilterFechaSeguimientoEjecutadoHasta != "2026-01-31" {
+		t.Fatalf("el rango se reenvía con seguimientos: %+v", repo.got)
+	}
+}
+
 func TestAgentReportDimensionVaciaYFiltros(t *testing.T) {
 	repo := &fakeAgentReportRepo{}
 	_, err := NewAgentReportService(repo).Report(context.Background(), AgentReportInput{

@@ -8,14 +8,20 @@ import (
 
 // agentReportBucketExpr devuelve el cubo de la variable. Las expresiones de estado,
 // riesgo y seguimientos son las mismas que pinta y filtra Lista de casos.
-func agentReportBucketExpr(dimension string) (string, bool) {
+// segDesde y segHasta solo entran en el conteo de seguimientos ejecutados.
+func agentReportBucketExpr(dimension, segDesde, segHasta string) (string, []interface{}, bool) {
 	switch dimension {
 	case "estado_caso":
-		return caseStatusSelect, true
+		return caseStatusSelect, nil, true
 	case "riesgo":
-		return riskStatusSelect, true
+		return riskStatusSelect, nil, true
 	case "seguimientos":
-		return `CASE WHEN ` + completedFollowUpsCountSubquery + ` >= 11 THEN '11+' ELSE (` + completedFollowUpsCountSubquery + `)::text END`, true
+		countSQL, dateArgs := agentReportExecutedFollowUpsCount(segDesde, segHasta)
+		expr := `CASE WHEN ` + countSQL + ` >= 11 THEN '11+' ELSE (` + countSQL + `)::text END`
+		args := append(append([]interface{}{}, dateArgs...), dateArgs...)
+		return expr, args, true
+	case "intentos_3x3":
+		return `CASE WHEN ` + currentContactAttemptsSubquery + ` IS NULL THEN 'sin' ELSE (` + currentContactAttemptsSubquery + `)::text END`, nil, true
 	case "equipo":
 		// Agrupa las variantes de mayúsculas que ya normaliza teamVariantsForQuery.
 		return `CASE
@@ -24,9 +30,44 @@ func agentReportBucketExpr(dimension string) (string, bool) {
             WHEN lower(btrim(vc.victim_case_team)) = 'riesgo alto' THEN 'Riesgo alto'
             WHEN lower(btrim(vc.victim_case_team)) = 'hombres' THEN 'Hombres'
             ELSE btrim(vc.victim_case_team)
-        END`, true
+        END`, nil, true
 	default:
-		return "", false
+		return "", nil, false
+	}
+}
+
+// agentReportExecutedFollowUpsCount cuenta REALIZADO del caso. El rango, si es válido,
+// compara el día de completed_at en America/Bogota y no saca el caso: un conteo vacío es 0.
+func agentReportExecutedFollowUpsCount(desde, hasta string) (string, []interface{}) {
+	day := `(fu.completed_at AT TIME ZONE '` + casesListTimezone + `')::date`
+	clauses := []string{
+		"fu.case_id = vc.victim_case_i_code",
+		"fu.status = 'REALIZADO'",
+		"fu.deleted_at IS NULL",
+	}
+	clauses, args := appendCalendarRange(clauses, nil, day, desde, hasta)
+	sql := `(
+    SELECT COUNT(*)::int
+    FROM salvia.follow_up_v2 fu
+    WHERE ` + strings.Join(clauses, "\n      AND ") + `
+)`
+	return sql, args
+}
+
+// agentReportIntentos3x3Clause deja los casos según el attempts del seguimiento abierto.
+// Vacío y un valor desconocido no agregan cláusula.
+func agentReportIntentos3x3Clause(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "lt3":
+		return currentContactAttemptsSubquery + " < 3"
+	case "3a8":
+		return currentContactAttemptsSubquery + " BETWEEN 3 AND 8"
+	case "gte9":
+		return currentContactAttemptsSubquery + " >= 9"
+	case "sin":
+		return currentContactAttemptsSubquery + " IS NULL"
+	default:
+		return ""
 	}
 }
 
@@ -92,7 +133,11 @@ type agentReportBucketRow struct {
 
 // AggregateByAgent agrupa los casos filtrados por agent_id y por el cubo de la dimensión.
 func (r *casesListRepository) AggregateByAgent(ctx context.Context, filters AgentReportFilters) (AgentReportAggregate, error) {
-	bucket, ok := agentReportBucketExpr(strings.TrimSpace(filters.Dimension))
+	bucket, bucketArgs, ok := agentReportBucketExpr(
+		strings.TrimSpace(filters.Dimension),
+		filters.FilterFechaSeguimientoEjecutadoDesde,
+		filters.FilterFechaSeguimientoEjecutadoHasta,
+	)
 	if !ok {
 		return AgentReportAggregate{}, fmt.Errorf("variable no válida")
 	}
@@ -102,7 +147,11 @@ func (r *casesListRepository) AggregateByAgent(ctx context.Context, filters Agen
 		return AgentReportAggregate{}, err
 	}
 
-	whereSQL, args := buildCasesListWhere(agentReportCaseFilters(filters))
+	whereSQL, whereArgs := buildCasesListWhere(agentReportCaseFilters(filters))
+	if clause := agentReportIntentos3x3Clause(filters.FilterIntentos3x3); clause != "" {
+		whereSQL += "\n  AND " + clause
+	}
+	args := append(append([]interface{}{}, bucketArgs...), whereArgs...)
 	countSQL := fmt.Sprintf(`
 SELECT COALESCE(vc.agent_id, '') AS agent_id,
        (%s) AS bucket,

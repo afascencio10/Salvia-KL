@@ -18,6 +18,7 @@
                         <option value="estado_caso">Estado del caso</option>
                         <option value="riesgo">Nivel de riesgo</option>
                         <option value="seguimientos">Seguimientos ejecutados</option>
+                        <option value="intentos_3x3">Intentos de contacto (3x3)</option>
                         <option value="equipo">Equipo del caso</option>
                     </select>
                 </label>
@@ -67,6 +68,17 @@
                 </label>
 
                 <label class="ra-field">
+                    <span class="ra-label">Intentos 3x3</span>
+                    <select class="ra-control" v-model="intentos3x3">
+                        <option value="">Todos</option>
+                        <option value="lt3">Menos de 3</option>
+                        <option value="3a8">De 3 a 8</option>
+                        <option value="gte9">9 o más</option>
+                        <option value="sin">Sin seguimiento abierto</option>
+                    </select>
+                </label>
+
+                <label class="ra-field">
                     <span class="ra-label">Casos sin asignar</span>
                     <select class="ra-control" v-model="sinAsignar">
                         <option value="">Todos</option>
@@ -80,6 +92,14 @@
                     <div class="ra-range">
                         <input class="ra-date" type="date" v-model="registroDesde" aria-label="Fecha de registro desde">
                         <input class="ra-date" type="date" v-model="registroHasta" aria-label="Fecha de registro hasta">
+                    </div>
+                </div>
+
+                <div v-if="dimension === 'seguimientos'" class="ra-field ra-field--range">
+                    <span class="ra-label">Fecha de seguimientos ejecutados</span>
+                    <div class="ra-range">
+                        <input class="ra-date" type="date" v-model="ejecutadoDesde" aria-label="Fecha de seguimientos ejecutados desde">
+                        <input class="ra-date" type="date" v-model="ejecutadoHasta" aria-label="Fecha de seguimientos ejecutados hasta">
                     </div>
                 </div>
 
@@ -184,6 +204,9 @@
                 registroHasta: '',
                 seguimientoDesde: '',
                 seguimientoHasta: '',
+                ejecutadoDesde: '',
+                ejecutadoHasta: '',
+                intentos3x3: '',
                 sinAsignar: '',
                 columns: [],
                 groups: [],
@@ -224,6 +247,11 @@
                 if (self.registroHasta) params.set('filter_fecha_registro_hasta', self.registroHasta);
                 if (self.seguimientoDesde) params.set('filter_fecha_ultimo_seguimiento_desde', self.seguimientoDesde);
                 if (self.seguimientoHasta) params.set('filter_fecha_ultimo_seguimiento_hasta', self.seguimientoHasta);
+                if (self.dimension === 'seguimientos') {
+                    if (self.ejecutadoDesde) params.set('filter_fecha_seguimiento_ejecutado_desde', self.ejecutadoDesde);
+                    if (self.ejecutadoHasta) params.set('filter_fecha_seguimiento_ejecutado_hasta', self.ejecutadoHasta);
+                }
+                if (self.intentos3x3) params.set('filter_intentos_3x3', self.intentos3x3);
                 if (self.sinAsignar) params.set('filter_sin_asignar', self.sinAsignar);
 
                 fetch('/api/v1/reporte-agentes?' + params.toString())

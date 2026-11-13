@@ -9,20 +9,23 @@ import (
 	"strings"
 )
 
-// ErrInvalidAgentReportDimension la variable de columnas no es una de las cuatro permitidas.
+// ErrInvalidAgentReportDimension la variable de columnas no es una de las permitidas.
 var ErrInvalidAgentReportDimension = errors.New("variable no válida")
 
 // AgentReportInput parámetros de GET /api/v1/reporte-agentes.
 type AgentReportInput struct {
-	Dimension                         string
-	FilterRiesgo                      string
-	FilterEquipo                      string
-	FilterEstadoCaso                  string
-	FilterFechaRegistroDesde          string
-	FilterFechaRegistroHasta          string
-	FilterFechaUltimoSeguimientoDesde string
-	FilterFechaUltimoSeguimientoHasta string
-	FilterSinAsignar                  string
+	Dimension                            string
+	FilterRiesgo                         string
+	FilterEquipo                         string
+	FilterEstadoCaso                     string
+	FilterFechaRegistroDesde             string
+	FilterFechaRegistroHasta             string
+	FilterFechaUltimoSeguimientoDesde    string
+	FilterFechaUltimoSeguimientoHasta    string
+	FilterFechaSeguimientoEjecutadoDesde string
+	FilterFechaSeguimientoEjecutadoHasta string
+	FilterIntentos3x3                    string
+	FilterSinAsignar                     string
 }
 
 // AgentReportColumn una columna del catálogo de la variable elegida.
@@ -83,7 +86,7 @@ func (s *agentReportService) Report(ctx context.Context, input AgentReportInput)
 		return AgentReportResponse{}, err
 	}
 
-	agg, err := s.repo.AggregateByAgent(ctx, repository.AgentReportFilters{
+	filters := repository.AgentReportFilters{
 		Dimension:                         dimension,
 		FilterRiesgo:                      input.FilterRiesgo,
 		FilterEquipo:                      input.FilterEquipo,
@@ -92,7 +95,13 @@ func (s *agentReportService) Report(ctx context.Context, input AgentReportInput)
 		FilterFechaRegistroHasta:          input.FilterFechaRegistroHasta,
 		FilterFechaUltimoSeguimientoDesde: input.FilterFechaUltimoSeguimientoDesde,
 		FilterFechaUltimoSeguimientoHasta: input.FilterFechaUltimoSeguimientoHasta,
-	})
+		FilterIntentos3x3:                 input.FilterIntentos3x3,
+	}
+	if dimension == "seguimientos" {
+		filters.FilterFechaSeguimientoEjecutadoDesde = input.FilterFechaSeguimientoEjecutadoDesde
+		filters.FilterFechaSeguimientoEjecutadoHasta = input.FilterFechaSeguimientoEjecutadoHasta
+	}
+	agg, err := s.repo.AggregateByAgent(ctx, filters)
 	if err != nil {
 		return AgentReportResponse{}, err
 	}
@@ -107,7 +116,7 @@ func normalizeAgentReportDimension(dimension string) (string, error) {
 		return "estado_caso", nil
 	}
 	switch dimension {
-	case "estado_caso", "riesgo", "seguimientos", "equipo":
+	case "estado_caso", "riesgo", "seguimientos", "equipo", "intentos_3x3":
 		return dimension, nil
 	default:
 		return "", ErrInvalidAgentReportDimension
@@ -339,8 +348,8 @@ func agentReportColumns(dimension string, sources []map[string]int) []AgentRepor
 	}
 	sort.Strings(extras)
 
-	if dimension == "equipo" {
-		// Sin equipo queda al final, después de los equipos que no están en el catálogo.
+	if dimension == "equipo" || dimension == "intentos_3x3" {
+		// La última columna del catálogo queda después de los valores que no están en él.
 		head := catalog[:len(catalog)-1]
 		cols := append([]AgentReportColumn{}, head...)
 		for _, key := range extras {
@@ -373,6 +382,13 @@ func agentReportCatalog(dimension string) []AgentReportColumn {
 			cols = append(cols, AgentReportColumn{Key: label, Label: label})
 		}
 		return append(cols, AgentReportColumn{Key: "11+", Label: "11 o más"})
+	case "intentos_3x3":
+		cols := make([]AgentReportColumn, 0, 11)
+		for i := 0; i <= 9; i++ {
+			label := strconv.Itoa(i)
+			cols = append(cols, AgentReportColumn{Key: label, Label: label})
+		}
+		return append(cols, AgentReportColumn{Key: "sin", Label: "Sin seguimiento abierto"})
 	case "equipo":
 		return []AgentReportColumn{
 			{Key: "Riesgo bajo", Label: "Equipo de seguimiento general"},

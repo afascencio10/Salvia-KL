@@ -27,7 +27,8 @@ Un selector, una variable a la vez. Valor inicial: `estado_caso`. El catálogo s
 |---|---|---|
 | `estado_caso` | Activo (`ra`), Con novedad (`is`), Cerrado (`cd`), Vencido (`ex`), Por aprobar (`r`), Recontacto (`fc`), Borrador (`bo`), Iniciado (`in`), Terminado (`te`), Completado (`c`), Inválido (`iv`) | `victim_case_status`. Vacío o en blanco cuenta como `ra`. Un código fuera de esta lista suma una columna con ese código. |
 | `riesgo` | Bajo, Moderado, Alto, Extremo, Sin dato (`desconocido`) | `victim_case_form2_risk_level`: 1, 2, 3, 4 y el resto. |
-| `seguimientos` | `0` … `10` y `11+` («11 o más») | Cantidad de `follow_up_v2` con `status = 'REALIZADO'` y `deleted_at` nulo. |
+| `seguimientos` | `0` … `10` y `11+` («11 o más») | Cantidad de `follow_up_v2` con `status = 'REALIZADO'` y `deleted_at` nulo. Si hay rango de seguimientos ejecutados, solo entran los `REALIZADO` cuyo día de `completed_at` cae ahí. |
+| `intentos_3x3` | `0` … `9` y, al final, Sin seguimiento abierto (`sin`). Un `attempts` mayor a 9 suma una columna con ese número, antes de Sin seguimiento abierto. | `attempts` del seguimiento abierto: el `PENDIENTE` o `REPROGRAMADO` más antiguo, sin borrar. Sin ese seguimiento, el cubo es `sin`. |
 | `equipo` | Equipo de seguimiento general (`Riesgo bajo`), Equipo de seguimiento de riesgo (`Riesgo alto`), Hombres, luego cualquier otro `victim_case_team`, y Sin equipo (`sin_equipo`) | `victim_case_team`. «Riesgo bajo» y «Riesgo alto» agrupan las variantes de mayúsculas. El vacío es Sin equipo. |
 
 ## Filtros
@@ -41,11 +42,13 @@ La variable de columnas y los filtros van en tarjetas distintas. El botón **Apl
 | Equipo | `filter_equipo` | `victim_case_team` igual al valor (`Riesgo bajo`, `Riesgo alto`, `Hombres`). |
 | Estado del caso | `filter_estado_caso` | Código de estado. Activo incluye el estado vacío. |
 | Nivel de riesgo | `filter_riesgo` | `bajo`, `moderado`, `alto`, `extremo`. |
+| Intentos 3x3 | `filter_intentos_3x3` | Vacío: todos. `lt3`: seguimiento abierto con `attempts` 0, 1 o 2. `3a8`: de 3 a 8. `gte9`: 9 o más. `sin`: no hay `PENDIENTE` ni `REPROGRAMADO`. Acota agentes y sin asignar. |
 | Casos sin asignar | `filter_sin_asignar` | Vacío: grupos y la fila de sin asignar. `si`: solo esa fila. `no`: solo los grupos. |
+| Fecha de seguimientos ejecutados, desde / hasta | `filter_fecha_seguimiento_ejecutado_desde`, `filter_fecha_seguimiento_ejecutado_hasta` | Solo se envía y se aplica cuando la variable es `seguimientos`. Entra en el conteo de esa columna: el caso sigue en la fila y, si en el rango no hay `REALIZADO`, la celda queda en 0. |
 
-Si la variable de las columnas y un filtro nombran la misma dimensión (columnas = estado y filtro = Activo), las demás columnas quedan en 0.
+Si la variable de las columnas y un filtro nombran la misma dimensión (columnas = estado y filtro = Activo, o columnas = intentos 3x3 y filtro = Menos de 3), las demás columnas quedan en 0.
 
-Un día que no sea `YYYY-MM-DD` se ignora. Si desde es posterior a hasta, la consulta no devuelve casos.
+Un día que no sea `YYYY-MM-DD` se ignora. Si desde es posterior a hasta en fecha de registro o en fecha de último seguimiento, la consulta no devuelve casos. En la fecha de seguimientos ejecutados, ese rango invertido deja el conteo de la columna en 0 y el agente sigue en la fila.
 
 ## Respuesta `GET /api/v1/reporte-agentes`
 

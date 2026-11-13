@@ -68,6 +68,11 @@ type AgentReportFilters struct {
 	FilterFechaRegistroHasta          string
 	FilterFechaUltimoSeguimientoDesde string
 	FilterFechaUltimoSeguimientoHasta string
+	// Estas dos fechas no pasan a buildCasesListWhere: solo acotan el COUNT de seguimientos ejecutados.
+	FilterFechaSeguimientoEjecutadoDesde string
+	FilterFechaSeguimientoEjecutadoHasta string
+	// FilterIntentos3x3 acota el reporte: lt3, 3a8, gte9 o sin.
+	FilterIntentos3x3 string
 }
 
 // AgentReportAgent agente de seguimiento activo (rol ro, status e).
