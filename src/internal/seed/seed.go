@@ -230,11 +230,35 @@ func EnsureSeguimientoRiesgoInminente(db *gorm.DB) (bool, error) {
 	return ensureQuestion(db, questionID, seguimientoRiesgoInminenteSQL, "de riesgo inminente del seguimiento")
 }
 
-// EnsureSeguimientoV4RiesgoInminente agrega la misma pregunta al seguimiento V.4.
-// El UUID es el de la clave q:plan.riesgoInminente.
+// EnsureSeguimientoV4RiesgoInminente agrega la pregunta booleana al seguimiento V.4,
+// justo después de las medidas a las que remite. El UUID es el de la clave
+// q:plan.riesgoInminente. Si la fila está borrada, el SQL la restaura. Si ya está
+// activa, no escribe nada.
 func EnsureSeguimientoV4RiesgoInminente(db *gorm.DB) (bool, error) {
 	const questionID = "10164e84-0e54-4ebc-80f2-8143c90820e1"
-	return ensureQuestion(db, questionID, seguimientoV4RiesgoInminenteSQL, "de riesgo inminente del seguimiento V.4")
+	var activa int64
+	err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		questionID,
+	).Scan(&activa).Error
+	if err != nil {
+		return false, fmt.Errorf("verificando la pregunta de riesgo inminente del seguimiento V.4: %w", err)
+	}
+	if activa > 0 {
+		return false, nil
+	}
+
+	if err := db.Exec(seguimientoV4RiesgoInminenteSQL).Error; err != nil {
+		return false, fmt.Errorf("agregando la pregunta de riesgo inminente del seguimiento V.4: %w", err)
+	}
+
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		questionID,
+	).Scan(&activa).Error; err != nil {
+		return false, fmt.Errorf("verificando la pregunta de riesgo inminente del seguimiento V.4 tras agregarla: %w", err)
+	}
+	return activa > 0, nil
 }
 
 // EnsureEntidadesGenericas crea una salvia.entity por sector del formulario

@@ -1,3 +1,9 @@
+## 2026-11-13 — Riesgo inminente en el plan del seguimiento V.4
+
+En Seguimiento al plan de acción, después de «Medidas de emergencia a las que remite», el formulario pregunta «¿La remisión a medidas de emergencia es de riesgo inminente?». Es obligatoria y solo se ve si hay remisión a equipos y Equipos incluye Medidas de Emergencia. Sí y No se guardan igual que en el formulario vigente: Sí marca la remisión y cada medida como riesgo inminente; No deja la remisión en urgencia normal.
+
+La pregunta entra en la definición generada del formulario. En una base que ya tiene envíos no se reescribe el formulario: al arrancar, el parche la inserta justo después de las medidas, o la restaura si estaba borrada.
+
 ## 2026-11-12 — Mi Salvia exige un usuario en la sede
 
 En Identificación de entidades, Seguimiento a entidades y Conclusión, «Mi Salvia» solo se puede marcar si esa sede tiene exactamente un usuario. Si no, el formulario muestra el aviso y no agrega la opción. «Otra» no se puede marcar porque la sede aún no existe. Al completar, un borrador que ya traiga `misalvia` sin ese usuario no crea `solicitud_entidad`: las pendientes quedan como pendientes y los demás canales siguen.
