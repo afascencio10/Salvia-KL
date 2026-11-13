@@ -297,7 +297,46 @@ func (s *entityCaseService) ListObligations(ctx context.Context, entityCaseID, s
 	return &models.EntityCaseObligationsResponse{
 		EntityName: entityName,
 		Items:      items,
+		Acciones:   s.accionesConRespuesta(ctx, entityCaseID),
 	}, nil
+}
+
+// accionesConRespuesta cruza el checklist del caso con lo que respondió la
+// entidad. Si falla, devuelve lista vacía: es información añadida a la pantalla.
+func (s *entityCaseService) accionesConRespuesta(ctx context.Context, entityCaseID string) []models.EntityCaseAccionRespuesta {
+	acciones := []models.EntityCaseAccionRespuesta{}
+	if s.responseRepo == nil {
+		return acciones
+	}
+	checklist, err := s.responseRepo.FindChecklistsByEntityCaseIDs(ctx, []string{entityCaseID})
+	if err != nil {
+		return acciones
+	}
+	respuestas, err := s.responseRepo.FindByEntityCaseIDs(ctx, []string{entityCaseID})
+	if err != nil {
+		return acciones
+	}
+	porAccion := make(map[string]models.EntityCaseObligationResponse, len(respuestas))
+	for _, r := range respuestas {
+		porAccion[r.EntityObligationID] = r
+	}
+	for _, a := range checklist {
+		item := models.EntityCaseAccionRespuesta{EntityObligationID: a.EntityObligationID, Label: a.Label}
+		if r, ok := porAccion[a.EntityObligationID]; ok {
+			at := r.UpdatedAt
+			item.Estado = r.Estado
+			item.EstadoLabel = models.EntityCaseObligationEstadoLabels[r.Estado]
+			item.RespondedAt = &at
+			if r.Radicado != nil {
+				item.Radicado = *r.Radicado
+			}
+			if r.Ampliacion != nil {
+				item.Ampliacion = *r.Ampliacion
+			}
+		}
+		acciones = append(acciones, item)
+	}
+	return acciones
 }
 
 func (s *entityCaseService) UpdateLastAction(ctx context.Context, entityCaseID, lastAction string) error {

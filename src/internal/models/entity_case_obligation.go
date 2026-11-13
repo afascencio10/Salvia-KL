@@ -39,6 +39,20 @@ type EntityCaseObligationItem struct {
 type EntityCaseObligationsResponse struct {
 	EntityName string                     `json:"entityName"`
 	Items      []EntityCaseObligationItem `json:"items"`
+	// Acciones: cada acción del catálogo con la respuesta de la entidad (si hay).
+	Acciones []EntityCaseAccionRespuesta `json:"acciones"`
+}
+
+// EntityCaseAccionRespuesta es una acción institucional del caso y lo que la
+// entidad respondió. Sin respuesta: Estado vacío.
+type EntityCaseAccionRespuesta struct {
+	EntityObligationID string     `json:"entityObligationId"`
+	Label              string     `json:"label"`
+	Estado             string     `json:"estado,omitempty"`
+	EstadoLabel        string     `json:"estadoLabel,omitempty"`
+	Radicado           string     `json:"radicado,omitempty"`
+	Ampliacion         string     `json:"ampliacion,omitempty"`
+	RespondedAt        *time.Time `json:"respondedAt,omitempty"`
 }
 
 // Valores válidos de Status.
