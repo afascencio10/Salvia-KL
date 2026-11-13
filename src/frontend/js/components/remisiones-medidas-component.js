@@ -15,7 +15,6 @@
     var RESULTADOS_REVISION = [
         { value: 'aprobado_para_caracterizacion_me', label: 'Aprobado para caracterización ME' },
         { value: 'devuelto_para_ajuste', label: 'Devuelto para ajuste' },
-        { value: 'devuelto_para_acompanamiento', label: 'Devuelto para acompañamiento' },
     ];
 
     var ESTADOS = [
@@ -105,6 +104,7 @@
             fechaRemision: item.referredAt || '',
             estado: item.statusLabel || '',
             medidasSolicitadas: item.measures || [],
+            motivo: item.reason || '',
             agenteAsignado: item.assignedAgent || null,
             urgencia: item.urgencyLabel || '',
             revisionTecnica: item.technicalReview ? {
@@ -153,6 +153,7 @@
                 selectedIds: [],
                 reasignarAbierto: false,
                 reasignarAgenteId: '',
+                reasignarComentarios: {},
                 reasignarError: '',
                 revisionAbierta: false,
                 revisionItem: null,
@@ -193,6 +194,10 @@
             visibles: function() {
                 return this.remisiones;
             },
+            remisionesSeleccionadas: function() {
+                var ids = this.selectedIds;
+                return this.remisiones.filter(function(r) { return ids.indexOf(r.id) !== -1; });
+            },
             todosSeleccionados: function() {
                 var self = this;
                 return this.visibles.length > 0 && this.visibles.every(function(r) {
@@ -223,6 +228,21 @@
         methods: {
             inicial: function(nombre) {
                 return nombre ? nombre.charAt(0) : '';
+            },
+            etiquetaMedida: function(code) {
+                var labels = {
+                    alojamiento: 'Alojamiento',
+                    transporte: 'Transporte',
+                    alimentacion: 'Alimentación',
+                    vestuario: 'Vestuario',
+                    aseo: 'Aseo',
+                    apoyo_psico: 'Apoyo psicosocial',
+                    exequial: 'Apoyo exequial',
+                    accion_simbolica: 'Acción simbólica',
+                    otras_me: 'Otras ME',
+                    otras: 'Otras medidas de emergencia',
+                };
+                return labels[code] || code;
             },
             claseRiesgo: function(nivel) {
                 if (nivel === 'Extremo' || nivel === 'Alto (feminicidio)' || nivel === 'Crítico') return 'rme-risk--critico';
@@ -405,7 +425,10 @@
                 this.panelTareas = null;
             },
             abrirReasignarMasivo: function() {
+                var comentarios = {};
+                this.selectedIds.forEach(function(id) { comentarios[id] = ''; });
                 this.reasignarAgenteId = '';
+                this.reasignarComentarios = comentarios;
                 this.reasignarError = '';
                 this.reasignarAbierto = true;
                 this.cargarAgentes();
@@ -436,17 +459,27 @@
             cerrarReasignar: function() {
                 this.reasignarAbierto = false;
                 this.reasignarAgenteId = '';
+                this.reasignarComentarios = {};
                 this.reasignarError = '';
             },
             confirmarReasignar: function() {
                 var self = this;
                 if (!this.reasignarAgenteId || !this.selectedIds.length) return;
+                var comments = {};
+                this.selectedIds.forEach(function(id) {
+                    var texto = (self.reasignarComentarios[id] || '').trim();
+                    if (texto) comments[id] = texto;
+                });
                 this.reasignarError = '';
                 fetch('/api/v1/emergency-measure-referrals/reasignar', {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ids: this.selectedIds.slice(), agentId: this.reasignarAgenteId }),
+                    body: JSON.stringify({
+                        ids: this.selectedIds.slice(),
+                        agentId: this.reasignarAgenteId,
+                        comments: comments,
+                    }),
                 })
                     .then(function(res) { return self.leerJSON(res); })
                     .then(function() {

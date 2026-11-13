@@ -5,6 +5,9 @@
  */
 (function () {
     var IDENT_GROUP = '2bda4735-3927-4634-a666-c7f97949be0a';
+    var Q_ENTIDADES_SEL = '533d2140-9070-44b8-b58f-750088837dd3';
+    var NIVEL_NACIONAL = '__nacional__';
+    var NIVEL_DEPARTAMENTAL = '__departamental__';
     var Q_IDENT = {
         sector: '55faf667-6ea2-40ff-871d-3321cd2e1f31',
         depto: '7bc62f4c-f2d9-4900-b356-0ef6751e9351',
@@ -16,17 +19,45 @@
     var BARRERAS = {
         '52387e43-9d64-412d-83b5-b2b6cbbf02c8': {
             bucket: 'ident',
+            sector: 'b1f1e669-24e7-40d6-ad7c-d3f8a2ee0459',
             depto: 'b0a00008-defe-49f0-892b-cf67e337bafd',
+            municipio: '17bbe2a5-257f-4d88-8500-a54758414494',
         },
         'c3561d3f-f207-4541-80b8-a323dce70f90': {
             bucket: 'seg',
+            sector: '42efd290-27c5-4300-830d-1cce352a585e',
             depto: 'df74f0d3-1685-4fde-9d42-57e997b12bef',
+            municipio: '4ecd6ef7-81ae-4854-bac6-230637437813',
         },
+    };
+    var SECTOR_BARRERA = {
+        salud: 'salud', justicia: 'justicia', proteccion: 'proteccion',
+        he: 'salud', js: 'justicia', pt: 'proteccion',
     };
 
     function answerValue(entry, questionId) {
         var found = (entry.answers || []).find(function (a) { return a.questionId === questionId; });
         return found ? (found.value || '') : '';
+    }
+
+    function codigoDepartamento(vm, deptId) {
+        var list = (vm.formState && vm.formState.identDepartamentos) || [];
+        var found = list.find(function (d) { return String(d.value) === String(deptId); });
+        if (!found || !found.code) return '';
+        var code = String(found.code).trim();
+        if (code.length === 1) code = '0' + code;
+        return code.length >= 2 ? code.slice(0, 2) : '';
+    }
+
+    // Nacional se consulta con 00000000. Departamental, con el código DANE
+    // y seis ceros. Municipal sigue siendo el DIVIPOLA de la ciudad.
+    function townCodeIdent(vm, dept, municipio, ciudad) {
+        if (dept === NIVEL_NACIONAL) return '00000000';
+        if (municipio === NIVEL_DEPARTAMENTAL) {
+            var code = codigoDepartamento(vm, dept);
+            return code ? code + '000000' : '';
+        }
+        return ciudad;
     }
 
     function citiesOf(vm, departmentId) {
@@ -52,11 +83,13 @@
     function ensure(vm) {
         var fs = vm.formState;
         if (!fs.identEntidades) fs.identEntidades = [];
+        if (!fs.identDepartamentos) fs.identDepartamentos = [];
         if (!fs.entidadesConocidas) fs.entidadesConocidas = [];
         if (!fs.ident) fs.ident = { barrera: [] };
         if (!fs.seg) fs.seg = { barrera: [] };
         if (!fs.ident.barrera) fs.ident.barrera = [];
         if (!fs.seg.barrera) fs.seg.barrera = [];
+        if (!fs.entidadesEnSeguimiento) fs.entidadesEnSeguimiento = [];
         if (!vm._v4cache) vm._v4cache = {};
     }
 
@@ -90,8 +123,35 @@
             });
             entity.barreras = mine;
             entity.hasBarriers = mine.length > 0 ? 'true' : '';
+            entity.label = entity.nombre || entity.label || '';
+            if (entity.entityCaseId) entity.value = String(entity.entityCaseId);
         });
+        if (!formState.entidadesEnSeguimiento) formState.entidadesEnSeguimiento = [];
         knownEntities(formState);
+    }
+
+    // El selector sigue leyendo currentEntities. Las fichas solo muestran
+    // las marcadas, en el orden del CSV, y reutilizan el mismo objeto
+    // (obligaciones, barreras y hasBarriers).
+    function updateEntidadesEnSeguimiento(vm, payload) {
+        var fs = vm.formState;
+        var direct = (payload && payload.answers && payload.answers.directAnswers) || [];
+        var found = direct.find(function (a) { return a.questionId === Q_ENTIDADES_SEL; });
+        var ids = found && found.value
+            ? String(found.value).split(',').map(function (v) { return v.trim(); }).filter(Boolean)
+            : [];
+        var byId = {};
+        (fs.currentEntities || []).forEach(function (entity) {
+            if (entity && entity.value != null && entity.value !== '') byId[String(entity.value)] = entity;
+        });
+        var next = [];
+        var seen = {};
+        ids.forEach(function (id) {
+            if (seen[id] || !byId[id]) return;
+            seen[id] = true;
+            next.push(byId[id]);
+        });
+        fs.entidadesEnSeguimiento = next;
     }
 
     function updateIdent(vm, entries) {
@@ -106,24 +166,30 @@
             var entidad = answerValue(entry, Q_IDENT.entidad);
             var otra = answerValue(entry, Q_IDENT.otra);
             var key = 'ident:' + (entry.id || idx);
-            var citiesReady = !dept || (vm.allCities || []).length > 0;
+            var citiesReady = !dept || dept === NIVEL_NACIONAL || (vm.allCities || []).length > 0;
+            var alcance = townCodeIdent(vm, dept, city, town);
 
             if (changed(vm, key + ':d', dept, citiesReady)) {
-                row.municipios = dept ? citiesOf(vm, dept) : [];
+                if (!dept || dept === NIVEL_NACIONAL) {
+                    row.municipios = [];
+                } else {
+                    row.municipios = [{ value: NIVEL_DEPARTAMENTAL, label: 'Entidad departamental' }]
+                        .concat(citiesOf(vm, dept));
+                }
             }
             if (changed(vm, key + ':c', city)) {
                 row.ciudades = [];
-                if (city) {
+                if (city && city !== NIVEL_DEPARTAMENTAL) {
                     fetch('/api/v1/locations/towns?city_id=' + encodeURIComponent(city))
                         .then(function (r) { return r.json(); })
                         .then(function (towns) { row.ciudades = Array.isArray(towns) ? towns : []; })
                         .catch(function () { row.ciudades = []; });
                 }
             }
-            if (changed(vm, key + ':e', town + '|' + sector)) {
+            if (changed(vm, key + ':e', alcance + '|' + sector)) {
                 row.entidades = [];
-                if (town && sector) {
-                    fetch('/api/v1/entity-branches?town_code=' + encodeURIComponent(town) + '&sector=' + encodeURIComponent(sector))
+                if (alcance && sector) {
+                    fetch('/api/v1/entity-branches?town_code=' + encodeURIComponent(alcance) + '&sector=' + encodeURIComponent(sector))
                         .then(function (r) { return r.json(); })
                         .then(function (branches) {
                             row.entidades = (Array.isArray(branches) ? branches : []).map(function (b) {
@@ -139,7 +205,9 @@
             }
             if (changed(vm, key + ':o', entidad)) {
                 row.obligaciones = [];
-                if (entidad && entidad !== 'otra') {
+                if (entidad === 'otra') {
+                    row.obligaciones = [{ value: 'otra', label: 'Otra' }];
+                } else if (entidad) {
                     fetch('/api/v1/entity-branches/' + encodeURIComponent(entidad) + '/obligations')
                         .then(function (r) { return r.json(); })
                         .then(function (opts) { row.obligaciones = Array.isArray(opts) ? opts : []; })
@@ -171,9 +239,71 @@
         });
     }
 
+    function dosDigitos(code) {
+        code = String(code || '').trim();
+        if (code.length === 1) code = '0' + code;
+        return code.length >= 2 ? code.slice(0, 2) : '';
+    }
+
+    function departamentoIdPorCodigo(formState, code) {
+        var want = dosDigitos(code);
+        if (!want) return '';
+        var lists = [formState.statesColombia, formState.identDepartamentos];
+        for (var i = 0; i < lists.length; i++) {
+            var found = (lists[i] || []).find(function (d) { return dosDigitos(d.code) === want; });
+            if (found && found.value && found.value !== NIVEL_NACIONAL) return String(found.value);
+        }
+        return '';
+    }
+
+    // La sede nacional no tiene territorio. La departamental solo tiene
+    // departamento. La municipal trae el departamento y la ciudad del join.
+    function territorioSede(formState, entity) {
+        var town = String(entity.townCode || '').trim();
+        var depto = String(entity.departmentId || '').trim();
+        var ciudad = String(entity.cityId || '').trim();
+        if (!town || town === '00000000') return { depto: '', municipio: '' };
+        if (/^\d{2}000000$/.test(town)) {
+            return { depto: depto || departamentoIdPorCodigo(formState, town.slice(0, 2)), municipio: '' };
+        }
+        return { depto: depto, municipio: ciudad };
+    }
+
+    function prefillNuevaBarrera(ctx) {
+        var cfg = BARRERAS[ctx.repeaterId];
+        if (!cfg) return {};
+        var sector = '';
+        var depto = '';
+        var municipio = '';
+        if (cfg.bucket === 'ident') {
+            sector = SECTOR_BARRERA[String(ctx.readParent(Q_IDENT.sector) || '').trim()] || '';
+            depto = String(ctx.readParent(Q_IDENT.depto) || '').trim();
+            municipio = String(ctx.readParent(Q_IDENT.municipio) || '').trim();
+            if (!depto || depto === NIVEL_NACIONAL) {
+                depto = '';
+                municipio = '';
+            } else if (!municipio || municipio === NIVEL_DEPARTAMENTAL) {
+                municipio = '';
+            }
+        } else {
+            var list = (ctx.formState && ctx.formState.entidadesEnSeguimiento) || [];
+            var entity = list[Math.max(0, (ctx.parentIteration || 1) - 1)] || {};
+            sector = SECTOR_BARRERA[String(entity.sector || '').trim()] || '';
+            var lugar = territorioSede(ctx.formState || {}, entity);
+            depto = lugar.depto;
+            municipio = lugar.municipio;
+        }
+        var out = {};
+        if (sector) out[cfg.sector] = sector;
+        if (depto) out[cfg.depto] = depto;
+        if (municipio) out[cfg.municipio] = municipio;
+        return out;
+    }
+
     function onAnswers(vm, payload) {
         ensure(vm);
         vm._lastAnswers = payload;
+        updateEntidadesEnSeguimiento(vm, payload);
         var entries = (payload && payload.answers && payload.answers.repeaterEntries) || [];
         updateIdent(vm, entries.filter(function (e) { return e.repeaterGroupId === IDENT_GROUP; }));
         Object.keys(BARRERAS).forEach(function (groupId) {
@@ -181,10 +311,68 @@
         });
     }
 
+    var Q_CANALES = {
+        ident: '9cfcf58a-d511-4027-80c8-de1d70900a30',
+        seg: '313c47e0-0f5c-4417-b11b-f250c33b631f',
+        con: '729d7638-f568-4c87-b1c1-98aec8884ef1',
+    };
+    var Q_CON_ENTIDAD = '6ebedc93-f632-4aa5-be1a-b828f8faadab';
+    var AVISO_MI_SALVIA = 'Mi Salvia requiere que la sede tenga exactamente un usuario. Esta entidad no lo tiene.';
+    var usuariosPorSede = {};
+
+    function esCanalMiSalvia(questionId) {
+        return questionId === Q_CANALES.ident || questionId === Q_CANALES.seg || questionId === Q_CANALES.con;
+    }
+
+    function canalDeEntidad(questionId) {
+        if (questionId === Q_IDENT.entidad) return Q_CANALES.ident;
+        if (questionId === Q_CON_ENTIDAD) return Q_CANALES.con;
+        return '';
+    }
+
+    function sedeDeCanal(formState, questionId, read, iteration) {
+        if (questionId === Q_CANALES.ident) return String(read(Q_IDENT.entidad) || '').trim();
+        if (questionId === Q_CANALES.con) return String(read(Q_CON_ENTIDAD) || '').trim();
+        if (questionId === Q_CANALES.seg) {
+            var list = (formState && formState.entidadesEnSeguimiento) || [];
+            var entity = list[Math.max(0, (iteration || 1) - 1)] || {};
+            return String(entity.entityBranchId || '').trim();
+        }
+        return '';
+    }
+
+    function puedeMiSalvia(branchId) {
+        var id = String(branchId || '').trim();
+        if (!/^\d+$/.test(id)) return Promise.resolve(false);
+        if (Object.prototype.hasOwnProperty.call(usuariosPorSede, id)) {
+            return Promise.resolve(usuariosPorSede[id] === 1);
+        }
+        return fetch('/api/v1/entity-branches/' + encodeURIComponent(id) + '/usuarios-entidad')
+            .then(function (res) { return res.ok ? res.json() : { count: 0 }; })
+            .then(function (data) {
+                var n = Number(data && data.count);
+                if (!isFinite(n)) n = 0;
+                usuariosPorSede[id] = n;
+                return n === 1;
+            })
+            .catch(function () { return false; });
+    }
+
     window.SeguimientoV4 = {
         formId: 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f',
+        nivelNacional: NIVEL_NACIONAL,
+        nivelDepartamental: NIVEL_DEPARTAMENTAL,
+        avisoMiSalvia: AVISO_MI_SALVIA,
+        esCanalMiSalvia: esCanalMiSalvia,
+        canalDeEntidad: canalDeEntidad,
+        sedeDeCanal: sedeDeCanal,
+        puedeMiSalvia: puedeMiSalvia,
+        departamentosIdent: function (departments) {
+            return [{ value: NIVEL_NACIONAL, label: 'Entidad nacional' }].concat(departments || []);
+        },
         attachCase: attachCase,
         onAnswers: onAnswers,
         ensure: ensure,
+        prefillNuevaBarrera: prefillNuevaBarrera,
     };
 })();

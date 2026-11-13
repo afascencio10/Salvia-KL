@@ -56,19 +56,22 @@ WHERE r.role_code = 'ro'
   AND gu.general_user_status = 'e'
 `
 
-// Un caso sin asignar no tiene agente, o su agente es de seguimiento y no está activo.
-const agentReportUnassignedPredicate = `(
-    vc.agent_id IS NULL OR btrim(vc.agent_id) = ''
-    OR EXISTS (
-        SELECT 1
-        FROM security.general_user agu
-        JOIN security.rel_role_general_user arr ON arr.general_user_id = agu.general_user_id
-        JOIN security.role ar ON ar.role_id = arr.role_id
-        WHERE agu.general_user_i_code = vc.agent_id
-          AND agu.general_user_status <> 'e'
-          AND ar.role_code = 'ro'
-    )
+// caseWithoutAgentPredicate: el caso no tiene agent_id.
+const caseWithoutAgentPredicate = `(vc.agent_id IS NULL OR btrim(vc.agent_id) = '')`
+
+// caseInactiveFollowUpAgentPredicate: el agente es de seguimiento (ro) y no está activo.
+const caseInactiveFollowUpAgentPredicate = `EXISTS (
+    SELECT 1
+    FROM security.general_user agu
+    JOIN security.rel_role_general_user arr ON arr.general_user_id = agu.general_user_id
+    JOIN security.role ar ON ar.role_id = arr.role_id
+    WHERE agu.general_user_i_code = vc.agent_id
+      AND agu.general_user_status <> 'e'
+      AND ar.role_code = 'ro'
 )`
+
+// Un caso sin asignar no tiene agente, o su agente es de seguimiento y no está activo.
+const agentReportUnassignedPredicate = `(` + caseWithoutAgentPredicate + ` OR ` + caseInactiveFollowUpAgentPredicate + `)`
 
 type agentReportAgentRow struct {
 	AgentID   string `gorm:"column:agent_id"`

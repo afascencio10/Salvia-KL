@@ -80,8 +80,11 @@ app.component('case-tasks', {
         entityName: { type: String, default: '' },
         barrierDescription: { type: String, default: '' },
         referralId: { type: String, default: '' },
+        // true cuando el panel vive DENTRO del detalle de la remisión: "Cargar
+        // cotizaciones" cambia de pestaña (evento open-medidas) en vez de navegar.
+        enDetalleRemision: { type: Boolean, default: false },
     },
-    emits: ['task-completed'],
+    emits: ['task-completed', 'open-medidas'],
     data: function() {
         return {
             loading: false,
@@ -172,7 +175,24 @@ app.component('case-tasks', {
                 this.loading = false;
             }
         },
+        // esIrAMedidas: la carga de cotizaciones ya NO abre el modal: se hace por
+        // medida en la pestaña "Medidas de emergencia" del detalle de la remisión.
+        esIrAMedidas: function(task) {
+            return !!(task && task.type === 'cargar_cotizaciones');
+        },
+        // irAMedidas: dentro del detalle cambia de pestaña; fuera (p.ej. el panel de
+        // tareas de la bandeja) navega al detalle con ?tab=medidas.
+        irAMedidas: function(task) {
+            var refId = (task && task.emergencyMeasureReferralId) || this.referralId;
+            if (this.enDetalleRemision) {
+                this.$emit('open-medidas', task);
+                return;
+            }
+            if (!refId) return;
+            window.location.href = '/salvia/remision-medida/' + encodeURIComponent(refId) + '?tab=medidas';
+        },
         abrirModal: function(task) {
+            if (this.esIrAMedidas(task)) { this.irAMedidas(task); return; }
             if (this.$refs.taskModal) {
                 this.$refs.taskModal.open(task.id);
             }
@@ -187,7 +207,8 @@ app.component('case-tasks', {
             // (case-task-modal), por eso su botón dice "Revisar" y abre el modal.
             // revisar_caracterizacion y revisar_trazabilidad NO están aquí: tienen
             // su propio modal real (case-task-modal), con botón "Revisar".
-            // cargar_cotizaciones tampoco: tiene su modal real "Cargar cotizaciones".
+            // cargar_cotizaciones tampoco: su botón "Cargar cotizaciones" lleva a la
+            // pestaña "Medidas de emergencia" del detalle (irAMedidas), sin modal.
             // aprobar_cotizaciones tampoco: tiene su modal real "Revisar y aprobar
             // cotizaciones" (botón "Revisar").
             // gestionar_territorio y marcar_otorgadas tampoco: tienen su modal real

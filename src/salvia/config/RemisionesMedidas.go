@@ -7,6 +7,10 @@ const (
 	VistaMedidasCruzRoja            = "cruz-roja"
 	VistaMedidasAgente              = "agente"
 	VistaMedidasRemitente           = "remitente"
+	// VistaMedidasEnlace es el recorte del Enlace Territorial (en): solo el
+	// detalle de remisiones con gestionar_territorio de su departamento. No
+	// tiene bandeja (get_remisiones_medidas no incluye a en).
+	VistaMedidasEnlace = "enlace"
 )
 
 // VistaRemisionesMedidas traduce el rol de sesión a la vista de la bandeja.
@@ -26,6 +30,8 @@ func VistaRemisionesMedidas(role string) (vista string, puedeReasignar bool, ok 
 		return VistaMedidasAgente, false, true
 	case "ro":
 		return VistaMedidasRemitente, false, true
+	case "en":
+		return VistaMedidasEnlace, false, true
 	default:
 		return "", false, false
 	}

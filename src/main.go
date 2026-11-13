@@ -108,6 +108,7 @@ func main() {
 		&models.FollowUpV2{},
 		&models.EmergencyMeasureReferral{},
 		&models.EmergencyMeasure{},
+		&models.EmergencyMeasureEvent{},
 		&models.Dupla{},
 		&models.PsychosocialSupport{},
 		&models.TeamContact{},
@@ -179,6 +180,24 @@ func main() {
 		log.Printf("[WARN] pregunta de riesgo inminente del seguimiento V.4: %v", err)
 	} else if aplicado {
 		log.Printf("[INFO] pregunta de riesgo inminente agregada al seguimiento V.4")
+	}
+
+	if creadas, err := seed.EnsureEntidadesGenericas(gormDB); err != nil {
+		log.Printf("[WARN] entidades genéricas por sector: %v", err)
+	} else if creadas > 0 {
+		log.Printf("[INFO] %d entidad(es) genérica(s) por sector creada(s)", creadas)
+	}
+
+	if aplicado, err := seed.EnsureSeguimientoV4Alcance(gormDB); err != nil {
+		log.Printf("[WARN] alcance de entidades del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] seguimiento V.4: sedes nacional y departamental y acción libre")
+	}
+
+	if aplicado, err := seed.EnsureSeguimientoV4EntidadesSel(gormDB); err != nil {
+		log.Printf("[WARN] selección de entidades del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] seguimiento V.4: las fichas de entidad siguen la selección")
 	}
 
 	if creadas, err := seed.EnsureValidationTasks(gormDB); err != nil {
@@ -311,6 +330,8 @@ func main() {
 		EntityObligationRepo:         entityObligationRepo,
 		EntityCaseObligationRepo:     entityCaseObligationRepo,
 		EntityCaseFollowUpRepo:       entityCaseFollowUpRepo,
+		OtraSede:                     service.NewGormOtraSede(gormDB),
+		EntityUsers:                  service.NewGormEntityUsers(gormDB),
 	})
 	caseDetailSvc := service.NewCaseDetailService(caseDetailRepo, gormDB)
 	caseInfoSvc := service.NewCaseInfoService(caseInfoRepo)
@@ -382,6 +403,7 @@ func main() {
 	entityLetterCtrl := salvia_ctrl.NewEntityLetterController(entityLetterSvc)
 
 	entityCaseCtrl := salvia_ctrl.NewEntityCaseController(entityCaseSvc)
+	entityCaseCtrl.OtraSede = service.NewGormOtraSede(gormDB)
 	entityObligationResponseCtrl := salvia_ctrl.NewEntityObligationResponseController(entityObligationResponseSvc)
 	caseProfessionalCtrl := salvia_ctrl.NewCaseProfessionalController(caseProfessionalSvc)
 	articulatingMechanismCtrl := salvia_ctrl.NewCaseArticulatingMechanismController(articulatingMechanismSvc)
@@ -397,6 +419,7 @@ func main() {
 		MechanismRepo:    articulatingMechanismRepo,
 		MechanismSvc:     articulatingMechanismSvc,
 		DB:               gormDB,
+		FormSvc:          formSvc,
 	})
 	caseTaskCtrl := salvia_ctrl.NewCaseTaskController(caseTaskSvc)
 
@@ -408,8 +431,14 @@ func main() {
 	agentsSearchCtrl := salvia_ctrl.NewAgentsSearchController(agentsSearchSvc)
 	psychosocialSupportManualCtrl := salvia_ctrl.NewPsychosocialSupportGinController(psychosocialSupportSvc, victimCaseLightRepo, caseTaskRepo)
 	psychosocialListCtrl := salvia_ctrl.NewPsychosocialListController(psychosocialListSvc)
-	referralSvc := service.NewEmergencyMeasureReferralService(referralRepo, agentLightRepo)
+	referralSvc := service.NewEmergencyMeasureReferralService(referralRepo, agentLightRepo,
+		service.WithCaracterizacionReader(service.NewCaracterizacionReader(gormDB, formSvc)))
 	referralCtrl := salvia_ctrl.NewEmergencyMeasureReferralController(referralSvc)
+	// La pestaña "Medidas de emergencia" envía las cotizaciones a aprobación con
+	// la lógica de completeCargarCotizaciones del servicio de tareas.
+	caseTaskSender, _ := caseTaskSvc.(service.CotizacionesSender)
+	measureTrackingCtrl := salvia_ctrl.NewEmergencyMeasureTrackingController(
+		service.NewEmergencyMeasureTrackingService(referralRepo, repository.NewEmergencyMeasureTrackingRepository(gormDB), caseTaskSender))
 	psychosocialDetailCtrl := salvia_ctrl.NewPsychosocialDetailController(gormDB)
 	psychosocialReassignCtrl := salvia_ctrl.NewPsychosocialReassignController(psychosocialReassignSvc)
 	duplaAdminCtrl := salvia_ctrl.NewDuplaAdminController(duplaAdminSvc)
@@ -477,6 +506,7 @@ func main() {
 	psychosocialSupportManualCtrl.RegisterRoutes(api)
 	psychosocialListCtrl.RegisterRoutes(api)
 	referralCtrl.RegisterRoutes(api)
+	measureTrackingCtrl.RegisterRoutes(api)
 	psychosocialDetailCtrl.RegisterRoutes(api)
 	psychosocialReassignCtrl.RegisterRoutes(api)
 	duplaAdminCtrl.RegisterRoutes(api)

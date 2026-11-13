@@ -16,8 +16,9 @@ type AgentLightRepository interface {
 	FindAllByRoleAndTeam(ctx context.Context, roleCode, team string) ([]models.AgentLight, error)
 	// FindAllByRole retorna agentes activos con el rol indicado (sin filtro de equipo).
 	FindAllByRole(ctx context.Context, roleCode string) ([]models.AgentLight, error)
-	// SearchByName busca agentes activos por nombre/apellido (E-07 casos-component).
-	SearchByName(ctx context.Context, query string, limit int) ([]models.AgentLight, error)
+	// SearchByName busca agentes por nombre o apellido (E-07 casos-component).
+	// includeInactive también devuelve general_user_status distinto de e.
+	SearchByName(ctx context.Context, query string, limit int, includeInactive bool) ([]models.AgentLight, error)
 	// SearchPsicosocialByName busca profesionales activos del equipo psicosocial (E-07 remisiones).
 	SearchPsicosocialByName(ctx context.Context, query string, limit int) ([]models.AgentPsicosocialLight, error)
 }
@@ -109,9 +110,11 @@ var allowedAgentSearchTeams = []string{"Riesgo bajo", "Riesgo alto", "Riesgo Alt
 
 const agentSearchMinQueryLen = 3
 
-// SearchByName retorna agentes activos cuyo nombre o apellido contiene query (ILIKE).
-// Filtra general_user_status = 'e' y general_user_team en los equipos Salvia permitidos.
-func (r *agentLightRepository) SearchByName(ctx context.Context, query string, limit int) ([]models.AgentLight, error) {
+// SearchByName retorna agentes cuyo nombre o apellido contiene query (ILIKE).
+// Sin includeInactive solo entran los de general_user_status = 'e'.
+// Siempre limita general_user_team a los equipos Salvia permitidos.
+// Los activos van primero para que el límite no los desplace.
+func (r *agentLightRepository) SearchByName(ctx context.Context, query string, limit int, includeInactive bool) ([]models.AgentLight, error) {
 	query = strings.TrimSpace(query)
 	if len(query) < agentSearchMinQueryLen {
 		return []models.AgentLight{}, nil
@@ -125,22 +128,26 @@ func (r *agentLightRepository) SearchByName(ctx context.Context, query string, l
 
 	pattern := "%" + query + "%"
 	var agents []models.AgentLight
-	err := r.db.WithContext(ctx).
+	q := r.db.WithContext(ctx).
 		Table("security.general_user gu").
 		Select(
 			"gu.general_user_i_code, "+
 				"COALESCE(gup.general_user_profile_names, '') AS general_user_profile_names, "+
 				"COALESCE(gup.general_user_profile_last_names, '') AS general_user_profile_last_names, "+
-				"gu.general_user_team",
+				"gu.general_user_team, "+
+				"COALESCE(gu.general_user_status, '') AS general_user_status",
 		).
 		Joins("JOIN security.general_user_profile gup ON gup.general_user_profile_id = gu.general_user_general_user_profile").
-		Where("gu.general_user_status = ?", "e").
 		Where("gu.general_user_team IN ?", allowedAgentSearchTeams).
 		Where(
 			"(gup.general_user_profile_names ILIKE ? OR gup.general_user_profile_last_names ILIKE ? OR (gup.general_user_profile_names || ' ' || gup.general_user_profile_last_names) ILIKE ?)",
 			pattern, pattern, pattern,
-		).
-		Order("gup.general_user_profile_last_names ASC, gup.general_user_profile_names ASC").
+		)
+	if !includeInactive {
+		q = q.Where("gu.general_user_status = ?", "e")
+	}
+	err := q.
+		Order("CASE WHEN gu.general_user_status = 'e' THEN 0 ELSE 1 END, gup.general_user_profile_last_names ASC, gup.general_user_profile_names ASC").
 		Limit(limit).
 		Find(&agents).Error
 	return agents, err

@@ -35,6 +35,7 @@ RemisionMedidaDetalle  (.rmd-page)
     ├── Info Medida
     │   ├── Datos de la remisión
     │   │   ├── Medidas, urgencia, remitido por, fecha, motivo
+    │   │   ├── Recomendación del coordinador solo si hay assignmentComment
     │   │   ├── Motivo de devolución          solo si hay rejectionReason
     │   │   └── Agente asignado
     │   ├── Situación de la víctima
@@ -57,6 +58,7 @@ No hay descripción de la situación ni observaciones. No hay select de rol.
 | Remitido por | Nombre del `submitted_by`. Debajo, `submitted_by_team` si viene |
 | Fecha | `referred_at` |
 | Motivo | `reason`. Vacío se pinta "—" |
+| Recomendación del coordinador | `assignment_comment`. El bloque no se pinta si está vacío |
 | Motivo de devolución | `rejection_reason`. El bloque no se pinta si está vacío |
 | Agresor activo | No es una columna. "Sí — riesgo inminente" solo si `urgency` es `riesgo_inminente`; si no, "No reportado" |
 | Hijos | `victim_case_form1_victim_children_number` y `victim_case_form1_victim_children_age` del form 1 con mayor id. Sin número, "No" |

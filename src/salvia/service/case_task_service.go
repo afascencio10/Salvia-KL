@@ -163,6 +163,10 @@ type CaseTaskServiceDeps struct {
 	// de caseTaskService).
 	MechanismSvc CaseArticulatingMechanismService
 	DB           *gorm.DB
+	// FormSvc se usa para tomar la foto de respuestas de la entrevista de
+	// caracterización (timeline de cambios). Opcional: sin él, el cierre funciona
+	// igual y el timeline no puede listar las preguntas cambiadas.
+	FormSvc FormService
 }
 
 type caseTaskService struct {
@@ -175,10 +179,11 @@ type caseTaskService struct {
 	mechanismRepo    repository.CaseArticulatingMechanismRepository
 	mechanismSvc     CaseArticulatingMechanismService
 	db               *gorm.DB
+	formReader       formSubmissionStructuredReader
 }
 
 func NewCaseTaskService(deps CaseTaskServiceDeps) CaseTaskService {
-	return &caseTaskService{
+	svc := &caseTaskService{
 		repo:             deps.CaseTaskRepo,
 		barrierRepo:      deps.BarrierV2Repo,
 		timelineRepo:     deps.CaseTimelineRepo,
@@ -189,6 +194,10 @@ func NewCaseTaskService(deps CaseTaskServiceDeps) CaseTaskService {
 		mechanismSvc:     deps.MechanismSvc,
 		db:               deps.DB,
 	}
+	if deps.FormSvc != nil {
+		svc.formReader = deps.FormSvc
+	}
+	return svc
 }
 
 func (s *caseTaskService) GetDB() *gorm.DB {
@@ -916,7 +925,7 @@ func (s *caseTaskService) completeRevisionEquipoTecnico(ctx context.Context, tas
 	if concepto == "" {
 		return fmt.Errorf("CompleteWithFormData: la revisión exige concepto")
 	}
-	if resultado == models.EmergencyReferralReviewDevueltoAjuste || resultado == models.EmergencyReferralReviewDevueltoAcompanamiento {
+	if resultado == models.EmergencyReferralReviewDevueltoAjuste {
 		return s.completeDevolucionRevision(ctx, task, userID, formData, concepto, resultado, now)
 	}
 	if resultado != models.EmergencyReferralReviewAprobadoCaracterizacion {
@@ -962,9 +971,10 @@ func (s *caseTaskService) completeRevisionEquipoTecnico(ctx context.Context, tas
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
 			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
+				"form_data":        formData,
+				"status":           models.CaseTaskStatusDone,
+				"completed_at":     now,
+				"assigned_user_id": userID,
 			})
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la revisión: %w", res.Error)
@@ -1021,11 +1031,11 @@ func (s *caseTaskService) completeDevolucionRevision(ctx context.Context, task *
 	if s.db == nil {
 		return fmt.Errorf("CompleteWithFormData: sin base de datos")
 	}
+	if resultado != models.EmergencyReferralReviewDevueltoAjuste {
+		return fmt.Errorf("CompleteWithFormData: resultado de revisión inválido")
+	}
 	refID := strings.TrimSpace(*task.EmergencyMeasureReferralID)
 	status := models.EmergencyReferralStatusDevueltaParaJustificacion
-	if resultado == models.EmergencyReferralReviewDevueltoAcompanamiento {
-		status = models.EmergencyReferralStatusDevueltaASeguimiento
-	}
 	next := &models.CaseTask{
 		Category:                   models.CaseTaskCategoryMedidas,
 		Type:                       models.CaseTaskTypeAjustarRemisionDevuelta,
@@ -1074,9 +1084,10 @@ func (s *caseTaskService) completeDevolucionRevision(ctx context.Context, task *
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
 			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
+				"form_data":        formData,
+				"status":           models.CaseTaskStatusDone,
+				"completed_at":     now,
+				"assigned_user_id": userID,
 			})
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la revisión: %w", res.Error)
@@ -1088,20 +1099,16 @@ func (s *caseTaskService) completeDevolucionRevision(ctx context.Context, task *
 	}); err != nil {
 		return err
 	}
-	s.registrarTimelineDevolucion(ctx, task, userID, concepto, resultado, now)
+	s.registrarTimelineDevolucion(ctx, task, userID, concepto, now)
 	return nil
 }
 
-func descripcionDevolucion(concepto, resultado string) string {
-	motivo := "para ajuste"
-	if resultado == models.EmergencyReferralReviewDevueltoAcompanamiento {
-		motivo = "para acompañamiento"
-	}
-	return "El Equipo Técnico devolvió la remisión " + motivo + ". Observaciones: " + strings.TrimSpace(concepto)
+func descripcionDevolucion(concepto string) string {
+	return "El Equipo Técnico devolvió la remisión para ajuste. Observaciones: " + strings.TrimSpace(concepto)
 }
 
-func (s *caseTaskService) registrarTimelineDevolucion(ctx context.Context, task *models.CaseTask, userID, concepto, resultado string, now time.Time) {
-	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineDevolucion", models.TimelineEventDevolucionEquipoTecnico, models.TimelineTypeDevolucionEquipoTecnico, descripcionDevolucion(concepto, resultado))
+func (s *caseTaskService) registrarTimelineDevolucion(ctx context.Context, task *models.CaseTask, userID, concepto string, now time.Time) {
+	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineDevolucion", models.TimelineEventDevolucionEquipoTecnico, models.TimelineTypeDevolucionEquipoTecnico, descripcionDevolucion(concepto))
 }
 
 // completeIntentarContacto3x3 cierra el intento. Si contestó, abre la entrevista.
@@ -1259,6 +1266,8 @@ func (s *caseTaskService) completeAsignarAgenteMedidas(ctx context.Context, task
 	if agentID == "" {
 		return fmt.Errorf("CompleteWithFormData: el agente es obligatorio")
 	}
+	comentario, _ := fd["comentario"].(string)
+	comentario = strings.TrimSpace(comentario)
 	if s.db == nil {
 		return fmt.Errorf("CompleteWithFormData: sin base de datos")
 	}
@@ -1289,15 +1298,29 @@ func (s *caseTaskService) completeAsignarAgenteMedidas(ctx context.Context, task
 		EmergencyMeasureReferralID: &refID,
 	}
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		res := tx.Exec(`
-			UPDATE salvia.emergency_measure_referral
-			   SET assigned_agent_id = ?,
-			       status = ?,
-			       updated_at = NOW()
-			 WHERE id::text = ?
-			   AND status = ?
-			   AND deleted_at IS NULL
-		`, agentID, models.EmergencyReferralStatusAsignada, refID, models.EmergencyReferralStatusPorAsignar)
+		var res *gorm.DB
+		if comentario != "" {
+			res = tx.Exec(`
+				UPDATE salvia.emergency_measure_referral
+				   SET assigned_agent_id = ?,
+				       status = ?,
+				       assignment_comment = ?,
+				       updated_at = NOW()
+				 WHERE id::text = ?
+				   AND status = ?
+				   AND deleted_at IS NULL
+			`, agentID, models.EmergencyReferralStatusAsignada, comentario, refID, models.EmergencyReferralStatusPorAsignar)
+		} else {
+			res = tx.Exec(`
+				UPDATE salvia.emergency_measure_referral
+				   SET assigned_agent_id = ?,
+				       status = ?,
+				       updated_at = NOW()
+				 WHERE id::text = ?
+				   AND status = ?
+				   AND deleted_at IS NULL
+			`, agentID, models.EmergencyReferralStatusAsignada, refID, models.EmergencyReferralStatusPorAsignar)
+		}
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: actualizar remisión: %w", res.Error)
 		}
@@ -1324,8 +1347,16 @@ func (s *caseTaskService) completeAsignarAgenteMedidas(ctx context.Context, task
 	}); err != nil {
 		return err
 	}
-	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAsignacionAgente", models.TimelineEventAgenteMedidasAsignado, models.TimelineTypeAgenteMedidasAsignado, models.TimelineDescAgenteMedidasAsignado)
+	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAsignacionAgente", models.TimelineEventAgenteMedidasAsignado, models.TimelineTypeAgenteMedidasAsignado, descripcionAsignacionAgente(comentario))
 	return nil
+}
+
+func descripcionAsignacionAgente(comment string) string {
+	comment = strings.TrimSpace(comment)
+	if comment == "" {
+		return models.TimelineDescAgenteMedidasAsignado
+	}
+	return models.TimelineDescAgenteMedidasAsignado + " " + comment
 }
 
 // completeAjustarRemision reenvía la remisión al Equipo Técnico o la descarta.
@@ -1547,6 +1578,32 @@ func (s *caseTaskService) completeEntrevistaCaracterizacion(ctx context.Context,
 	} else {
 		delete(finalFD, "submissionId")
 	}
+
+	// Foto de respuestas del submission (form_data.answersSnapshot) para listar
+	// en el timeline las preguntas que cambian entre guardados. La foto la fija
+	// SIEMPRE el servidor (se descarta la que mande el cliente). La referencia
+	// para comparar es la de la última entrevista_caracterizacion Done de la
+	// remisión, leída de la BD: la tarea recreada por la devolución copia ese
+	// form_data, pero el cliente reenvía el suyo y puede no traer la foto.
+	// Best-effort: si no se puede leer, el cierre sigue y el timeline lo indica.
+	var leida *caracterizacionLeida
+	var foto *fotoRespuestasCaracterizacion
+	if submissionID != "" && s.formReader != nil {
+		if l, lErr := leerCaracterizacion(ctx, s.formReader, submissionID); lErr != nil {
+			log.Printf("[completeEntrevistaCaracterizacion] WARN: sin foto de respuestas: %v", lErr)
+		} else {
+			leida = l
+			foto = fotoDeCaracterizacion(l)
+		}
+	}
+	if foto != nil {
+		finalFD["answersSnapshot"] = foto
+	} else {
+		delete(finalFD, "answersSnapshot")
+	}
+	formDataPrevio := s.ultimoFormDataPorTipo(ctx, refID, models.CaseTaskTypeEntrevistaCaracterizacion)
+	fotoPrevia := fotoDeFormData(formDataPrevio)
+
 	finalFormData := formData
 	if b, mErr := json.Marshal(finalFD); mErr == nil {
 		finalFormData = datatypes.JSON(b)
@@ -1579,6 +1636,13 @@ func (s *caseTaskService) completeEntrevistaCaracterizacion(ctx context.Context,
 		if res.RowsAffected != 1 {
 			return fmt.Errorf("CompleteWithFormData: la remisión ya no está asignada")
 		}
+		// Columna real remisión <-> submission (UPDATE acotado a esta remisión).
+		// form_data.submissionId se mantiene en finalFormData.
+		if submissionID != "" {
+			if err := guardarSubmissionEnRemision(tx, refID, submissionID); err != nil {
+				return fmt.Errorf("CompleteWithFormData: enlazar el submission a la remisión: %w", err)
+			}
+		}
 		// Medidas: reutiliza, asocia o crea por tipo (misma transacción).
 		rm, mErr := asociarMedidasCaracterizacion(tx, task, refID, tiposMedidas, notasMedidas)
 		if mErr != nil {
@@ -1605,7 +1669,11 @@ func (s *caseTaskService) completeEntrevistaCaracterizacion(ctx context.Context,
 	}); err != nil {
 		return err
 	}
-	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineCaracterizacion", models.TimelineEventContactoVictima, models.TimelineTypeContactoVictima, "Se completó la entrevista de caracterización. La remisión pasa a revisión de caracterización."+descripcionMedidasCaracterizacion(resumenMedidas))
+	// Timeline: "completada" la primera vez; tras una devolución (ya hay una
+	// entrevista Done previa) "editada" con los nombres de las preguntas que
+	// cambiaron, o "guardada sin cambios". Un solo evento por guardado.
+	evento, tipoTL, descTL := eventoCaracterizacionGuardada(formDataPrevio != nil, fotoPrevia, foto, leida)
+	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineCaracterizacion", evento, tipoTL, descTL+descripcionMedidasCaracterizacion(resumenMedidas))
 	return nil
 }
 
@@ -1707,7 +1775,7 @@ func (s *caseTaskService) completeRevisarCaracterizacion(ctx context.Context, ta
 		}); err != nil {
 			return err
 		}
-		s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineRevisarCaracterizacionDevuelta", models.TimelineEventDevolucionEquipoTecnico, models.TimelineTypeDevolucionEquipoTecnico, "El Supervisor de Medidas devolvió la caracterización para ajuste. La remisión vuelve a asignada y se reabrió la entrevista de caracterización para el Agente de Medidas. Observaciones: "+observaciones)
+		s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineRevisarCaracterizacionDevuelta", models.TimelineEventDevolucionEquipoTecnico, models.TimelineTypeCaracterizacionDevuelta, "El Supervisor de Medidas devolvió la caracterización para ajuste. La remisión vuelve a asignada y se reabrió la entrevista de caracterización para el Agente de Medidas. Observaciones: "+observaciones)
 		return nil
 	}
 
@@ -1996,6 +2064,40 @@ func (s *caseTaskService) agenteDeRemision(ctx context.Context, referralID strin
 // (p.ej. el click directo histórico que manda resultado:"aprobado"), la tarea se
 // cierra igual sin persistir montos, sin romper ese camino.
 func (s *caseTaskService) completeCargarCotizaciones(ctx context.Context, task *models.CaseTask, userID string, formData datatypes.JSON, now time.Time) error {
+	return s.completeCargarCotizacionesConExtra(ctx, task, userID, formData, now, nil)
+}
+
+// CotizacionesSender lo usa la pestaña "Medidas de emergencia" para enviar las
+// cotizaciones a aprobación reutilizando completeCargarCotizaciones. extra (opcional)
+// corre dentro de la MISMA transacción que cierra la tarea: si falla, no se marca nada.
+type CotizacionesSender interface {
+	EnviarCotizaciones(ctx context.Context, referralID, userID string, formData datatypes.JSON, extra func(tx *gorm.DB) error) error
+}
+
+// EnviarCotizaciones cierra la tarea cargar_cotizaciones en ToDo de la remisión con
+// el form_data dado (misma forma que el modal anterior: { cotizaciones: {...} } más
+// cotizacionesDetalle). Devuelve error si no hay tarea abierta.
+func (s *caseTaskService) EnviarCotizaciones(ctx context.Context, referralID, userID string, formData datatypes.JSON, extra func(tx *gorm.DB) error) error {
+	if s.db == nil {
+		return fmt.Errorf("EnviarCotizaciones: sin base de datos")
+	}
+	var task models.CaseTask
+	res := s.db.WithContext(ctx).
+		Where("emergency_measure_referral_id::text = ? AND type = ? AND status = ?",
+			strings.TrimSpace(referralID), models.CaseTaskTypeCargarCotizaciones, models.CaseTaskStatusToDo).
+		Order("created_at DESC").
+		Limit(1).
+		Find(&task)
+	if res.Error != nil {
+		return fmt.Errorf("EnviarCotizaciones: buscar la tarea: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("EnviarCotizaciones: no hay una tarea de cargar cotizaciones pendiente")
+	}
+	return s.completeCargarCotizacionesConExtra(ctx, &task, userID, formData, time.Now(), extra)
+}
+
+func (s *caseTaskService) completeCargarCotizacionesConExtra(ctx context.Context, task *models.CaseTask, userID string, formData datatypes.JSON, now time.Time, extra func(tx *gorm.DB) error) error {
 	if task.Status != models.CaseTaskStatusToDo {
 		return fmt.Errorf("CompleteWithFormData: la tarea ya no está pendiente")
 	}
@@ -2047,6 +2149,11 @@ func (s *caseTaskService) completeCargarCotizaciones(ctx context.Context, task *
 		}
 		if res.RowsAffected != 1 {
 			return fmt.Errorf("CompleteWithFormData: la tarea ya no está pendiente")
+		}
+		if extra != nil {
+			if err := extra(tx); err != nil {
+				return fmt.Errorf("CompleteWithFormData: registrar la trazabilidad: %w", err)
+			}
 		}
 		return nil
 	}); err != nil {

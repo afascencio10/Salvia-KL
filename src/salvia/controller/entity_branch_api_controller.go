@@ -2,8 +2,10 @@ package controller
 
 import (
 	"bitsflow/internal/models"
+	"bitsflow/salvia/service"
 	"log"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -28,6 +30,7 @@ func NewEntityBranchAPIController(db *gorm.DB) *EntityBranchAPIController {
 func (c *EntityBranchAPIController) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/entity-branches", c.ListByTownCode)
 	rg.GET("/entity-branches/:branchId/obligations", c.ListObligationsByBranch)
+	rg.GET("/entity-branches/:branchId/usuarios-entidad", c.CountEntityUsers)
 	// Ruta aparte y no /entity-branches/by-directory/:id: ese segmento chocaría
 	// con el :branchId de la ruta de arriba.
 	rg.GET("/entity-branch-by-directory", c.GetByDirectory)
@@ -41,6 +44,24 @@ func (c *EntityBranchAPIController) RegisterRoutes(rg *gin.RouterGroup) {
 	// servicio lo iba a atrapar porque ninguno pasa por el router real de
 	// Gin. El frontend de V3 sigue llamando el mismo path sin cambios: la
 	// respuesta es idéntica (mismo CompetenceOptions, con institutions=nil).
+}
+
+// CountEntityUsers cuenta los usuarios de Mi Salvia ligados a la sede.
+//
+//	GET /api/v1/entity-branches/:branchId/usuarios-entidad
+func (c *EntityBranchAPIController) CountEntityUsers(ctx *gin.Context) {
+	branchID, err := strconv.ParseInt(ctx.Param("branchId"), 10, 64)
+	if err != nil || branchID <= 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "branchId inválido"})
+		return
+	}
+	n, err := service.NewGormEntityUsers(c.db).CountByBranch(ctx.Request.Context(), branchID)
+	if err != nil {
+		log.Printf("[ERROR] entity-branches/usuarios-entidad: branchId=%d error=%v", branchID, err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"count": n})
 }
 
 // obligationOption es el DTO de una opción del checklist de obligaciones.
@@ -103,18 +124,11 @@ func (c *EntityBranchAPIController) ListByTownCode(ctx *gin.Context) {
 		return
 	}
 
-	// Mapear sector de barrera a código de entity_sector
+	// El sector del formulario (y el de otras_instituciones del modal de
+	// entidades) se traduce al código de entity.entity_sector. Un sector
+	// desconocido no filtra: así no se esconden sedes por un valor nuevo.
 	barrierSector := ctx.Query("sector")
-	entitySectorCode := ""
-	if barrierSector != "" {
-		sectorMap := map[string]string{
-			"salud":               "he",
-			"proteccion":          "pt",
-			"justicia":            "js",
-			"otras_instituciones": "os",
-		}
-		entitySectorCode = sectorMap[barrierSector]
-	}
+	entitySectorCode := models.SectorFormAEntitySector(barrierSector)
 
 	municipio := models.DivipolaMunicipio(townCode)
 	log.Printf("[DEBUG] entity-branches: town_code=%q municipio=%q barrierSector=%q entitySectorCode=%q", townCode, municipio, barrierSector, entitySectorCode)

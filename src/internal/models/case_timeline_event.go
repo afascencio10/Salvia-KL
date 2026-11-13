@@ -76,6 +76,12 @@ const (
 	TimelineTypeIntentoFallido          = "Intento de contacto fallido"
 	TimelineTypeCierreNoContacto        = "Remisión cerrada por no contacto"
 
+	// Entrevista de caracterización (Medidas de Emergencia).
+	TimelineTypeCaracterizacionCompletada = "Caracterización completada"
+	TimelineTypeCaracterizacionDevuelta   = "Caracterización devuelta"
+	TimelineTypeCaracterizacionEditada    = "Caracterización editada tras devolución"
+	TimelineTypeCaracterizacionSinCambios = "Caracterización guardada sin cambios"
+
 	TimelineDescRemisionRiesgoInminente = "Se remitió a medidas de emergencia por riesgo inminente"
 	TimelineDescViaA                    = "Vía A — asignación al agente"
 	TimelineDescViaB                    = "Vía B — escalar a Cruz Roja"
@@ -183,6 +189,9 @@ const (
 	TimelineEventContactoVictima         = "CONTACTO_VICTIMA"
 	TimelineEventIntentoFallido          = "INTENTO_FALLIDO"
 	TimelineEventCierreNoContacto        = "CIERRE_NO_CONTACTO"
+
+	TimelineEventCaracterizacionCompletada = "CARACTERIZACION_COMPLETADA"
+	TimelineEventCaracterizacionEditada    = "CARACTERIZACION_EDITADA"
 
 	// Hitos del reporte (el intento fallido reutiliza TimelineEventIntentoFallido)
 	TimelineEventReporteRecibido        = "REPORTE_RECIBIDO"

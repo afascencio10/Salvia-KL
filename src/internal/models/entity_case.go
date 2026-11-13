@@ -57,6 +57,9 @@ type EntityCaseWithRelations struct {
 	DepartmentName       string    `gorm:"column:department_name"         json:"departmentName"`
 	CityName             string    `gorm:"column:city_name"               json:"cityName"`
 	TownName             string    `gorm:"column:town_name"               json:"townName"`
+	DepartmentID         string    `gorm:"column:department_id"           json:"departmentId"`
+	CityID               string    `gorm:"column:city_id"                 json:"cityId"`
+	TownCode             string    `gorm:"column:town_code"               json:"townCode"`
 	Objetivo             *string   `gorm:"column:objetivo"                json:"objetivo,omitempty"`
 	Solicitud            *string   `gorm:"column:solicitud"               json:"solicitud,omitempty"`
 	Radicado             *string   `gorm:"column:radicado"                json:"radicado,omitempty"`

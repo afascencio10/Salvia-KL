@@ -73,6 +73,7 @@
                             <!-- Estado: opción seleccionada -->
                             <div v-else class="cc-autocomplete-tag">
                                 <span class="cc-tag-label">${ autocompleteSelected[filter.key].label }</span>
+                                <span v-if="autocompleteSelected[filter.key].inactive" class="cc-agent-inactive">Inactivo</span>
                                 <button class="cc-tag-clear" @click="clearAutocomplete(filter.key)" type="button">✕</button>
                             </div>
 
@@ -88,7 +89,8 @@
                                     class="cc-autocomplete-item"
                                     @click="selectAutocompleteSuggestion(filter.key, opt)"
                                 >
-                                    ${ opt.label }
+                                    <span>${ opt.label }</span>
+                                    <span v-if="opt.inactive" class="cc-agent-inactive">Inactivo</span>
                                 </div>
                                 <div
                                     v-if="autocompleteShowNoResults(filter.key)"

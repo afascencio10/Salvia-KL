@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // seguimientoV4ID reproduce id() de scripts/gen_seguimiento_v4_seed.js:
@@ -292,6 +294,12 @@ func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2,
 	count := 0
 	for _, entry := range roots {
 		branch, hasBranch := v4ParseBranch(entry.answers[v4Key("q:ident.entidad")])
+		if !hasBranch && strings.TrimSpace(entry.answers[v4Key("q:ident.entidad")]) == "otra" {
+			if id, ok := s.v4ResolverOtra(ctx, entry.answers); ok {
+				branch = id
+				hasBranch = true
+			}
+		}
 		var branchPtr *int64
 		entityCaseID := ""
 		if hasBranch {
@@ -306,16 +314,16 @@ func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2,
 			}
 			entityCaseID = s.v4EnsureEntityCase(ctx, fu.CaseID, branch, objetivo, radicado, actorID)
 			if entityCaseID != "" {
-				canales := entry.answers[v4Key("q:ident.canales")]
+				canales := s.v4CanalesEfectivos(ctx, branch, entry.answers[v4Key("q:ident.canales")])
 				deferirPendientes := v4BothYes(entry.answers, acuerdo, debida) && canalIncluye(canales, "misalvia")
-				s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.completadas")], models.EntityCaseObligationStatusCompletada)
+				s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.completadas")], models.EntityCaseObligationStatusCompletada, entry.answers[v4Key("q:ident.otraCompletada")])
 				if !deferirPendientes {
-					s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.pendientes")], models.EntityCaseObligationStatusPendiente)
+					s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.pendientes")], models.EntityCaseObligationStatusPendiente, entry.answers[v4Key("q:ident.otraPendiente")])
 				}
 				if v4BothYes(entry.answers, acuerdo, debida) {
 					var checklist []solicitudChecklistItem
 					if deferirPendientes {
-						checklist = s.solicitudChecklist(ctx, branch, entry.answers[v4Key("q:ident.pendientes")], "")
+						checklist = s.solicitudChecklist(ctx, branch, entry.answers[v4Key("q:ident.pendientes")], entry.answers[v4Key("q:ident.otraPendiente")])
 					}
 					s.v4ProcesarCanales(ctx, fu.CaseID, &fu.ID, actorID, entityCaseID, branch, canales, checklist)
 				}
@@ -346,13 +354,22 @@ func (s *formService) v4ProcessSeg(ctx context.Context, fu *models.FollowUpV2, a
 	activeKids := loaded.byGroup[v4Key("repeater:segBarrerasActivas")]
 	acuerdo := v4Key("q:seg.acuerdo")
 	debida := v4Key("q:seg.debida")
+	selected := splitCSVValues(loaded.direct[v4Key("q:seg.entidadesSel")])
+	byID := make(map[string]models.EntityCaseWithRelations, len(entidades))
+	for _, ec := range entidades {
+		byID[ec.RelID] = ec
+	}
 	count := 0
 	for i, entry := range roots {
-		if i >= len(entidades) {
+		if i >= len(selected) {
+			v4Warn("entrada de seguimiento a entidades %d sin entidad seleccionada", i)
+			continue
+		}
+		ec, ok := byID[selected[i]]
+		if !ok {
 			v4Warn("entrada de seguimiento a entidades %d sin entidad del caso", i)
 			continue
 		}
-		ec := entidades[i]
 		branch := ec.EntityBranchID
 		s.v4SeguimientoEntidad(ctx, fu, actorID, ec.RelID, branch, entry.answers, acuerdo, debida)
 		if entry.answers[v4Key("q:seg.nuevaBarrera")] == "true" {
@@ -368,7 +385,7 @@ func (s *formService) v4SeguimientoEntidad(ctx context.Context, fu *models.Follo
 	activa := v4BothYes(answers, acuerdoKey, debidaKey)
 	canales := ""
 	if activa {
-		canales = strings.TrimSpace(answers[v4Key("q:seg.canales")])
+		canales = s.v4CanalesEfectivos(ctx, branch, answers[v4Key("q:seg.canales")])
 	}
 	if s.entityCaseFollowUpRepo != nil {
 		row := &models.EntityCaseFollowUp{
@@ -408,14 +425,13 @@ func (s *formService) v4SeguimientoEntidad(ctx context.Context, fu *models.Follo
 				v4Warn("no se pudo completar la obligación %s: %v", id, err)
 			}
 		}
+		if v4Has(answers[v4Key("q:seg.completadas")], "otra") {
+			s.v4AddCustomObligation(ctx, entityCaseID, fu.ID, actorID, v4OtraLabel(answers[v4Key("q:seg.otraCompletada")]), models.EntityCaseObligationStatusCompletada)
+		}
 	}
 	deferirPendientes := activa && canalIncluye(canales, "misalvia")
 	if v4Has(answers[v4Key("q:seg.pendientes")], "otra") && !deferirPendientes {
-		label := strings.TrimSpace(answers[v4Key("q:seg.otraPendiente")])
-		if label == "" {
-			label = "Otra"
-		}
-		s.v4AddCustomObligation(ctx, entityCaseID, fu.ID, actorID, label, models.EntityCaseObligationStatusPendiente)
+		s.v4AddCustomObligation(ctx, entityCaseID, fu.ID, actorID, v4OtraLabel(answers[v4Key("q:seg.otraPendiente")]), models.EntityCaseObligationStatusPendiente)
 	}
 	if activa {
 		var checklist []solicitudChecklistItem
@@ -456,7 +472,34 @@ func (s *formService) v4EnsureEntityCase(ctx context.Context, caseID string, bra
 	return ""
 }
 
-func (s *formService) v4AddCatalogObligations(ctx context.Context, entityCaseID, followUpID, actorID, raw, status string) {
+func v4OtraLabel(raw string) string {
+	label := strings.TrimSpace(raw)
+	if label == "" {
+		return "Otra"
+	}
+	return label
+}
+
+func (s *formService) v4ResolverOtra(ctx context.Context, answers map[string]string) (int64, bool) {
+	if s.otraSede == nil {
+		v4Warn("otraSede es nil — no se crea la sede de «Otra ¿cuál?»")
+		return 0, false
+	}
+	id, err := s.otraSede.FindOrCreate(ctx, OtraSedeInput{
+		Sector:       answers[v4Key("q:ident.sector")],
+		Nombre:       answers[v4Key("q:ident.otraEntidad")],
+		Departamento: answers[v4Key("q:ident.depto")],
+		Municipio:    answers[v4Key("q:ident.municipio")],
+		Ciudad:       answers[v4Key("q:ident.ciudad")],
+	})
+	if err != nil {
+		v4Warn("no se pudo crear la sede de «Otra ¿cuál?»: %v", err)
+		return 0, false
+	}
+	return id, true
+}
+
+func (s *formService) v4AddCatalogObligations(ctx context.Context, entityCaseID, followUpID, actorID, raw, status, otraLabel string) {
 	if s.entityCaseObligationRepo == nil || entityCaseID == "" {
 		return
 	}
@@ -468,7 +511,7 @@ func (s *formService) v4AddCatalogObligations(ctx context.Context, entityCaseID,
 			CreatedByID:  actorID,
 		}
 		if val == "otra" {
-			label := "Otra"
+			label := v4OtraLabel(otraLabel)
 			eco.CustomLabel = &label
 		} else {
 			id := val
@@ -494,6 +537,56 @@ func (s *formService) v4AddCustomObligation(ctx context.Context, entityCaseID, f
 	if err := s.entityCaseObligationRepo.Create(ctx, eco); err != nil {
 		v4Warn("no se pudo crear la obligación libre de %s: %v", entityCaseID, err)
 	}
+}
+
+// EntityUserCounter cuenta los usuarios de Mi Salvia de una sede.
+// Exactamente uno permite crear la tarea solicitud_entidad.
+type EntityUserCounter interface {
+	CountByBranch(ctx context.Context, branchID int64) (int64, error)
+}
+
+type gormEntityUsers struct {
+	db *gorm.DB
+}
+
+func NewGormEntityUsers(db *gorm.DB) EntityUserCounter {
+	return &gormEntityUsers{db: db}
+}
+
+func (g *gormEntityUsers) CountByBranch(ctx context.Context, branchID int64) (int64, error) {
+	var n int64
+	err := g.db.WithContext(ctx).Raw(
+		`SELECT COUNT(*) FROM security.general_user WHERE entity_branch_id = ?`, branchID,
+	).Scan(&n).Error
+	if err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// v4CanalesEfectivos quita misalvia cuando la sede no tiene exactamente un
+// usuario. El resto de canales sigue. Sin contador no se valida: los tests
+// que no lo instalan conservan el comportamiento anterior.
+func (s *formService) v4CanalesEfectivos(ctx context.Context, branch int64, canales string) string {
+	if s.entityUsers == nil || !canalIncluye(canales, "misalvia") {
+		return canales
+	}
+	n, err := s.entityUsers.CountByBranch(ctx, branch)
+	if err != nil {
+		v4Warn("no se pudo contar los usuarios de la sede %d: %v", branch, err)
+		n = 0
+	}
+	if n == 1 {
+		return canales
+	}
+	v4Warn("Mi Salvia omitida: la sede %d tiene %d usuarios", branch, n)
+	var kept []string
+	for _, canal := range splitCSVValues(canales) {
+		if canal != "misalvia" {
+			kept = append(kept, canal)
+		}
+	}
+	return strings.Join(kept, ",")
 }
 
 func (s *formService) v4ProcesarCanales(ctx context.Context, caseID string, followUpID *string, actorID, entityCaseID string, branch int64, canalRaw string, checklist []solicitudChecklistItem) {
@@ -887,7 +980,7 @@ func (s *formService) v4ProcessConclusion(ctx context.Context, fu *models.Follow
 		return
 	}
 	entityCaseID := s.v4EnsureEntityCase(ctx, fu.CaseID, branch, nil, nil, actorID)
-	canales := direct[v4Key("q:con.canales")]
+	canales := s.v4CanalesEfectivos(ctx, branch, direct[v4Key("q:con.canales")])
 	var checklist []solicitudChecklistItem
 	if canalIncluye(canales, "misalvia") {
 		checklist = []solicitudChecklistItem{}

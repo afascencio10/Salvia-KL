@@ -175,10 +175,24 @@ Canales del V.4, los mismos en identificación, seguimiento y conclusión. `ning
 | `notificacion` Notificación SALVIA | `entity_letter` `por_proyectar` y `case_task` Entidades · `proyectar_oficio` · «Proyectar oficio de activación de ruta» |
 | `articulacion` Articulación institucional telefónica o por mensajería | `case_task` Entidades · `gestion_llamada` · «Articulación institucional telefónica o por mensajería» |
 | `denuncia` Denuncia fácil | `case_task` Entidades · `gestion_llamada` · «Denuncia fácil» |
-| `misalvia` Mi Salvia | `case_task` Entidades · `solicitud_entidad`. Las pendientes de esa entidad no se escriben todavía: van en el checklist de la tarea |
+| `misalvia` Mi Salvia | Solo si esa sede tiene exactamente un usuario. Entonces `case_task` Entidades · `solicitud_entidad`, y las pendientes van en el checklist de la tarea. Con cero o con más de uno no se crea la tarea: las pendientes se escriben como pendientes y el resto de canales de la fila sí corre |
 | `ninguna` | Nada |
 
-La opción «Otra» de entidad no es un id de sede: no crea `entity_case` ni canales. El texto «Otra ¿cuál?» solo queda en `answer`.
+Mi Salvia cuenta los usuarios de `security.general_user` con `entity_branch_id` de esa sede. En el formulario, la opción no se agrega y aparece el aviso «Mi Salvia requiere que la sede tenga exactamente un usuario. Esta entidad no lo tiene.» «Otra» todavía no tiene sede, así que tampoco se puede marcar. Si un borrador ya trae `misalvia` y al completar el conteo no es uno, esa tarea no se crea y las pendientes no se pierden.
+
+### Entidad que no está registrada
+
+Solo en Identificación de entidades, y solo al completar por primera vez. Si en Entidad eligió «Otra», ese valor no es un id de sede: el texto de «Otra ¿cuál?» crea o reutiliza una `entity_branch` colgada de la entidad genérica del sector. Con esa sede sigue el mismo camino de `entity_case`, obligaciones y canales. Si la sede no se puede crear, esa fila no crea `entity_case`, obligaciones ni canales.
+
+La genérica ya existe al arrancar (`generica-salud`, `generica-justicia`, `generica-proteccion`, `generica-educacion`, `generica-ministerio`, `generica-territorial`, `generica-osc`, `generica-clave`, `generica-otra`). No se crea otra organización. La sede queda con dirección «Sin dirección registrada».
+
+| Lo que eligió | Territorio que se guarda |
+|---|---|
+| Entidad nacional | Vacío |
+| Entidad departamental | Código DANE del departamento y seis ceros |
+| Municipio y Vereda o zona | DIVIPOLA de esa vereda o zona |
+
+El mismo nombre, sector y territorio devuelve la sede que ya está. Seguimiento a entidades no ofrece esta vía: ahí «Otra» es el texto de una acción, no una sede nueva. En la conclusión, elegir «Otra» no crea entidad ni tareas.
 
 ### Valoración del riesgo
 
@@ -193,12 +207,12 @@ Aparece solo si el caso ya tiene al menos una `emergency_measure`. Las seis resp
 
 ### Seguimiento a entidades
 
-Una fila por entidad que el caso ya tenía, en el mismo orden. Si no hay entidades, la sección no se muestra.
+Una fila por entidad marcada en «Selección de la entidad a actualizar», en el orden en que se marcó. Sin marcas, esta sección no actualiza entidades. Si el caso no tiene entidades, la sección no se muestra.
 
 | Pregunta y respuesta | Efecto |
 |---|---|
 | Cualquier fila | `entity_case_follow_up` y `last_action`. Si «Describa cualquier actualización de la ruta» tiene texto: ruta actualizada con ese texto. Si está vacío: «Seguimiento registrado sin cambios en la ruta» |
-| Acciones que ya se completaron | Esas `entity_case_obligation` pasan a completada. `otra` se ignora en este checklist |
+| Acciones que ya se completaron | Esas `entity_case_obligation` pasan a completada. `otra` no actualiza un id: crea una fila completada con `custom_label` = el texto de «Cuál acción completada» |
 | Acciones pendientes con la opción Otra, y Mi Salvia no está marcado | Una `entity_case_obligation` pendiente con `custom_label` = el texto de «Otra acción pendiente». El resto de pendientes del catálogo no crea filas nuevas |
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de arriba. Si Mi Salvia está marcado, las pendientes van al checklist y no se crea la obligación «Otra» |
 | Acuerdo = No, o debida diligencia = No | No hay tareas de canal |
@@ -224,10 +238,11 @@ Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, de
 |---|---|
 | ¿Ha puesto en conocimiento? = No | Esta sección no crea entidades, obligaciones, canales ni barreras, aunque hubiera filas guardadas antes |
 | ¿Ha puesto en conocimiento? = Sí y eligió una sede real | `entity_case`. Si la sede ya está, reutiliza ese registro. Objetivo = «Otra información asociada a la Ruta». Radicado si lo escribió |
-| Acciones completadas | `entity_case_obligation` completada. Si el valor es `otra`, `custom_label` = «Otra» |
-| Acciones pendientes | Igual, en pendiente, salvo que acuerdo, debida diligencia y Mi Salvia estén los tres en sí: entonces las pendientes van al checklist de la tarea |
+| ¿Ha puesto en conocimiento? = Sí y eligió «Otra» | La sede de [Entidad que no está registrada](#entidad-que-no-está-registrada), y con ella el mismo `entity_case`, las obligaciones y los canales |
+| Acciones completadas | `entity_case_obligation` completada. Si el valor es `otra`, `entity_obligation_id` queda nulo y `custom_label` es el texto de «Cuál acción completada» |
+| Acciones pendientes | Igual, en pendiente, con el texto de «Cuál acción pendiente». Si acuerdo, debida diligencia y Mi Salvia están los tres en sí, las pendientes van al checklist de la tarea y ese checklist usa el texto escrito |
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de canales |
-| ¿Se identifica alguna nueva barrera? = Sí | `barrier_v2` por tarjeta. Si la entidad era «Otra», la barrera se crea igual, sin sede |
+| ¿Se identifica alguna nueva barrera? = Sí | `barrier_v2` por tarjeta. Si la entidad era «Otra» y la sede se creó, la barrera queda ligada a esa sede |
 | Fecha de reporte, sector, lugar, texto de gestiones | Solo `answer` |
 
 ### Seguimiento al plan de acción
@@ -279,5 +294,6 @@ Reasignación, al final de esta sección. Un extremo en un caso de nivel 1 o 2 g
 | Salvia Dignidad | La opción existe y no crea remisión | No está en Equipos |
 | OSIGNH | No existe | Crea remisión psicosocial tipo `osignh` y tarea de validación |
 | Criterio de Hombres | Sin `criterio_hombres` no hay remisión | Marcar el equipo basta |
-| Acción institucional en la conclusión | Solo se guarda | Si hay sede real, crea la entidad y los canales |
+| Acción institucional en la conclusión | Solo se guarda | Si hay sede real, crea la entidad y los canales. «Otra» no crea sede |
+| Entidad que no está en el catálogo | No crea sede | En Identificación, «Otra» crea o reutiliza la sede de la entidad genérica del sector |
 | Seguimiento a medidas ya otorgadas | No hay sección | Hay sección y no crea registros |

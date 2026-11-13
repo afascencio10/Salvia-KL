@@ -65,17 +65,22 @@ INPUT: {
     Un fallo del timeline no revierte la confirmación.
 
   CASO 'revision_equipo_tecnico':
-    formularioValido exige concepto y uno de los tres resultados.
+    formularioValido exige concepto y uno de los dos resultados:
+    aprobado_para_caracterizacion_me o devuelto_para_ajuste.
     confirmar() llama a PUT /api/v1/case-tasks/:id/complete
     con formData { concepto, resultado }.
     Si el resultado es aprobado_para_caracterizacion_me:
       la remisión pasa de pendiente_de_revision a por_asignar,
       se crea asignar_agente_medidas con assigned_role sm
       y el timeline queda "Enviada a asignación de agente".
-    Si el resultado es devuelto_para_ajuste o devuelto_para_acompanamiento:
-      la remisión pasa a devuelta_para_justificacion o devuelta_a_seguimiento,
+    Si el resultado es devuelto_para_ajuste:
+      la remisión pasa a devuelta_para_justificacion,
       se crea ajustar_remision_devuelta para submitted_by
       y el timeline "Devolución del Equipo Técnico" incluye el concepto.
+    devuelto_para_acompanamiento ya no se ofrece ni se acepta.
+    Las remisiones ya devueltas con ese resultado siguen en
+    devuelta_a_seguimiento y el ajuste pendiente conserva el texto
+    "para acompañamiento".
     Se guardan el concepto, el resultado, la fecha y el usuario de la sesión.
     Esta tarea queda Done.
     Un fallo del timeline no revierte la revisión.
@@ -94,15 +99,24 @@ INPUT: {
     Un fallo del timeline no revierte el reenvío ni el descarte.
 
   CASO 'asignar_agente_medidas':
-    El modal muestra el select de Agente de Medidas.
-    Reasignar se habilita con un agente.
+    Al abrir, además del catálogo de agentes, pide
+    GET /api/v1/emergency-measure-referrals/:id.
+    Muestra en solo lectura el nombre del caso, las medidas, el motivo
+    y el concepto técnico (texto, resultado, profesional y fecha).
+    Sin motivo: "Sin motivo". Sin revisión: "Sin concepto técnico."
+    El textarea "Recomendación o comentario" es opcional.
+    El select de Agente de Medidas sigue debajo.
+    Reasignar se habilita con un agente. El comentario no lo bloquea.
     confirmar() llama a PUT /api/v1/case-tasks/:id/complete
-    con formData { agentId }.
+    con formData { agentId, comentario }.
     La remisión pasa de por_asignar a asignada y guarda el agente.
+    Si comentario tiene texto, también escribe assignment_comment.
+    Si va vacío, el comentario anterior se conserva.
     Se crea intentar_contacto_3x3 para ese agente.
     Esta tarea queda Done.
     El timeline queda "Agente de medidas asignado":
-    "Se asignó el agente de medidas."
+    "Se asignó el agente de medidas." Si hubo comentario, la descripción
+    agrega ese texto.
     Un fallo del timeline no revierte la asignación.
     Si la remisión ya no está por asignar, la operación se rechaza.
 

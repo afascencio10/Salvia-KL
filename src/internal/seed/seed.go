@@ -12,6 +12,9 @@ package seed
 import (
 	_ "embed"
 	"fmt"
+	"strings"
+
+	"bitsflow/internal/models"
 
 	"gorm.io/gorm"
 )
@@ -33,6 +36,12 @@ var seguimientoRiesgoInminenteSQL string
 
 //go:embed seguimiento_v4_riesgo_inminente.sql
 var seguimientoV4RiesgoInminenteSQL string
+
+//go:embed seguimiento_v4_alcance.sql
+var seguimientoV4AlcanceSQL string
+
+//go:embed seguimiento_v4_entidades_sel.sql
+var seguimientoV4EntidadesSelSQL string
 
 //go:embed validation_tasks.sql
 var validationTasksSQL string
@@ -226,6 +235,118 @@ func EnsureSeguimientoRiesgoInminente(db *gorm.DB) (bool, error) {
 func EnsureSeguimientoV4RiesgoInminente(db *gorm.DB) (bool, error) {
 	const questionID = "10164e84-0e54-4ebc-80f2-8143c90820e1"
 	return ensureQuestion(db, questionID, seguimientoV4RiesgoInminenteSQL, "de riesgo inminente del seguimiento V.4")
+}
+
+// EnsureEntidadesGenericas crea una salvia.entity por sector del formulario
+// de identificación, si su entity_i_code todavía no está. No crea sedes ni
+// obligaciones: la sede nace cuando alguien elige «Otra ¿cuál?».
+// Devuelve cuántas filas insertó.
+func EnsureEntidadesGenericas(db *gorm.DB) (int, error) {
+	var cityCode string
+	if err := db.Raw(`SELECT entity_city_code FROM salvia.entity
+		WHERE entity_city_code IS NOT NULL AND btrim(entity_city_code) <> ''
+		LIMIT 1`).Scan(&cityCode).Error; err != nil {
+		return 0, fmt.Errorf("buscando un entity_city_code: %w", err)
+	}
+	if strings.TrimSpace(cityCode) == "" {
+		return 0, fmt.Errorf("no hay entidades de las que copiar entity_city_code")
+	}
+
+	creadas := 0
+	for _, g := range models.EntidadesGenericas() {
+		res := db.Exec(`
+			INSERT INTO salvia.entity
+				(entity_i_code, entity_creation_date, entity_update_date, entity_city_code,
+				 entity_name, entity_description, entity_is_interoperable,
+				 entity_interoperability_code, entity_response_time, entity_sector)
+			SELECT ?, now(), now(), ?, ?, ?, 'n', ?, 0, ?
+			WHERE NOT EXISTS (
+				SELECT 1 FROM salvia.entity WHERE entity_i_code = ?
+			)`,
+			g.ICode, cityCode, g.Nombre, g.Nombre,
+			"GEN-"+strings.ToUpper(g.SectorCode), g.SectorCode, g.ICode,
+		)
+		if res.Error != nil {
+			return creadas, fmt.Errorf("creando %s: %w", g.Nombre, res.Error)
+		}
+		creadas += int(res.RowsAffected)
+	}
+	return creadas, nil
+}
+
+// EnsureSeguimientoV4Alcance agrega la opción de sede nacional y departamental
+// y los textos de la acción libre, sin reemplazar el formulario. Si el
+// formulario todavía no existe, no escribe nada: el seed completo ya trae
+// estos cambios.
+func EnsureSeguimientoV4Alcance(db *gorm.DB) (bool, error) {
+	var form int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.form WHERE id = ? AND deleted_at IS NULL`,
+		SeguimientoV4FormID,
+	).Scan(&form).Error; err != nil {
+		return false, fmt.Errorf("verificando el formulario de seguimiento V.4: %w", err)
+	}
+	if form == 0 {
+		return false, nil
+	}
+
+	var antes int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE form_id = ? AND description = 'Cuál acción completada'`,
+		SeguimientoV4FormID,
+	).Scan(&antes).Error; err != nil {
+		return false, fmt.Errorf("verificando las preguntas de acción libre: %w", err)
+	}
+
+	if err := db.Exec(seguimientoV4AlcanceSQL).Error; err != nil {
+		return false, fmt.Errorf("aplicando el alcance de entidades del seguimiento V.4: %w", err)
+	}
+
+	var despues int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE form_id = ? AND description = 'Cuál acción completada'`,
+		SeguimientoV4FormID,
+	).Scan(&despues).Error; err != nil {
+		return false, fmt.Errorf("verificando las preguntas de acción libre tras aplicarlas: %w", err)
+	}
+	if despues < 2 {
+		return false, fmt.Errorf("el seguimiento V.4 no quedó con las dos preguntas de acción completada")
+	}
+	return antes < 2, nil
+}
+
+// EnsureSeguimientoV4EntidadesSel apunta las fichas de Seguimiento a entidades
+// a entidadesEnSeguimiento, la lista de las que el agente marcó. El selector
+// sigue leyendo currentEntities. Si el formulario no existe, o el repetidor
+// ya apunta a la lista filtrada, no escribe nada.
+func EnsureSeguimientoV4EntidadesSel(db *gorm.DB) (bool, error) {
+	const repeaterID = "2d252cc8-b411-49d3-b14c-732911af43a4"
+	var path string
+	err := db.Raw(
+		`SELECT COALESCE(MAX(state_items), '') FROM salvia.repeater_group WHERE id = ?`,
+		repeaterID,
+	).Scan(&path).Error
+	if err != nil {
+		return false, fmt.Errorf("verificando las fichas de seguimiento a entidades: %w", err)
+	}
+	if path == "" || path == "entidadesEnSeguimiento" {
+		return false, nil
+	}
+
+	if err := db.Exec(seguimientoV4EntidadesSelSQL).Error; err != nil {
+		return false, fmt.Errorf("apuntando las fichas de seguimiento a entidades a la selección: %w", err)
+	}
+
+	if err := db.Raw(
+		`SELECT COALESCE(MAX(state_items), '') FROM salvia.repeater_group WHERE id = ?`,
+		repeaterID,
+	).Scan(&path).Error; err != nil {
+		return false, fmt.Errorf("verificando las fichas de seguimiento a entidades tras el cambio: %w", err)
+	}
+	if path != "entidadesEnSeguimiento" {
+		return false, fmt.Errorf("el repetidor de entidades del caso no quedó en entidadesEnSeguimiento")
+	}
+	return true, nil
 }
 
 func ensureQuestion(db *gorm.DB, questionID, sql, nombre string) (bool, error) {

@@ -440,7 +440,7 @@
               </button>
             </div>
 
-            <div v-if="analisisMesaTecnica.length === 0 && comentariosEquipoTecnico.length === 0 && gestionesEnlaceTerritorial.length === 0 && recomendacionesAgente.length === 0" class="cd-deriv-empty">
+            <div v-if="analisisMesaTecnica.length === 0 && conceptosTecnicos.length === 0 && comentariosEquipoTecnico.length === 0 && gestionesEnlaceTerritorial.length === 0 && recomendacionesAgente.length === 0" class="cd-deriv-empty">
               Sin análisis ni comentarios registrados
             </div>
 
@@ -462,6 +462,23 @@
                   <i class="fa fa-file-lines" style="color:#7c3aed;margin-right:5px"></i><strong>Gestión del oficio:</strong> ${ t.formData.gestionaOficioTexto }
                 </div>
                 <div class="cd-deriv-date">${ t.assignedUserName || 'Mesa técnica' } · 📅 ${ formatFecha(t.completedAt) }</div>
+              </div>
+            </template>
+
+            <!-- Concepto técnico de cada revisión del Equipo Técnico de Medidas
+                 (tarea revision_equipo_tecnico Done, form_data.concepto). Cada
+                 vuelta de la remisión conserva su texto. -->
+            <template v-if="conceptosTecnicos.length > 0">
+              <p style="font-size:.72rem;color:#6b7280;font-weight:700;margin:12px 16px 6px;text-transform:uppercase;letter-spacing:.04em">
+                Concepto técnico
+                <span style="color:#7c3aed">· ${ conceptosTecnicos.length }</span>
+              </p>
+              <div v-for="t in conceptosTecnicos" :key="'ct-' + t.id" class="cd-deriv-item" style="flex-direction:column;align-items:stretch">
+                <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ t.formData.concepto }</p>
+                <div v-if="labelResultadoRevision(t.formData.resultado)" style="margin-top:6px;font-size:.78rem;color:#374151">
+                  <strong>Resultado:</strong> ${ labelResultadoRevision(t.formData.resultado) }
+                </div>
+                <div class="cd-deriv-date">${ autorConceptoTecnico(t) } · 📅 ${ formatFecha(t.completedAt) }</div>
               </div>
             </template>
 
@@ -1252,6 +1269,7 @@ var home = Vue.createApp({
       planAtencionExplicacion: '',
       ajusteRazonable: [],
       hechosTimeline: [],
+      timelineEvents: [],
       caseICode: CASE_ICODE,
       userRole: "{{.userRole}}",
       userTeam: "{{.userTeam}}",
@@ -1388,6 +1406,16 @@ var home = Vue.createApp({
     analisisMesaTecnica() {
       return this.caseTasks
         .filter(function(t) { return t.type === 'comite_caso' && t.status === 'Done' && t.formData; })
+        .slice()
+        .sort(function(a, b) { return String(a.completedAt || '').localeCompare(String(b.completedAt || '')); });
+    },
+    // Concepto técnico de las revisiones ya cerradas. review_concept de la
+    // remisión solo guarda el último texto; cada tarea Done conserva el suyo.
+    conceptosTecnicos() {
+      return this.caseTasks
+        .filter(function(t) {
+          return t.type === 'revision_equipo_tecnico' && t.status === 'Done' && t.formData && String(t.formData.concepto || '').trim();
+        })
         .slice()
         .sort(function(a, b) { return String(a.completedAt || '').localeCompare(String(b.completedAt || '')); });
     },
@@ -1716,7 +1744,8 @@ var home = Vue.createApp({
           self.planAtencion = data.planAtencion || [];
           self.planAtencionExplicacion = data.planAtencionExplicacion || '';
           self.ajusteRazonable = data.ajusteRazonable || [];
-          self.hechosTimeline = (data.timelineEvents || []).filter(function(e) { return e.type === 'Hechos del caso'; });
+          self.timelineEvents = data.timelineEvents || [];
+          self.hechosTimeline = self.timelineEvents.filter(function(e) { return e.type === 'Hechos del caso'; });
           self.cargando = false;
           // Recargar operadores ahora que tenemos form1/form2 para determinar el team
           self.cargarOperadores();
@@ -1815,6 +1844,32 @@ var home = Vue.createApp({
       var fd = tarea.formData || {};
       if (Array.isArray(fd.decisionesTexto) && fd.decisionesTexto.length > 0) return fd.decisionesTexto;
       return Array.isArray(fd.decisiones) ? fd.decisiones : [];
+    },
+    labelResultadoRevision(codigo) {
+      var mapa = {
+        aprobado_para_caracterizacion_me: 'Aprobado para caracterización ME',
+        devuelto_para_ajuste: 'Devuelto para ajuste',
+        devuelto_para_acompanamiento: 'Devuelto para acompañamiento'
+      };
+      return mapa[codigo] || '';
+    },
+    // El nombre sale de la tarea cuando la revisión guardó assigned_user_id.
+    // Las ya cerradas no lo tienen: se toma actor_name del timeline de esa
+    // tarea, salvo que sea el icode crudo del usuario.
+    autorConceptoTecnico(tarea) {
+      var nombre = String(tarea.assignedUserName || '').trim();
+      if (nombre) return nombre;
+      var id = String(tarea.id || '');
+      var eventos = this.timelineEvents || [];
+      for (var i = 0; i < eventos.length; i++) {
+        var e = eventos[i];
+        if (String(e.task_id || '') !== id) continue;
+        var actor = String(e.actor_name || '').trim();
+        if (!actor) continue;
+        if (actor === String(e.actor_id || '') || actor === String(e.event_user_id || '')) continue;
+        return actor;
+      }
+      return 'Equipo Técnico';
     },
     // hoyBogota devuelve la fecha de hoy (YYYY-MM-DD) en hora Colombia, sin depender
     // de la zona del navegador. Se usa para comparaciones de "¿ya llegó / ya pasó la
@@ -2566,6 +2621,7 @@ var app = home;
 <script src="/static/js/components/case-tasks.js"></script>
 <script src="/static/js/components/follow-up-contact-modal.js"></script>
 <script src="/static/js/components/dinamic-form.js"></script>
+<script src="/static/js/components/remision-info-view.js"></script>
 <script src="/static/js/components/case-task-modal.js"></script>
 <script src="/static/js/components/case-task-history.js"></script>
 <script src="/static/js/components/case-oficios.js"></script>

@@ -20,7 +20,7 @@ func NewAgentsSearchController(svc service.AgentsSearchService) *AgentsSearchCon
 
 // RegisterRoutes registra la ruta de búsqueda de agentes.
 //
-//	GET /api/v1/agents/search?q=&limit=
+//	GET /api/v1/agents/search?q=&limit=&includeInactive=1
 func (c *AgentsSearchController) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/agents/search", c.Search)
 	rg.GET("/agents/search-psicosocial", c.SearchPsicosocial)
@@ -31,7 +31,7 @@ func (c *AgentsSearchController) RegisterRoutes(rg *gin.RouterGroup) {
 func (c *AgentsSearchController) Search(ctx *gin.Context) {
 	limit := casesListQueryInt(ctx, "limit", 10)
 
-	result, err := c.svc.Search(ctx.Request.Context(), ctx.Query("q"), limit)
+	result, err := c.svc.Search(ctx.Request.Context(), ctx.Query("q"), limit, ctx.Query("includeInactive") == "1")
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error al buscar agentes"})
 		return

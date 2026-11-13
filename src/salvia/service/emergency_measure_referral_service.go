@@ -5,6 +5,7 @@ import (
 	"bitsflow/internal/repository"
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"time"
 )
@@ -64,10 +65,16 @@ type EmergencyReferralDetail struct {
 	EmergencyReferralItem
 	Reason              string `json:"reason"`
 	RejectionReason     string `json:"rejectionReason"`
+	AssignmentComment   string `json:"assignmentComment,omitempty"`
 	SubmittedByTeam     string `json:"submittedByTeam"`
 	ChildrenNumber      *int   `json:"childrenNumber"`
 	ChildrenAges        string `json:"childrenAges"`
 	RequiresInterpreter bool   `json:"requiresInterpreter"`
+	// Caracterizacion es la última versión guardada de la entrevista (solo
+	// lectura); null si la remisión aún no tiene. CaracterizacionError avisa que
+	// existe pero no se pudo leer, sin tumbar el resto del detalle.
+	Caracterizacion      *CaracterizacionDetalle `json:"caracterizacion"`
+	CaracterizacionError string                  `json:"caracterizacionError,omitempty"`
 }
 
 // EmergencyReferralItem es una fila del listado.
@@ -84,6 +91,7 @@ type EmergencyReferralItem struct {
 	UrgencyLabel    string                   `json:"urgencyLabel"`
 	SubmittedByName string                   `json:"submittedByName"`
 	ReferredAt      string                   `json:"referredAt"`
+	Reason          string                   `json:"reason"`
 	Status          string                   `json:"status"`
 	StatusLabel     string                   `json:"statusLabel"`
 	AssignedAgent   *EmergencyReferralAgent  `json:"assignedAgent"`
@@ -123,17 +131,31 @@ type EmergencyMeasureReferralService interface {
 	Detail(ctx context.Context, vista, sessionAgentID, id string) (*EmergencyReferralDetail, error)
 	Agents(ctx context.Context) (*EmergencyReferralCatalogResponse, error)
 	Reviewers(ctx context.Context) (*EmergencyReferralCatalogResponse, error)
-	Reassign(ctx context.Context, ids []string, agentID, actorID string) (*EmergencyReferralReassignResult, error)
+	Reassign(ctx context.Context, ids []string, agentID, actorID string, comments map[string]string) (*EmergencyReferralReassignResult, error)
 	Review(ctx context.Context, id, professionalID, concept, result string) (*EmergencyReferralItem, error)
 }
 
 type emergencyMeasureReferralService struct {
-	repo   repository.EmergencyMeasureReferralRepository
-	agents repository.AgentLightRepository
+	repo            repository.EmergencyMeasureReferralRepository
+	agents          repository.AgentLightRepository
+	caracterizacion CaracterizacionReader
 }
 
-func NewEmergencyMeasureReferralService(repo repository.EmergencyMeasureReferralRepository, agents repository.AgentLightRepository) EmergencyMeasureReferralService {
-	return &emergencyMeasureReferralService{repo: repo, agents: agents}
+// EmergencyReferralOption ajusta dependencias opcionales del servicio.
+type EmergencyReferralOption func(*emergencyMeasureReferralService)
+
+// WithCaracterizacionReader habilita el bloque "Entrevista de caracterización"
+// en el detalle de la remisión.
+func WithCaracterizacionReader(r CaracterizacionReader) EmergencyReferralOption {
+	return func(s *emergencyMeasureReferralService) { s.caracterizacion = r }
+}
+
+func NewEmergencyMeasureReferralService(repo repository.EmergencyMeasureReferralRepository, agents repository.AgentLightRepository, opts ...EmergencyReferralOption) EmergencyMeasureReferralService {
+	s := &emergencyMeasureReferralService{repo: repo, agents: agents}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func (s *emergencyMeasureReferralService) List(ctx context.Context, in EmergencyReferralListInput) (*EmergencyReferralListResponse, error) {
@@ -199,10 +221,22 @@ func (s *emergencyMeasureReferralService) Detail(ctx context.Context, vista, ses
 		EmergencyReferralItem: toItem(row.EmergencyReferralRow),
 		Reason:                row.Reason,
 		RejectionReason:       row.RejectionReason,
+		AssignmentComment:     row.AssignmentComment,
 		SubmittedByTeam:       row.SubmittedByTeam,
 		ChildrenNumber:        row.ChildrenNumber,
 		ChildrenAges:          row.ChildrenAges,
 		RequiresInterpreter:   row.RequiresInterpreter,
+	}
+	// Solo se llega aquí si FindDetail ya validó el alcance de la vista; el bloque
+	// hereda el permiso get_remision_medida_detalle del endpoint.
+	if s.caracterizacion != nil {
+		c, err := s.caracterizacion.PorRemision(ctx, row.ID)
+		if err != nil {
+			log.Printf("[EmergencyReferral.Detail] WARN: no se pudo leer la caracterización de %s: %v", row.ID, err)
+			detail.CaracterizacionError = "No se pudo cargar la entrevista de caracterización."
+		} else {
+			detail.Caracterizacion = c
+		}
 	}
 	return detail, nil
 }
@@ -230,7 +264,7 @@ func (s *emergencyMeasureReferralService) catalog(ctx context.Context, role stri
 	return &EmergencyReferralCatalogResponse{Items: items}, nil
 }
 
-func (s *emergencyMeasureReferralService) Reassign(ctx context.Context, ids []string, agentID, actorID string) (*EmergencyReferralReassignResult, error) {
+func (s *emergencyMeasureReferralService) Reassign(ctx context.Context, ids []string, agentID, actorID string, comments map[string]string) (*EmergencyReferralReassignResult, error) {
 	clean := uniqueIDs(ids)
 	if len(clean) == 0 || strings.TrimSpace(agentID) == "" {
 		return nil, ErrReferralInvalidFilter
@@ -242,7 +276,7 @@ func (s *emergencyMeasureReferralService) Reassign(ctx context.Context, ids []st
 	if !ok {
 		return nil, ErrReferralInvalidAgent
 	}
-	if err := s.repo.Reassign(ctx, clean, agentID, actorID); err != nil {
+	if err := s.repo.Reassign(ctx, clean, agentID, actorID, comments); err != nil {
 		if errors.Is(err, repository.ErrReferralMissing) {
 			return nil, ErrReferralNotFound
 		}
@@ -407,6 +441,7 @@ func toItem(row repository.EmergencyReferralRow) EmergencyReferralItem {
 		UrgencyLabel:    models.EmergencyReferralUrgencyLabel(row.Urgency),
 		SubmittedByName: row.SubmittedByName,
 		ReferredAt:      row.ReferredAt,
+		Reason:          row.Reason,
 		Status:          row.Status,
 		StatusLabel:     models.EmergencyReferralStatusLabel(row.Status),
 	}

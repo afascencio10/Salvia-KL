@@ -26,6 +26,7 @@ func TestClassifyDecisionRows(t *testing.T) {
 		"c-blank": {Status: "ra", AgentID: "a2"},
 		"c-amb":   {Status: "ra", AgentID: "a1"},
 		"c-free":  {Status: "ra", AgentID: ""},
+		"c-gap":   {Status: "ra", AgentID: "a1"},
 	}
 	ana := DecisionAgent{ICode: "a1", FullName: "Ana Ruiz", Team: "Riesgo bajo", Active: true}
 	luis := DecisionAgent{ICode: "a2", FullName: "Luis Paz", Team: "Riesgo alto", Active: true}
@@ -48,13 +49,14 @@ func TestClassifyDecisionRows(t *testing.T) {
 		{Row: 10, CaseID: "c-dup", Status: "Inválido", AgentEmail: "ana@salvia.co"},
 		{Row: 11, CaseID: "missing", Status: "Activo", AgentEmail: "ana@salvia.co"},
 		{Row: 12, CaseID: "c-bad", Status: "No existe", AgentEmail: "ana@salvia.co"},
-		{Row: 13, CaseID: "c-noag", Status: "Activo", AgentEmail: ""},
+		{Row: 13, CaseID: "c-noag", Status: "Activo", AgentEmail: "Sin asignar"},
 		{Row: 14, CaseID: "c-off", Status: "Activo", AgentEmail: "off@salvia.co"},
 		{Row: 15, CaseID: "c-miss", Status: "Activo", AgentEmail: "nadie@salvia.co"},
 		{Row: 16, CaseID: "", Status: "Activo", AgentEmail: "ana@salvia.co"},
 		{Row: 17, CaseID: "c-blank", Status: "", AgentEmail: "luis@salvia.co"},
 		{Row: 18, CaseID: "c-amb", Status: "Activo", AgentEmail: "dos@salvia.co"},
-		{Row: 19, CaseID: "c-free", Status: "Activo", AgentEmail: ""},
+		{Row: 19, CaseID: "c-free", Status: "Activo", AgentEmail: "sin asignar"},
+		{Row: 20, CaseID: "c-gap", Status: "Activo", AgentEmail: ""},
 	}
 
 	plan := ClassifyDecisionRows(rows, current, agents)
@@ -68,8 +70,11 @@ func TestClassifyDecisionRows(t *testing.T) {
 	if plan.Valid != 4 {
 		t.Fatalf("válidas = %d, se esperaba 4", plan.Valid)
 	}
-	if plan.ErrorCount != 11 {
-		t.Fatalf("errores = %d, se esperaba 11 (%v)", plan.ErrorCount, messagesOf(plan.Errors))
+	if plan.ErrorCount != 12 {
+		t.Fatalf("errores = %d, se esperaba 12 (%v)", plan.ErrorCount, messagesOf(plan.Errors))
+	}
+	if !errorMentions(plan.Errors, "Para quitarlo escriba sin asignar.") {
+		t.Fatalf("la celda vacía no indica cómo quitar el agente: %v", messagesOf(plan.Errors))
 	}
 
 	byRow := map[int]DecisionChange{}
@@ -206,6 +211,15 @@ func TestParseDecisionWorkbookRejectsShape(t *testing.T) {
 	if _, err := ParseDecisionWorkbook(strings.NewReader(buf.String())); err == nil {
 		t.Fatal("un libro sin las columnas de decisión debe fallar")
 	}
+}
+
+func errorMentions(errs []DecisionRowError, fragment string) bool {
+	for _, err := range errs {
+		if strings.Contains(err.Message, fragment) {
+			return true
+		}
+	}
+	return false
 }
 
 func messagesOf(errs []DecisionRowError) []string {

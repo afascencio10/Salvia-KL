@@ -351,9 +351,18 @@ var PermissionsByRole map[string]map[string]bool = map[string]map[string]bool{
 	// am ve lo asignado. ro ve lo que él envió, en la misma pantalla.
 	"get_remisiones_medidas":      {"sm": true, "em": true, "sc": true, "cr": true, "sv": true},
 	"get_mis_remisiones_medidas":  {"am": true, "ro": true},
-	"get_remision_medida_detalle": {"sm": true, "em": true, "sc": true, "cr": true, "sv": true, "am": true, "ro": true},
+	// en entra al detalle solo de las remisiones con tarea gestionar_territorio
+	// de su departamento (vista "enlace" del repositorio).
+	"get_remision_medida_detalle": {"sm": true, "em": true, "sc": true, "cr": true, "sv": true, "am": true, "ro": true, "en": true},
 	"reassign_remisiones_medidas": {"sm": true, "sv": true},
 	"review_remisiones_medidas":   {"sm": true, "em": true, "sv": true},
+	// Pestaña "Medidas de emergencia" del detalle de la remisión. Ver la pestaña
+	// usa get_remision_medida_detalle; estas tres son las acciones.
+	"edit_avance_medida_emergencia": {"am": true, "cr": true, "en": true, "sv": true},
+	"otorgar_medida_emergencia":     {"cr": true, "sv": true},
+	"comentar_medida_emergencia":    {"am": true, "cr": true, "en": true},
+	// Cotizar cada medida y enviar las cotizaciones a aprobación (pestaña Medidas de emergencia).
+	"cotizar_medida_emergencia": {"cr": true, "sv": true},
 
 	// ── Registrar sesión psicosocial (profesional ps / ts) ──────────────────
 	"get_registrar_sesion_psicosocial": {"ps": true, "ts": true},

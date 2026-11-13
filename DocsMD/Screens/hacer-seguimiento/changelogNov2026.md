@@ -1,0 +1,21 @@
+## 2026-11-12 — Mi Salvia exige un usuario en la sede
+
+En Identificación de entidades, Seguimiento a entidades y Conclusión, «Mi Salvia» solo se puede marcar si esa sede tiene exactamente un usuario. Si no, el formulario muestra el aviso y no agrega la opción. «Otra» no se puede marcar porque la sede aún no existe. Al completar, un borrador que ya traiga `misalvia` sin ese usuario no crea `solicitud_entidad`: las pendientes quedan como pendientes y los demás canales siguen.
+
+## 2026-11-12 — Entidad que no está registrada en el seguimiento V.4
+
+En Identificación de entidades, elegir «Otra» y escribir el nombre ya no deja esa fila sin sede. Al completar el seguimiento por primera vez se crea, o se reutiliza, una `entity_branch` de la entidad genérica del sector. Nacional guarda el territorio vacío, departamental el código DANE y seis ceros, y municipal el DIVIPOLA de la vereda o zona. El mismo nombre, sector y territorio no duplica la sede. Con esa sede siguen `entity_case`, las obligaciones y los canales. Si la sede no se puede crear, esa fila no crea nada de eso.
+
+Seguimiento a entidades no crea sedes: ahí «Otra» es el texto de una acción. En la conclusión, «Otra» sigue sin crear entidad ni tareas.
+
+La pregunta Ciudad de Identificación quedó como Vereda o zona. Sigue siendo el centro poblado.
+
+### Archivos de referencia
+
+| Archivo | Qué mirar |
+|---|---|
+| [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md#entidad-que-no-está-registrada) | Qué crea y qué no, para QA |
+| [`formulario-seguimiento-v4.md`](formulario-seguimiento-v4.md) | Pregunta «Otra ¿Cuál?» y el efecto al completar |
+| `src/salvia/service/otra_sede.go` | Búsqueda o creación de la sede |
+| `src/salvia/service/form_service_v4.go` | `v4ResolverOtra`, al procesar Identificación |
+| `src/internal/models/entidad_generica.go` | Una entidad genérica por sector |

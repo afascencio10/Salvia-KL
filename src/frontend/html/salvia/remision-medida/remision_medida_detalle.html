@@ -64,72 +64,14 @@
             <div class="rmd-tabbar">
                 <button type="button" class="rmd-tab" :class="{ 'is-active': activeTab === 'info' }" @click="activeTab = 'info'">📋 Info Medida</button>
                 <button type="button" class="rmd-tab" :class="{ 'is-active': activeTab === 'tareas' }" @click="activeTab = 'tareas'">✅ Tareas</button>
+                <button type="button" class="rmd-tab" :class="{ 'is-active': activeTab === 'medidas' }" @click="abrirMedidas">🛟 Medidas de emergencia</button>
                 <button type="button" class="rmd-tab" :class="{ 'is-active': activeTab === 'timeline' }" @click="activeTab = 'timeline'">📊 Timeline</button>
             </div>
 
             <div class="rmd-tabbody">
                 <div v-if="activeTab === 'info'" class="rmd-stack">
-                    <article class="rmd-panel">
-                        <h2>Datos de la remisión</h2>
-                        <div class="rmd-grid">
-                            <div class="rmd-field">
-                                <small>Medidas solicitadas</small>
-                                <div class="rmd-chips" style="margin:0;padding:0;border:0" v-if="remision.measures && remision.measures.length">
-                                    <span v-for="medida in remision.measures" :key="'d'+medida" class="rmd-chip">${ medida }</span>
-                                </div>
-                                <p v-else class="rmd-muted">—</p>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Urgencia</small>
-                                <span class="rmd-badge" :class="claseUrgencia(remision.urgency)">${ remision.urgencyLabel }</span>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Remitido por</small>
-                                <p>${ remision.submittedByName || '—' }</p>
-                                <span v-if="remision.submittedByTeam" class="rmd-sub">${ remision.submittedByTeam }</span>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Fecha de remisión</small>
-                                <p>${ remision.referredAt || '—' }</p>
-                            </div>
-                            <div class="rmd-field rmd-span-2">
-                                <small>Motivo</small>
-                                <p class="rmd-motivo">${ remision.reason || '—' }</p>
-                            </div>
-                            <div v-if="remision.rejectionReason" class="rmd-field rmd-span-2">
-                                <div class="rmd-devolucion">
-                                    <small>Motivo de devolución</small>
-                                    <p>${ remision.rejectionReason }</p>
-                                </div>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Agente asignado</small>
-                                <div v-if="remision.assignedAgent" class="rmd-inline">
-                                    <div class="rmd-avatar rmd-avatar--sm">${ inicial(remision.assignedAgent.nombre) }</div>
-                                    <p>${ remision.assignedAgent.nombre }</p>
-                                </div>
-                                <p v-else class="rmd-muted">Sin asignar</p>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="rmd-panel">
-                        <h2>Situación de la víctima</h2>
-                        <div class="rmd-grid">
-                            <div class="rmd-field">
-                                <small>Agresor activo</small>
-                                <p :class="{ 'rmd-alerta': agresorActivo }">${ agresorActivo ? '⚠ Sí — riesgo inminente' : 'No reportado' }</p>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Hijos menores de edad</small>
-                                <p>${ textoHijos }</p>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Requiere intérprete</small>
-                                <p>${ remision.requiresInterpreter ? 'Sí' : 'No' }</p>
-                            </div>
-                        </div>
-                    </article>
+                    <remision-info-view :remision="remision"></remision-info-view>
+                    <caracterizacion-view :remision="remision"></caracterizacion-view>
 
                     <article v-if="puedeReasignar" class="rmd-panel">
                         <h2>Asignación</h2>
@@ -147,7 +89,96 @@
                 </div>
 
                 <div v-if="activeTab === 'tareas'">
-                    <case-tasks :case-id="remision.caseICode" :referral-id="remisionId" :user-id="currentUserId" :user-role="currentRole" @task-completed="refrescar"></case-tasks>
+                    <case-tasks :case-id="remision.caseICode" :referral-id="remisionId" :user-id="currentUserId" :user-role="currentRole" :en-detalle-remision="true" @task-completed="refrescar" @open-medidas="abrirMedidas"></case-tasks>
+                </div>
+
+                <div v-if="activeTab === 'medidas'" class="rmd-stack">
+                    <p v-if="medidasCargando" class="rmd-muted">Cargando medidas…</p>
+                    <p v-if="medidasError" class="rmd-error-inline">${ medidasError }</p>
+                    <p v-if="!medidasCargando && !medidasError && !medidas.length" class="rmd-muted">Esta remisión no tiene medidas registradas.</p>
+                    <article v-if="cotizacion.abierta" class="rmd-panel rmd-cot-aviso">
+                        <p><strong>Cotización de medidas.</strong> Las cotizaciones se cargan medida por medida, en la sección «Cotización» de cada tarjeta, y luego se envían a aprobación de Supervisión del Convenio.</p>
+                        <p v-if="!medidasPermisos.cotizar">Solo Cruz Roja y Supervisión pueden cargar y enviar las cotizaciones. Aquí puedes consultarlas.</p>
+                        <template v-else>
+                            <p>Cada medida activa necesita un valor cotizado (se acepta 0). El comentario y el link son opcionales.</p>
+                            <div class="rmd-cot-send">
+                                <button type="button" class="rmd-btn" :disabled="!cotizacion.enviable || cotizacionesSinGuardar || cotEnviando" @click="enviarCotizaciones">${ cotEnviando ? 'Enviando…' : 'Enviar cotizaciones a aprobación' }</button>
+                                <span v-if="cotizacion.pendientes && cotizacion.pendientes.length" class="rmd-sub">Faltan valores en: ${ cotizacion.pendientes.join(', ') }</span>
+                                <span v-else-if="cotizacionesSinGuardar" class="rmd-sub">Hay cambios sin guardar en alguna medida.</span>
+                            </div>
+                            <p v-if="cotEnvioError" class="rmd-error-inline">${ cotEnvioError }</p>
+                        </template>
+                    </article>
+                    <p v-if="cotEnvioOk" class="rmd-sub">Las cotizaciones se enviaron a aprobación.</p>
+                    <article v-for="medida in medidas" :key="medida.id" class="rmd-panel rmd-med-card">
+                        <div class="rmd-med-head">
+                            <h2>${ medida.typeLabel }</h2>
+                            <span class="rmd-med-tag" :class="{ 'rmd-med-tag--riesgo': medida.origin === 'riesgo_inminente' }">Origen: ${ medida.originLabel }</span>
+                            <span class="rmd-med-tag" :class="{ 'rmd-med-tag--otorgada': medida.otorgada }">${ medida.statusLabel }</span>
+                        </div>
+
+                        <div class="rmd-med-progress">
+                            <div class="rmd-med-progress-label">${ medida.typeLabel }: ${ medida.progress } %</div>
+                            <div class="rmd-med-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="medida.progress" :aria-label="'Avance de ' + medida.typeLabel">
+                                <div class="rmd-med-bar-fill" :style="{ width: medida.progress + '%' }"></div>
+                            </div>
+                        </div>
+
+                        <div class="rmd-med-actions" v-if="!medida.otorgada && (medidasPermisos.editarAvance || (medidasPermisos.otorgar && medida.progress === 100))">
+                            <template v-if="medidasPermisos.editarAvance">
+                                <label :for="'av-' + medida.id" class="rmd-sub">Avance (0 a 100)</label>
+                                <input :id="'av-' + medida.id" type="number" min="0" max="100" step="1" class="rmd-med-input" v-model="avanceDraft[medida.id]" :placeholder="String(medida.progress)">
+                                <button type="button" class="rmd-btn" :disabled="medidaOcupada === medida.id" @click="guardarAvance(medida)">Guardar avance</button>
+                            </template>
+                            <button v-if="medidasPermisos.otorgar && medida.progress === 100" type="button" class="rmd-btn" :disabled="medidaOcupada === medida.id" @click="otorgarMedida(medida)">Marcar como otorgada</button>
+                        </div>
+                        <p v-if="medidaErrores[medida.id]" class="rmd-error-inline">${ medidaErrores[medida.id] }</p>
+
+                        <div v-if="medida.cotizable || medida.quotedValue !== null" class="rmd-cot">
+                            <h3>Cotización</h3>
+                            <div v-if="puedeEditarCotizacion(medida) && cotDraft[medida.id]" class="rmd-cot-grid">
+                                <div>
+                                    <label :for="'cv-' + medida.id" class="rmd-sub">Valor cotizado (COP) *</label>
+                                    <input :id="'cv-' + medida.id" type="number" min="0" step="any" v-model="cotDraft[medida.id].value" placeholder="0">
+                                </div>
+                                <div>
+                                    <label :for="'cl-' + medida.id" class="rmd-sub">Link (opcional, http:// o https://)</label>
+                                    <input :id="'cl-' + medida.id" type="text" maxlength="2000" v-model="cotDraft[medida.id].link" placeholder="https://">
+                                </div>
+                                <div class="rmd-span-all">
+                                    <label :for="'cc-' + medida.id" class="rmd-sub">Comentario de cotización (opcional)</label>
+                                    <textarea :id="'cc-' + medida.id" maxlength="2000" v-model="cotDraft[medida.id].comment"></textarea>
+                                </div>
+                                <div class="rmd-span-all">
+                                    <button type="button" class="rmd-btn" :disabled="medidaOcupada === medida.id" @click="guardarCotizacion(medida)">Guardar cotización</button>
+                                </div>
+                            </div>
+                            <div v-else>
+                                <p v-if="medida.quotedValue === null" class="rmd-muted">Sin cotizar.</p>
+                                <template v-else>
+                                    <p class="rmd-cot-ro"><strong>Valor cotizado:</strong> ${ formatearCOP(medida.quotedValue) }</p>
+                                    <p v-if="medida.quoteComment" class="rmd-cot-ro"><strong>Comentario:</strong> ${ medida.quoteComment }</p>
+                                    <p v-if="linkSeguro(medida.quoteLink)" class="rmd-cot-ro"><strong>Link:</strong> <a :href="linkSeguro(medida.quoteLink)" target="_blank" rel="noopener noreferrer">${ medida.quoteLink }</a></p>
+                                </template>
+                            </div>
+                        </div>
+
+                        <h3>Trazabilidad</h3>
+                        <ul class="rmd-med-traza">
+                            <li v-for="(ev, i) in medida.traza" :key="medida.id + '-' + i">
+                                <strong>${ ev.titulo }</strong>
+                                <small>${ formatearFecha(ev.fecha) }<span v-if="ev.actor"> · ${ ev.actor }</span><span v-if="ev.fuente === 'derivado'"> · dato del flujo</span></small>
+                                <p v-if="ev.detalle" class="rmd-med-detalle">${ ev.detalle }</p>
+                                <p v-if="linkSeguro(ev.link)" class="rmd-med-detalle">Link: <a :href="linkSeguro(ev.link)" target="_blank" rel="noopener noreferrer">${ ev.link }</a></p>
+                            </li>
+                        </ul>
+
+                        <div v-if="medidasPermisos.comentar" class="rmd-med-comment">
+                            <label :for="'cm-' + medida.id" class="rmd-sub">Agregar comentario (no se puede editar después)</label>
+                            <textarea :id="'cm-' + medida.id" maxlength="2000" v-model="comentarioDraft[medida.id]"></textarea>
+                            <div><button type="button" class="rmd-btn" :disabled="medidaOcupada === medida.id || !(comentarioDraft[medida.id] || '').trim()" @click="guardarComentario(medida)">Guardar comentario</button></div>
+                        </div>
+                    </article>
                 </div>
 
                 <div v-if="activeTab === 'timeline'">
@@ -183,6 +214,19 @@
                 reasignando: false,
                 cargandoAgentes: false,
                 agentes: [],
+                medidas: [],
+                medidasPermisos: { editarAvance: false, otorgar: false, comentar: false, cotizar: false },
+                cotizacion: { abierta: false, enviable: false, pendientes: [] },
+                cotDraft: {},
+                cotEnviando: false,
+                cotEnvioError: '',
+                cotEnvioOk: false,
+                medidasCargando: false,
+                medidasError: '',
+                medidaOcupada: '',
+                medidaErrores: {},
+                avanceDraft: {},
+                comentarioDraft: {},
             };
         },
         computed: {
@@ -202,6 +246,14 @@
                 if (this.remision.childrenAges) texto += ' (' + this.remision.childrenAges + ')';
                 return texto;
             },
+            // Hay una medida editable cuyo borrador difiere de lo guardado.
+            cotizacionesSinGuardar: function() {
+                var self = this;
+                return this.medidas.some(function(m) {
+                    var d = self.cotDraft[m.id];
+                    return !!d && self.puedeEditarCotizacion(m) && self.cotDraftDifiere(m, d);
+                });
+            },
             agentesDisponibles: function() {
                 var actual = this.remision && this.remision.assignedAgent ? this.remision.assignedAgent.id : '';
                 return this.agentes.filter(function(agente) { return agente.id !== actual; });
@@ -212,10 +264,18 @@
             var appEl = document.getElementById('app');
             if (appEl) appEl.style.display = 'block';
             this.cargar();
+            // ?tab=medidas|tareas|timeline|info abre esa pestaña (p.ej. desde la tarea
+            // "Cargar cotizaciones" del panel de la bandeja).
+            var tab = new URLSearchParams(window.location.search).get('tab');
+            if (tab === 'medidas') this.abrirMedidas();
+            else if (tab === 'tareas' || tab === 'timeline' || tab === 'info') this.activeTab = tab;
         },
         methods: {
             inicial: function(nombre) {
                 return nombre ? nombre.charAt(0).toUpperCase() : '?';
+            },
+            valorLargo: function(valor) {
+                return !!valor && valor.length > 80;
             },
             claseRiesgo: function(nivel) {
                 if (nivel === 'Extremo' || nivel === 'Alto (feminicidio)' || nivel === 'Crítico') return 'rmd-badge--critico';
@@ -284,6 +344,145 @@
                         self.cargando = false;
                     });
             },
+            medidasUrl: function(sufijo) {
+                return '/api/v1/emergency-measure-referrals/' + encodeURIComponent(this.remisionId) + '/medidas' + (sufijo || '');
+            },
+            formatearFecha: function(valor) {
+                if (!valor) return '';
+                var d = new Date(valor);
+                return isNaN(d.getTime()) ? '' : d.toLocaleString('es-CO');
+            },
+            abrirMedidas: function() {
+                this.activeTab = 'medidas';
+                this.cargarMedidas();
+            },
+            cargarMedidas: function() {
+                var self = this;
+                this.medidasCargando = true;
+                this.medidasError = '';
+                return fetch(this.medidasUrl(), { credentials: 'same-origin' })
+                    .then(function(res) { return self.leerJSON(res); })
+                    .then(function(data) {
+                        self.medidas = data.items || [];
+                        self.medidasPermisos = data.permisos || { editarAvance: false, otorgar: false, comentar: false, cotizar: false };
+                        self.cotizacion = data.cotizacion || { abierta: false, enviable: false, pendientes: [] };
+                        // Borradores de cotización: se precargan con lo vigente (también al
+                        // recotizar) y no se pisan los que el usuario está editando.
+                        self.medidas.forEach(function(m) {
+                            if (!self.cotDraft[m.id]) self.cotDraft[m.id] = self.cotDraftDe(m);
+                        });
+                    })
+                    .catch(function(err) { self.medidasError = err.message || 'No se pudieron cargar las medidas.'; })
+                    .finally(function() { self.medidasCargando = false; });
+            },
+            // Envía una acción de la medida y refresca la pestaña y el detalle.
+            accionMedida: function(medida, sufijo, metodo, cuerpo) {
+                var self = this;
+                if (this.medidaOcupada) return;
+                this.medidaOcupada = medida.id;
+                this.medidaErrores[medida.id] = '';
+                var opts = { method: metodo, credentials: 'same-origin' };
+                if (cuerpo) {
+                    opts.headers = { 'Content-Type': 'application/json' };
+                    opts.body = JSON.stringify(cuerpo);
+                }
+                return fetch(this.medidasUrl('/' + encodeURIComponent(medida.id) + sufijo), opts)
+                    .then(function(res) { return self.leerJSON(res); })
+                    .then(function() { return self.cargarMedidas(); })
+                    .then(function() { return true; })
+                    .catch(function(err) {
+                        self.medidaErrores[medida.id] = err.message || 'No se pudo completar la acción.';
+                        return false;
+                    })
+                    .finally(function() { self.medidaOcupada = ''; });
+            },
+            guardarAvance: function(medida) {
+                var raw = this.avanceDraft[medida.id];
+                var n = Number(raw);
+                if (raw === undefined || raw === null || String(raw).trim() === '' || !Number.isInteger(n) || n < 0 || n > 100) {
+                    this.medidaErrores[medida.id] = 'El avance debe ser un entero entre 0 y 100.';
+                    return;
+                }
+                var self = this;
+                this.accionMedida(medida, '/avance', 'PUT', { percent: n }).then(function(ok) {
+                    if (ok) self.avanceDraft[medida.id] = '';
+                });
+            },
+            formatearCOP: function(valor) {
+                var n = Number(valor);
+                if (!isFinite(n)) return '—';
+                return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 2 }).format(n);
+            },
+            // Solo devuelve URLs http(s); cualquier otra cosa no se pinta como enlace.
+            linkSeguro: function(url) {
+                return (typeof url === 'string' && /^https?:\/\//i.test(url.trim())) ? url.trim() : '';
+            },
+            // Editable: remisión por cotizar con tarea abierta, rol cr/sv y medida activa.
+            puedeEditarCotizacion: function(medida) {
+                return !!(this.cotizacion.abierta && this.medidasPermisos.cotizar && medida.cotizable);
+            },
+            cotDraftDe: function(medida) {
+                return {
+                    value: (medida.quotedValue === null || medida.quotedValue === undefined) ? '' : String(medida.quotedValue),
+                    comment: medida.quoteComment || '',
+                    link: medida.quoteLink || '',
+                };
+            },
+            cotDraftDifiere: function(medida, d) {
+                var base = this.cotDraftDe(medida);
+                return String(d.value === null || d.value === undefined ? '' : d.value).trim() !== base.value ||
+                    String(d.comment || '').trim() !== base.comment.trim() ||
+                    String(d.link || '').trim() !== base.link.trim();
+            },
+            guardarCotizacion: function(medida) {
+                var self = this;
+                var d = this.cotDraft[medida.id] || this.cotDraftDe(medida);
+                var raw = d.value === null || d.value === undefined ? '' : String(d.value).trim();
+                var n = Number(raw);
+                if (raw === '' || !isFinite(n) || n < 0) {
+                    this.medidaErrores[medida.id] = 'El valor cotizado es obligatorio y debe ser un número mayor o igual a 0.';
+                    return;
+                }
+                var link = String(d.link || '').trim();
+                if (link && !/^https?:\/\//i.test(link)) {
+                    this.medidaErrores[medida.id] = 'El link debe empezar por http:// o https://.';
+                    return;
+                }
+                this.cotEnvioOk = false;
+                this.accionMedida(medida, '/cotizacion', 'PUT', { value: n, comment: String(d.comment || '').trim(), link: link }).then(function(ok) {
+                    if (!ok) return;
+                    var fresca = self.medidas.filter(function(m) { return m.id === medida.id; })[0];
+                    if (fresca) self.cotDraft[medida.id] = self.cotDraftDe(fresca);
+                });
+            },
+            enviarCotizaciones: function() {
+                var self = this;
+                if (this.cotEnviando) return;
+                this.cotEnviando = true;
+                this.cotEnvioError = '';
+                this.cotEnvioOk = false;
+                return fetch(this.medidasUrl('/enviar-cotizaciones'), { method: 'POST', credentials: 'same-origin' })
+                    .then(function(res) { return self.leerJSON(res); })
+                    .then(function() {
+                        self.cotEnvioOk = true;
+                        self.cotDraft = {};
+                        self.refrescar();
+                        return self.cargarMedidas();
+                    })
+                    .catch(function(err) { self.cotEnvioError = err.message || 'No se pudieron enviar las cotizaciones.'; })
+                    .finally(function() { self.cotEnviando = false; });
+            },
+            otorgarMedida: function(medida) {
+                this.accionMedida(medida, '/otorgar', 'POST', null);
+            },
+            guardarComentario: function(medida) {
+                var texto = (this.comentarioDraft[medida.id] || '').trim();
+                if (!texto) return;
+                var self = this;
+                this.accionMedida(medida, '/comentarios', 'POST', { text: texto }).then(function(ok) {
+                    if (ok) self.comentarioDraft[medida.id] = '';
+                });
+            },
             abrirReasignar: function() {
                 var self = this;
                 this.reasignarAbierto = true;
@@ -338,6 +537,7 @@
 <script src="/static/js/components/case-timeline.js"></script>
 <script src="/static/js/components/case-tasks.js"></script>
 <script src="/static/js/components/dinamic-form.js"></script>
+<script src="/static/js/components/remision-info-view.js"></script>
 <script src="/static/js/components/case-task-modal.js"></script>
 <script src="/static/js/components/case-task-history.js"></script>
 <script>

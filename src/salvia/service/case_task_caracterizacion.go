@@ -97,6 +97,13 @@ func (s *caseTaskService) InitCaracterizacion(ctx context.Context, taskID, userI
 
 	// Camino rápido: ya hay un submission válido enlazado a la tarea.
 	if sid := submissionIDDeFormData(task.FormData); submissionCaracterizacionValido(s.db.WithContext(ctx), sid) {
+		// Al reutilizar también se asegura la columna de la remisión (best-effort:
+		// el submission ya existe y el form_data lo enlaza).
+		if task.EmergencyMeasureReferralID != nil {
+			if err := guardarSubmissionEnRemision(s.db.WithContext(ctx), *task.EmergencyMeasureReferralID, sid); err != nil {
+				log.Printf("[InitCaracterizacion] WARN: no se pudo escribir characterization_submission_id: %v", err)
+			}
+		}
 		return &CaracterizacionInit{SubmissionID: sid, FormID: caracterizacionFormID, Reused: true, Omitted: []string{}}, nil
 	}
 
@@ -136,6 +143,11 @@ func (s *caseTaskService) InitCaracterizacion(ctx context.Context, taskID, userI
 			return ErrCaracterizacionTaskInvalid
 		}
 		if sid := submissionIDDeFormData([]byte(raw)); submissionCaracterizacionValido(tx, sid) {
+			if task.EmergencyMeasureReferralID != nil {
+				if err := guardarSubmissionEnRemision(tx, *task.EmergencyMeasureReferralID, sid); err != nil {
+					return fmt.Errorf("InitCaracterizacion: enlazar el submission a la remisión: %w", err)
+				}
+			}
 			result = CaracterizacionInit{SubmissionID: sid, FormID: caracterizacionFormID, Reused: true, Omitted: []string{}}
 			return nil
 		}
@@ -166,6 +178,13 @@ func (s *caseTaskService) InitCaracterizacion(ctx context.Context, taskID, userI
 			 WHERE id::text = ?
 		`, sub.ID, task.ID).Error; err != nil {
 			return fmt.Errorf("InitCaracterizacion: enlazar el submission a la tarea: %w", err)
+		}
+		// Enlace remisión <-> submission (columna real, UPDATE acotado a la remisión
+		// de la tarea). Se mantiene también form_data.submissionId.
+		if task.EmergencyMeasureReferralID != nil {
+			if err := guardarSubmissionEnRemision(tx, *task.EmergencyMeasureReferralID, sub.ID); err != nil {
+				return fmt.Errorf("InitCaracterizacion: enlazar el submission a la remisión: %w", err)
+			}
 		}
 		omitted := make([]string, 0, len(omitidas))
 		for _, o := range omitidas {

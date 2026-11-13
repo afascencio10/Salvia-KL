@@ -76,8 +76,12 @@ PASO 5 — Leer
   El frontend pinta el error y el link de volver. No distingue esos tres casos.
 
   200 devuelve la cabecera del listado más:
-    reason, rejectionReason, submittedByTeam,
+    reason, rejectionReason, assignmentComment, submittedByTeam,
     childrenNumber, childrenAges, requiresInterpreter.
+
+  assignmentComment es la recomendación que dejó el coordinador al asignar.
+  Vacío no pinta el bloque. El formulario de reasignación de esta pantalla
+  no lo edita.
 
   requiresInterpreter es true solo si el enum del form 2 tiene código y.
   childrenNumber es null cuando el form 1 no trae número.

@@ -449,10 +449,38 @@
             margin: 6px 0 0;
             line-height: 1.4;
         }
+        .ctm-asignacion {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .ctm-asignacion-nombre {
+            margin: 0 0 8px;
+            font-size: 14px;
+            font-weight: 700;
+            color: #111827;
+        }
+        .ctm-asignacion-texto {
+            margin: 0 0 10px;
+            font-size: 13px;
+            color: #374151;
+            white-space: pre-wrap;
+            line-height: 1.45;
+        }
+        .ctm-asignacion-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 0 0 10px;
+        }
+        .ctm-chip--static { cursor: default; }
 
         /* Entrevista de caracterización (rol am) ───────────────────────────── */
         /* El modal se agranda en el paso 3 (entrevista completa). */
-        .ctm-modal.ctm-caracterizacion-grande { max-width: 680px; }
+        /* Ocupa casi toda la pantalla para que el formulario dinámico sea cómodo de diligenciar. */
+        .ctm-modal.ctm-caracterizacion-grande { max-width: min(1200px, 95vw); max-height: 95vh; }
         /* Línea verde de contacto efectivo confirmado. */
         .ctm-car-contacto {
             display: flex; align-items: center; gap: 8px;
@@ -540,6 +568,9 @@ app.component('case-task-modal', {
             completado:    false,
             saveError:     null,
 
+            // Vista secundaria de solo lectura (revisar_trazabilidad): '' | 'remision' | 'caracterizacion'.
+            vistaLectura:  '',
+
             // Ubicaciones
             departamentos: [],
             allCiudades:   [],
@@ -613,6 +644,9 @@ app.component('case-task-modal', {
             agentesMedidas: [],
             cargandoAgentes: false,
             errorAgentes: '',
+            contextoAsignacion: null,
+            cargandoContextoAsignacion: false,
+            errorContextoAsignacion: '',
             intentosPrevios: 0,
             cargandoIntentos: false,
             medidasRemitidas: [],
@@ -814,9 +848,19 @@ app.component('case-task-modal', {
             var cot = (this.tarea && this.tarea.cotizacionesCargadas) || null;
             var filas = [];
             if (cot && typeof cot === 'object' && Object.keys(cot).length > 0) {
+                // cotizacionesDetalle: { "<medida>": { valor, comentario, link } } que
+                // escribe la pestaña "Medidas de emergencia"; ausente en cotizaciones viejas.
+                var det = (this.tarea && this.tarea.cotizacionesDetalle) || {};
                 Object.keys(cot).forEach(function(label) {
                     var num = Number(cot[label]);
-                    filas.push({ label: label, valor: isFinite(num) ? num : 0 });
+                    var d = det[label] || {};
+                    var link = String(d.link || '').trim();
+                    filas.push({
+                        label: label,
+                        valor: isFinite(num) ? num : 0,
+                        comentario: String(d.comentario || '').trim(),
+                        link: /^https?:\/\//i.test(link) ? link : ''
+                    });
                 });
                 return filas;
             }
@@ -985,6 +1029,12 @@ app.component('case-task-modal', {
                     if (f.resultado === 'preaprobado') return true;
                     if (f.resultado === 'devuelto') return !!(f.observaciones && String(f.observaciones).trim());
                     return false;
+                /* ── MODAL DE cargar_cotizaciones DESACTIVADO (formularioValido) ──
+                 * Se reemplazó por la pestaña "Medidas de emergencia" del detalle de la
+                 * remisión (la cotización se carga por medida y se envía a aprobación
+                 * desde allí). Para reactivarlo: descomentar este bloque y los de
+                 * _initForm, _buildFormData y la plantilla "cargar_cotizaciones", y en
+                 * case-tasks.js quitar el desvío de esIrAMedidas/abrirModal.
                 case 'cargar_cotizaciones': {
                     // Válido solo cuando TODAS las medidas mostradas tienen un valor
                     // numérico >= 0. Se acepta 0; NO se acepta vacío/null ni texto.
@@ -999,6 +1049,7 @@ app.component('case-task-modal', {
                     }
                     return true;
                 }
+                */
                 case 'aprobar_cotizaciones':
                     // Válido si se aprueba, o si no cumple con observaciones no vacías.
                     if (f.resultado === 'aprobado') return true;
@@ -1039,8 +1090,7 @@ app.component('case-task-modal', {
                 case 'revision_equipo_tecnico':
                     return !!(f.concepto && String(f.concepto).trim()) && (
                         f.resultado === 'aprobado_para_caracterizacion_me' ||
-                        f.resultado === 'devuelto_para_ajuste' ||
-                        f.resultado === 'devuelto_para_acompanamiento'
+                        f.resultado === 'devuelto_para_ajuste'
                     );
                 case 'ajustar_remision_devuelta':
                     return !!f.descartar || !!(f.ajuste && String(f.ajuste).trim());
@@ -1154,6 +1204,7 @@ app.component('case-task-modal', {
 
         cancelar() {
             this.visible         = false;
+            this.vistaLectura    = '';
             this.tarea           = null;
             this.form            = {};
             this.saveError       = null;
@@ -1448,6 +1499,9 @@ app.component('case-task-modal', {
                     // placeholder del plan) se arma en computeds a partir de this.tarea.
                     this.form = { resultado: '', observaciones: '' };
                     break;
+                /* ── MODAL DE cargar_cotizaciones DESACTIVADO (_initForm) ──
+                 * Reemplazado por la pestaña "Medidas de emergencia". Ver la nota en
+                 * formularioValido para reactivarlo.
                 case 'cargar_cotizaciones': {
                     // form.cotizaciones: objeto { '<label de medida>': '<valor>' } con
                     // un campo por cada medida de la remisión (o las 2 por defecto si
@@ -1459,6 +1513,7 @@ app.component('case-task-modal', {
                     this.form = { cotizaciones: cotizaciones };
                     break;
                 }
+                */
                 case 'aprobar_cotizaciones':
                     // resultado: '' | 'aprobado' | 'no_cumple'; observaciones solo
                     // aplica cuando no cumple (devolución). El panel de resumen con los
@@ -1498,8 +1553,9 @@ app.component('case-task-modal', {
                     this.cargarChat();
                     break;
                 case 'asignar_agente_medidas':
-                    this.form = { agentId: '' };
+                    this.form = { agentId: '', comentario: '' };
                     this.cargarAgentesMedidas();
+                    this.cargarContextoAsignacion();
                     break;
                 case 'gestion_llamada':
                     this.form = {
@@ -1892,6 +1948,36 @@ app.component('case-task-modal', {
 
         /* ── Build formData ──────────────────────────────────────────────── */
 
+        cargarContextoAsignacion() {
+            var self = this;
+            var id = this.tarea && this.tarea.emergencyMeasureReferralId;
+            this.contextoAsignacion = null;
+            this.errorContextoAsignacion = '';
+            if (!id) {
+                this.errorContextoAsignacion = 'No se encontró la remisión de la tarea.';
+                return;
+            }
+            this.cargandoContextoAsignacion = true;
+            fetch('/api/v1/emergency-measure-referrals/' + encodeURIComponent(id), { credentials: 'same-origin' })
+                .then(function(res) { return res.json().then(function(body) { return { ok: res.ok, body: body }; }); })
+                .then(function(res) {
+                    if (!res.ok || !res.body) {
+                        self.errorContextoAsignacion = 'No se pudo cargar la remisión.';
+                        return;
+                    }
+                    self.contextoAsignacion = {
+                        caseName: res.body.caseName || '',
+                        measures: Array.isArray(res.body.measures) ? res.body.measures : [],
+                        reason: res.body.reason || '',
+                        technicalReview: res.body.technicalReview || null,
+                    };
+                })
+                .catch(function() {
+                    self.errorContextoAsignacion = 'No se pudo cargar la remisión.';
+                })
+                .finally(function() { self.cargandoContextoAsignacion = false; });
+        },
+
         cargarAgentesMedidas() {
             var self = this;
             this.cargandoAgentes = true;
@@ -2093,6 +2179,9 @@ app.component('case-task-modal', {
                     // Camino feliz: 'preaprobado' (el backend lo acepta como
                     // sinónimo de 'aprobado' para disparar la transición a cotizar).
                     return { resultado: 'preaprobado' };
+                /* ── MODAL DE cargar_cotizaciones DESACTIVADO (_buildFormData) ──
+                 * Reemplazado por la pestaña "Medidas de emergencia" (que envía el mismo
+                 * form_data.cotizaciones desde el backend). Ver la nota en formularioValido.
                 case 'cargar_cotizaciones': {
                     // Arma { cotizaciones: { '<medida>': <valor numérico>, ... } }
                     // con un número por cada medida mostrada. El backend guarda este
@@ -2106,6 +2195,7 @@ app.component('case-task-modal', {
                     });
                     return { cotizaciones: cotizaciones };
                 }
+                */
                 case 'aprobar_cotizaciones':
                     // No cumple → devolución automática: el backend exige observaciones
                     // y trata cualquier resultado distinto de 'aprobado' como devolución.
@@ -2142,7 +2232,10 @@ app.component('case-task-modal', {
                         descartar: !!f.descartar,
                     };
                 case 'asignar_agente_medidas':
-                    return { agentId: f.agentId };
+                    return {
+                        agentId: f.agentId,
+                        comentario: String(f.comentario || '').trim(),
+                    };
                 case 'intentar_contacto_3x3': {
                     var contacto = {
                         contesto: f.contesto,
@@ -2416,7 +2509,7 @@ app.component('case-task-modal', {
                 <p v-else-if="tarea && tarea.type === 'revision_equipo_tecnico'" class="ctm-header-sub">\${ cargandoCasoRevision ? 'Cargando caso…' : ('Caso ' + (casoRevisionNombre || 'sin nombre') + (casoRevisionCodigo ? ' · ' + casoRevisionCodigo : '')) }</p>
                 <p v-else-if="tarea && tarea.type === 'revisar_caracterizacion'" class="ctm-header-sub">Verifica que la información y los documentos cargados estén completos, consistentes y con la calidad requerida.</p>
                 <p v-else-if="tarea && tarea.type === 'revisar_trazabilidad'" class="ctm-header-sub">Verifica que la información de beneficiarios y la gestión del caso sea suficiente para continuar con el otorgamiento.</p>
-                <p v-else-if="tarea && tarea.type === 'cargar_cotizaciones'" class="ctm-header-sub">Registra el valor cotizado para cada medida, de acuerdo con la Resolución 860 de 2024.</p>
+                <p v-else-if="tarea && tarea.type === 'cargar_cotizaciones'" class="ctm-header-sub">Las cotizaciones se cargan por medida en la pestaña «Medidas de emergencia» del detalle de la remisión.</p>
                 <p v-else-if="tarea && tarea.type === 'aprobar_cotizaciones'" class="ctm-header-sub">Verifica que los valores cotizados por Cruz Roja se ajusten a la Resolución 860 de 2024.</p>
                 <p v-else-if="tarea && tarea.type === 'gestionar_territorio'" class="ctm-header-sub">Registra las acciones realizadas en campo para ejecutar la medida.</p>
                 <p v-else-if="tarea && tarea.type === 'marcar_otorgadas'" class="ctm-header-sub">Confirma que las medidas fueron entregadas a la víctima.</p>
@@ -3389,7 +3482,6 @@ app.component('case-task-modal', {
             <p class="ctm-label" style="margin-bottom:10px">Resultado de la revisión</p>
             <button type="button" class="ctm-resultado" :class="{ 'is-on': form.resultado === 'aprobado_para_caracterizacion_me' }" @click="form.resultado = 'aprobado_para_caracterizacion_me'">Aprobado para caracterización ME</button>
             <button type="button" class="ctm-resultado" :class="{ 'is-on': form.resultado === 'devuelto_para_ajuste' }" @click="form.resultado = 'devuelto_para_ajuste'">Devuelto para ajuste</button>
-            <button type="button" class="ctm-resultado" :class="{ 'is-on': form.resultado === 'devuelto_para_acompanamiento' }" @click="form.resultado = 'devuelto_para_acompanamiento'">Devuelto para acompañamiento</button>
         </template>
 
         <template v-else-if="tarea && tarea.type === 'revisar_caracterizacion'">
@@ -3419,6 +3511,11 @@ app.component('case-task-modal', {
                     <span class="ctm-resumen-valor">\${ fila.valor }</span>
                 </div>
             </div>
+            <!-- Consulta de solo lectura: abre una vista por encima del modal sin tocar lo marcado. -->
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+                <button type="button" class="ctm-btn ctm-btn-cancel" @click="vistaLectura = 'remision'">Ver remisión</button>
+                <button type="button" class="ctm-btn ctm-btn-cancel" @click="vistaLectura = 'caracterizacion'">Ver entrevista de caracterización</button>
+            </div>
             <p class="ctm-label" style="margin-bottom:10px">Resultado de la revisión</p>
             <button type="button" class="ctm-resultado" :class="{ 'is-aprobado': form.resultado === 'preaprobado' }" @click="form.resultado = 'preaprobado'">✓ Preaprobado - enviar a Cruz Roja</button>
             <button type="button" class="ctm-resultado" :class="{ 'is-devuelto': form.resultado === 'devuelto' }" @click="form.resultado = 'devuelto'">✕ Devolver a Medidas de Emergencia</button>
@@ -3428,16 +3525,23 @@ app.component('case-task-modal', {
             </div>
         </template>
 
+        <!-- MODAL DE cargar_cotizaciones DESACTIVADO (plantilla).
+             Se reemplazó por la pestaña "Medidas de emergencia" del detalle de la
+             remisión. Para reactivarlo: sustituir la plantilla de aviso de abajo por
+             este bloque (descomentado) y descomentar los de formularioValido,
+             _initForm y _buildFormData en este archivo.
         <template v-else-if="tarea && tarea.type === 'cargar_cotizaciones'">
-            <!-- Una fila por cada medida de la remisión (tarea.referralMeasures) o,
-                 si no hay, las dos por defecto. Cada input pide el valor cotizado;
-                 el botón solo se habilita cuando todas tienen un número >= 0. -->
             <p class="ctm-label" style="margin-bottom:10px">Valor cotizado por medida</p>
             <div class="ctm-field" v-for="medida in cotizacionMedidas" :key="medida" style="margin-bottom:12px">
                 <label class="ctm-label">\${ medida }</label>
                 <input type="number" min="0" step="any" class="ctm-input" v-model="form.cotizaciones[medida]" placeholder="Valor cotizado (COP)" />
             </div>
             <p class="ctm-hint">Cada medida debe tener un valor (se acepta 0). No se admiten campos vacíos.</p>
+        </template>
+        -->
+        <template v-else-if="tarea && tarea.type === 'cargar_cotizaciones'">
+            <!-- Aviso por si algún acceso antiguo aún abre esta tarea en el modal. -->
+            <p class="ctm-hint">Las cotizaciones ya no se cargan aquí. Ve al detalle de la remisión, pestaña «Medidas de emergencia», cotiza cada medida y envíalas a aprobación.</p>
         </template>
 
         <template v-else-if="tarea && tarea.type === 'aprobar_cotizaciones'">
@@ -3446,9 +3550,11 @@ app.component('case-task-modal', {
                  final con el Total. Fallback: medidas de la remisión con valor 0. -->
             <p class="ctm-label" style="margin-bottom:10px">Valores cotizados por Cruz Roja</p>
             <div class="ctm-context-box">
-                <div v-for="fila in cotizacionesAprobarResumen" :key="fila.label" class="ctm-resumen-row">
+                <div v-for="fila in cotizacionesAprobarResumen" :key="fila.label" class="ctm-resumen-row" style="flex-wrap:wrap">
                     <span class="ctm-resumen-label">\${ fila.label }:</span>
                     <span class="ctm-resumen-valor">\${ formatCOP(fila.valor) }</span>
+                    <div v-if="fila.comentario" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0">Comentario: \${ fila.comentario }</div>
+                    <div v-if="fila.link" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0">Link: <a :href="fila.link" target="_blank" rel="noopener noreferrer">\${ fila.link }</a></div>
                 </div>
                 <div class="ctm-resumen-row" style="border-top:1px solid #e5e7eb;margin-top:6px;padding-top:6px;font-weight:800">
                     <span class="ctm-resumen-label">Total:</span>
@@ -3497,6 +3603,32 @@ app.component('case-task-modal', {
         </template>
 
         <template v-else-if="tarea && tarea.type === 'asignar_agente_medidas'">
+            <p v-if="cargandoContextoAsignacion" class="ctm-hint">Cargando la remisión…</p>
+            <p v-else-if="errorContextoAsignacion" class="ctm-hint">\${ errorContextoAsignacion }</p>
+            <div v-else-if="contextoAsignacion" class="ctm-asignacion">
+                <p class="ctm-asignacion-nombre">\${ contextoAsignacion.caseName || 'Sin nombre' }</p>
+                <p class="ctm-label">Medidas</p>
+                <div class="ctm-asignacion-chips">
+                    <span class="ctm-chip ctm-chip--static" v-for="medida in contextoAsignacion.measures" :key="medida">\${ etiquetaMedida(medida) }</span>
+                    <span v-if="!contextoAsignacion.measures.length" class="ctm-hint">Sin medidas</span>
+                </div>
+                <p class="ctm-label">Motivo</p>
+                <p class="ctm-asignacion-texto">\${ contextoAsignacion.reason || 'Sin motivo' }</p>
+                <template v-if="contextoAsignacion.technicalReview">
+                    <p class="ctm-label">Concepto técnico</p>
+                    <p class="ctm-asignacion-texto">\${ contextoAsignacion.technicalReview.concept || 'Sin concepto técnico.' }</p>
+                    <p class="ctm-hint">
+                        \${ contextoAsignacion.technicalReview.resultLabel || '' }
+                        <template v-if="contextoAsignacion.technicalReview.professionalName"> · \${ contextoAsignacion.technicalReview.professionalName }</template>
+                        <template v-if="contextoAsignacion.technicalReview.date"> · \${ contextoAsignacion.technicalReview.date }</template>
+                    </p>
+                </template>
+                <p v-else class="ctm-asignacion-texto">Sin concepto técnico.</p>
+            </div>
+            <div class="ctm-field">
+                <label class="ctm-label">Recomendación o comentario</label>
+                <textarea class="ctm-textarea" rows="3" maxlength="2000" v-model="form.comentario" placeholder="Recomendación para el agente de medidas…"></textarea>
+            </div>
             <div class="ctm-field">
                 <label class="ctm-label">Agente de Medidas</label>
                 <select class="ctm-select" v-model="form.agentId" :disabled="cargandoAgentes">
@@ -3610,6 +3742,11 @@ app.component('case-task-modal', {
 
 </div>
 </div>
+
+<!-- Vista secundaria de solo lectura (revisar_trazabilidad): se monta fuera del modal
+     para que cerrarla vuelva al formulario con todo lo marcado intacto. -->
+<remision-lectura-modal v-if="visible && vistaLectura && tarea && tarea.type === 'revisar_trazabilidad'"
+    :key="vistaLectura" :referral-id="tarea.emergencyMeasureReferralId || ''" :modo="vistaLectura" @close="vistaLectura = ''"></remision-lectura-modal>
 </div>
     `,
 });

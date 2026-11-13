@@ -152,7 +152,7 @@ const (
 |---|---|---|
 | `aprobado_para_caracterizacion_me` | Aprobado para caracterización ME | `por_asignar` |
 | `devuelto_para_ajuste` | Devuelto para ajuste | `devuelta_para_justificacion` |
-| `devuelto_para_acompanamiento` | Devuelto para acompañamiento | `devuelta_a_seguimiento` |
+| `devuelto_para_acompanamiento` | Devuelto para acompañamiento | Ya no lo escribe E-13. La etiqueta sigue para filas guardadas, que quedaron en `devuelta_a_seguimiento` |
 
 Los cuatro estados `riesgo_inminente_*` son los que suma la card "Riesgo inminente" del supervisor. La card del agente solo suma `riesgo_inminente_por_confirmar_seguridad`.
 

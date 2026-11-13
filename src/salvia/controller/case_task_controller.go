@@ -341,7 +341,9 @@ func (c *CaseTaskController) filterTasksForEntityRole(ctx *gin.Context, items []
 // tareas "comite_caso" que estén en el pool (sin dueño, assigned_user_id vacío),
 // para que cualquiera del equipo técnico pueda tomarlas y gestionarlas. Las tareas
 // comite_caso ya reclamadas por otro 'te' (assigned_user_id con su icode) no se
-// muestran. Otros roles y ausencia de sesión no filtran.
+// muestran. También ve los registros ya cerrados que alimentan "Análisis del caso":
+// articulacion_territorial y revision_equipo_tecnico en Done. Otros roles y
+// ausencia de sesión no filtran.
 func (c *CaseTaskController) filterTasksForTeamRole(ctx *gin.Context, items []models.CaseTask) []models.CaseTask {
 	s := optionalSession(ctx)
 	if s == nil || s.CurrentRole != "te" {
@@ -362,6 +364,12 @@ func (c *CaseTaskController) filterTasksForTeamRole(ctx *gin.Context, items []mo
 		// Done): son un registro del caso, no una tarea personal del enlace, así que el
 		// equipo técnico debe verlas en "Análisis del caso" aunque no sean suyas.
 		if t.Type == models.CaseTaskTypeArticulacionTerritorial && t.Status == models.CaseTaskStatusDone {
+			out = append(out, t)
+			continue
+		}
+		// Revisiones ya cerradas del Equipo Técnico de Medidas: el concepto queda
+		// en Análisis del caso. Las pendientes siguen ocultas para este rol.
+		if t.Type == models.CaseTaskTypeRevisionEquipoTecnico && t.Status == models.CaseTaskStatusDone {
 			out = append(out, t)
 		}
 	}
@@ -836,6 +844,39 @@ func (c *CaseTaskController) lookupCotizacionesCargadas(referralID string) map[s
 	return cot
 }
 
+// lookupCotizacionesDetalle devuelve { "<label medida>": { valor, comentario, link } }
+// de la ÚLTIMA cargar_cotizaciones Done (llave form_data.cotizacionesDetalle que
+// escribe la pestaña "Medidas de emergencia" al enviar a aprobación). Nil si no hay
+// (remisiones cotizadas con el modal anterior): el modal del sc solo muestra valores.
+func (c *CaseTaskController) lookupCotizacionesDetalle(referralID string) map[string]interface{} {
+	if strings.TrimSpace(referralID) == "" {
+		return nil
+	}
+	var raw string
+	c.svc.GetDB().Raw(`
+		SELECT COALESCE(form_data::text, '')
+		FROM salvia.case_task
+		WHERE emergency_measure_referral_id::text = ?
+		  AND type = ?
+		  AND status = ?
+		  AND deleted_at IS NULL
+		ORDER BY completed_at DESC NULLS LAST, created_at DESC
+		LIMIT 1
+	`, referralID, models.CaseTaskTypeCargarCotizaciones, models.CaseTaskStatusDone).Scan(&raw)
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var fd map[string]interface{}
+	if err := json.Unmarshal([]byte(raw), &fd); err != nil {
+		return nil
+	}
+	det, ok := fd["cotizacionesDetalle"].(map[string]interface{})
+	if !ok || len(det) == 0 {
+		return nil
+	}
+	return det
+}
+
 // lookupCaracterizacionResumen devuelve los datos reales de la ÚLTIMA
 // entrevista_caracterizacion Done con resultado 'caracterizado' de la remisión
 // (hallazgos, planAccion, enlaceCruzRoja, enlaceDeclaracion y submissionId), para
@@ -980,6 +1021,10 @@ func (c *CaseTaskController) taskToJSON(t models.CaseTask, assignedUserName, ent
 		if t.Type == models.CaseTaskTypeAprobarCotizaciones {
 			if cot := c.lookupCotizacionesCargadas(*t.EmergencyMeasureReferralID); cot != nil {
 				result["cotizacionesCargadas"] = cot
+			}
+			// Comentario y link de cada medida (pestaña Medidas de emergencia).
+			if det := c.lookupCotizacionesDetalle(*t.EmergencyMeasureReferralID); det != nil {
+				result["cotizacionesDetalle"] = det
 			}
 		}
 		// Para la tarea revisar_caracterizacion (rol sm): exponer lo que el agente

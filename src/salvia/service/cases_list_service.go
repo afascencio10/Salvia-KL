@@ -19,6 +19,8 @@ type CasesListInput struct {
 	FilterSeguimientosEjecutados      string
 	FilterEstadoCaso                  string
 	FilterBarrerasActivas             string
+	FilterSinAsignar                  string // filter_sin_asignar=si
+	FilterAgenteInactivo              string // filter_agente_inactivo=si
 	FilterFechaRegistroDesde          string // filter_fecha_registro_desde (E-17)
 	FilterFechaRegistroHasta          string // filter_fecha_registro_hasta (E-17)
 	FilterFechaUltimoSeguimientoDesde string // filter_fecha_ultimo_seguimiento_desde (E-17)
@@ -84,6 +86,8 @@ func (s *casesListService) List(ctx context.Context, input CasesListInput) (Case
 		FilterSeguimientosEjecutados:      input.FilterSeguimientosEjecutados,
 		FilterEstadoCaso:                  input.FilterEstadoCaso,
 		FilterBarrerasActivas:             input.FilterBarrerasActivas,
+		FilterSinAsignar:                  strings.TrimSpace(input.FilterSinAsignar),
+		FilterAgenteInactivo:              strings.TrimSpace(input.FilterAgenteInactivo),
 		FilterFechaRegistroDesde:          input.FilterFechaRegistroDesde,
 		FilterFechaRegistroHasta:          input.FilterFechaRegistroHasta,
 		FilterFechaUltimoSeguimientoDesde: input.FilterFechaUltimoSeguimientoDesde,

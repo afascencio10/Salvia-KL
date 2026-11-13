@@ -17,6 +17,7 @@
 | [`changelogAgo2026.md`](changelogAgo2026.md) | Cambios realizados en agosto 2026 |
 | [`changelogSep2026.md`](changelogSep2026.md) | Cambios realizados en septiembre 2026 |
 | [`changelogOct2026.md`](changelogOct2026.md) | Cambios realizados en octubre 2026 |
+| [`changelogNov2026.md`](changelogNov2026.md) | Cambios realizados en noviembre 2026 |
 
 ### Otros MDs
 

@@ -122,3 +122,30 @@ func TestBuildCasesListWhereDateFilters(t *testing.T) {
 		t.Fatalf("un día inválido no debe bindear args, obtuvo %#v", args)
 	}
 }
+
+func TestBuildCasesListWhereSinAsignar(t *testing.T) {
+	where, _ := buildCasesListWhere(CasesListFilters{FilterSinAsignar: "si"})
+	if !strings.Contains(where, caseWithoutAgentPredicate) || strings.Contains(where, "general_user_status <> 'e'") {
+		t.Fatalf("sin asignar debe exigir solo agent_id vacío:\n%s", where)
+	}
+
+	where, _ = buildCasesListWhere(CasesListFilters{FilterAgenteInactivo: "si"})
+	if !strings.Contains(where, caseInactiveFollowUpAgentPredicate) || strings.Contains(where, "vc.agent_id IS NULL") {
+		t.Fatalf("agente inactivo debe exigir solo el rol ro inactivo:\n%s", where)
+	}
+
+	where, _ = buildCasesListWhere(CasesListFilters{FilterSinAsignar: "si", FilterAgenteInactivo: "si"})
+	if !strings.Contains(where, agentReportUnassignedPredicate) {
+		t.Fatalf("los dos filtros juntos deben unirse con OR:\n%s", where)
+	}
+
+	where, _ = buildCasesListWhere(CasesListFilters{})
+	if strings.Contains(where, "vc.agent_id IS NULL") || strings.Contains(where, "general_user_status <> 'e'") {
+		t.Fatalf("sin filtro no debe acotar la asignación:\n%s", where)
+	}
+
+	where, _ = buildCasesListWhere(CasesListFilters{FilterSinAsignar: "no", FilterAgenteInactivo: "no"})
+	if strings.Contains(where, caseWithoutAgentPredicate) || strings.Contains(where, caseInactiveFollowUpAgentPredicate) {
+		t.Fatalf("otro valor no debe aplicar el predicado:\n%s", where)
+	}
+}

@@ -42,11 +42,10 @@ PASO 2 — Catálogo
 
 PASO 3 — Resultado
 
-  Tres botones, un valor cada uno (M-01):
+  Dos botones, un valor cada uno (M-01):
 
     aprobado_para_caracterizacion_me
     devuelto_para_ajuste
-    devuelto_para_acompanamiento
 
   "Guardar revisión" se habilita con profesional, concepto con texto
   después de trim, y un resultado.

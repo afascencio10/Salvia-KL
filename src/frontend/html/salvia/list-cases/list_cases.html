@@ -28,7 +28,7 @@
         <casos-component
             ref="casosComponent"
             :default-filter="casosDefaultFilter"
-            :available-filters="casosAvailableFilters"
+            :available-filters="casosFilters"
             :columns="casosColumns"
             :buttons="casosButtons"
             :page-size="200"
@@ -135,6 +135,39 @@
             };
         },
         computed: {
+            casosFilters: function() {
+                if (this.currentRole !== 'sv') {
+                    return this.casosAvailableFilters;
+                }
+                var filters = this.casosAvailableFilters.slice();
+                var extra = [
+                    {
+                        key: 'sin_asignar',
+                        type: 'dropdown',
+                        label: 'Casos sin asignar',
+                        options: [{ value: 'si', label: 'Sin agente' }],
+                    },
+                    {
+                        key: 'agente_inactivo',
+                        type: 'dropdown',
+                        label: 'Agente inactivo',
+                        options: [{ value: 'si', label: 'Inactivo' }],
+                    },
+                ];
+                var index = -1;
+                for (var i = 0; i < filters.length; i++) {
+                    if (filters[i].key === 'fecha_ultimo_seguimiento') {
+                        index = i;
+                        break;
+                    }
+                }
+                if (index < 0) {
+                    filters = filters.concat(extra);
+                } else {
+                    filters.splice.apply(filters, [index + 1, 0].concat(extra));
+                }
+                return filters;
+            },
             canReasignarCasos: function() {
                 return this.currentRole === 'sv';
             },

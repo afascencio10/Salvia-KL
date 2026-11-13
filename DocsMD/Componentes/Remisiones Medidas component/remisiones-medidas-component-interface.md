@@ -243,23 +243,22 @@ Una fila tiene como máximo un botón. La regla está en `accionDe` y queda part
 
 ## Modal Reasignar remisiones
 
-Título "Reasignar remisiones". Texto con la cantidad seleccionada. Select "Agente de Medidas" cargado con `GET .../agentes`. "Reasignar" queda deshabilitado hasta elegir un agente. Cancelar, o confirmar (E-10).
+Título "Reasignar remisiones". Texto con la cantidad seleccionada. El cuerpo hace scroll. Por cada remisión seleccionada, en solo lectura: nombre del caso, medidas, motivo y concepto técnico (texto, resultado, profesional y fecha). Sin motivo se lee "Sin motivo". Sin revisión, "Sin concepto técnico." Debajo, un textarea opcional "Recomendación o comentario". El select "Agente de Medidas" es uno solo y se carga con `GET .../agentes`. "Reasignar" queda deshabilitado hasta elegir un agente. El comentario no lo bloquea. Cancelar, o confirmar (E-10).
 
-Abrirlo desde la barra usa la selección que ya había. "Asignar agente" no abre este modal.
+Abrirlo desde la barra usa la selección que ya había. "Asignar agente" no abre este modal: abre la tarea `asignar_agente_medidas`, que muestra el mismo contexto de una sola remisión.
 
 ---
 
 ## Modal Revisión Equipo Técnico
 
-Muestra el nombre y el `i_code` del caso. Select de profesional (`GET .../profesionales-revision`), textarea de concepto y tres resultados:
+Muestra el nombre y el `i_code` del caso. Select de profesional (`GET .../profesionales-revision`), textarea de concepto y dos resultados:
 
 | Valor que viaja | Label |
 |---|---|
 | `aprobado_para_caracterizacion_me` | Aprobado para caracterización ME |
 | `devuelto_para_ajuste` | Devuelto para ajuste |
-| `devuelto_para_acompanamiento` | Devuelto para acompañamiento |
 
-"Guardar revisión" se habilita con profesional, concepto con texto y un resultado. Al guardar, el estado de la remisión pasa a `por_asignar`, `devuelta_para_justificacion` o `devuelta_a_seguimiento`, en ese mismo orden.
+"Guardar revisión" se habilita con profesional, concepto con texto y un resultado. Al guardar, el estado de la remisión pasa a `por_asignar` o `devuelta_para_justificacion`, en ese mismo orden. `devuelto_para_acompanamiento` ya no se ofrece. Las remisiones que ya quedaron en `devuelta_a_seguimiento` siguen viéndose con esa etiqueta.
 
 ---
 
