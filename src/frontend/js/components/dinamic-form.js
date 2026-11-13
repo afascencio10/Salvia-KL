@@ -408,6 +408,12 @@
         .df-bool-btn:disabled:not(.df-selected) {
             background: #f9fafb; border-color: #e5e7eb; color: #9ca3af;
         }
+        .df-readonly-value {
+            padding: 9px 12px; border-radius: 8px;
+            background: #f3f4f6; border: 1px solid #e5e7eb;
+            color: #374151; font-size: 14px; line-height: 1.4;
+            white-space: pre-wrap; overflow-wrap: anywhere;
+        }
         .df-readonly-badge {
             display: inline-flex; align-items: center; gap: 4px;
             font-size: 11px; font-weight: 600; color: #9ca3af;
@@ -1111,6 +1117,11 @@ app.component('dinamic-form', {
         submissionId: { type: String,  required: false, default: null },
         canEdit:      { type: Boolean, required: false, default: true },
         formState:    { type: Object,  required: false, default: () => ({}) },
+        // Opt-in: ids de preguntas directas que se muestran como dato de solo
+        // lectura (texto, sin control editable) mientras tengan valor. Por defecto
+        // vacío: los demás formularios no cambian. El valor sigue en localAnswers,
+        // así que se guarda y cuenta para la validación de obligatorios.
+        readonlyQuestionIds: { type: Array, required: false, default: () => [] },
     },
     watch: {
         formState: {
@@ -1225,6 +1236,27 @@ app.component('dinamic-form', {
         },
         resolveQuestionOptions(question, formState, entryIndex) {
             return resolveQuestionOptions(question, formState, entryIndex);
+        },
+        // Texto a mostrar para una pregunta de solo lectura, o null si no aplica
+        // (no está en readonlyQuestionIds, no tiene valor, o el valor no se puede
+        // mostrar porque ya no está en sus opciones: en ese caso la pregunta se
+        // renderiza editable para que se pueda corregir).
+        readonlyDisplay(question) {
+            if (!this.readonlyQuestionIds.length || !this.readonlyQuestionIds.includes(question.id)) return null;
+            const value = this.getLocalAnswer(question.id);
+            if (value === '') return null;
+            const type = question.questionTypeId;
+            if (type === 'boolean') return value === 'true' ? 'Sí' : (value === 'false' ? 'No' : value);
+            if (type === 'dropdown' || type === 'single' || type === 'multiple') {
+                const opts = resolveQuestionOptions(question, this.formState);
+                // Sin lista cargada no se puede resolver la etiqueta: se muestra el valor.
+                if (opts.length === 0) return value;
+                const labelOf = (v) => { const o = opts.find(x => x.value === v); return o ? o.label : null; };
+                const parts = (type === 'multiple' ? value.split(',').map(v => v.trim()).filter(Boolean) : [value]);
+                const labels = parts.map(labelOf);
+                return labels.some(l => l === null) ? null : labels.join(', ');
+            }
+            return value;
         },
 
         /* ── Sidebar ── */
@@ -2564,8 +2596,11 @@ app.component('dinamic-form', {
                         <span v-if="item.question.required" class="df-required">*</span>
                     </label>
 
+                    <!-- solo lectura (opt-in por readonlyQuestionIds): dato visible, sin control -->
+                    <div v-if="readonlyDisplay(item.question) !== null" class="df-readonly-value">\${ readonlyDisplay(item.question) }</div>
+
                     <!-- single -->
-                    <div v-if="item.question.questionTypeId === 'single'" class="df-btn-group">
+                    <div v-else-if="item.question.questionTypeId === 'single'" class="df-btn-group">
                         <button v-for="opt in resolveQuestionOptions(item.question, formState)" :key="opt.id"
                             type="button" class="df-opt-btn"
                             :class="{ 'df-selected': getLocalAnswer(item.question.id) === opt.value }"

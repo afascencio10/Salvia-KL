@@ -1972,6 +1972,12 @@ func (s *formService) SaveSection(ctx context.Context, input SaveSectionInput) (
 	if err != nil {
 		return nil, fmt.Errorf("saveSection: leer directAnswers: %w", err)
 	}
+	// Solo Entrevista de Caracterización: los datos precargados desde SALVIA son de
+	// solo lectura; si el cliente manda otro valor se conserva el precargado.
+	// Los demás formularios no pasan por aquí.
+	if input.FormID == caracterizacionFormID {
+		input.DirectAnswers = conservarPrecargadasSoloLectura(existingDirect, input.DirectAnswers)
+	}
 	byQuestion := map[string][]models.Answer{}
 	for _, a := range existingDirect {
 		byQuestion[a.QuestionID] = append(byQuestion[a.QuestionID], a)

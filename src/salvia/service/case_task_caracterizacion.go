@@ -41,6 +41,9 @@ type CaracterizacionInit struct {
 	Reused       bool     `json:"reused"`
 	Prefilled    int      `json:"prefilled"`
 	Omitted      []string `json:"omitted"`
+	// ReadonlyQuestionIDs son las preguntas precargadas desde SALVIA que el
+	// formulario debe mostrar en solo lectura (las demás quedan editables).
+	ReadonlyQuestionIDs []string `json:"readonlyQuestionIds"`
 }
 
 // submissionIDDeFormData extrae la llave submissionId de un form_data JSON.
@@ -104,7 +107,7 @@ func (s *caseTaskService) InitCaracterizacion(ctx context.Context, taskID, userI
 				log.Printf("[InitCaracterizacion] WARN: no se pudo escribir characterization_submission_id: %v", err)
 			}
 		}
-		return &CaracterizacionInit{SubmissionID: sid, FormID: caracterizacionFormID, Reused: true, Omitted: []string{}}, nil
+		return &CaracterizacionInit{SubmissionID: sid, FormID: caracterizacionFormID, Reused: true, Omitted: []string{}, ReadonlyQuestionIDs: idsSoloLecturaCaracterizacion(ctx, s.db, sid)}, nil
 	}
 
 	// Lecturas fuera de la transacción: un SELECT fallido dentro de una
@@ -148,7 +151,7 @@ func (s *caseTaskService) InitCaracterizacion(ctx context.Context, taskID, userI
 					return fmt.Errorf("InitCaracterizacion: enlazar el submission a la remisión: %w", err)
 				}
 			}
-			result = CaracterizacionInit{SubmissionID: sid, FormID: caracterizacionFormID, Reused: true, Omitted: []string{}}
+			result = CaracterizacionInit{SubmissionID: sid, FormID: caracterizacionFormID, Reused: true, Omitted: []string{}, ReadonlyQuestionIDs: idsSoloLecturaCaracterizacion(ctx, s.db, sid)}
 			return nil
 		}
 
@@ -157,11 +160,16 @@ func (s *caseTaskService) InitCaracterizacion(ctx context.Context, taskID, userI
 			return fmt.Errorf("InitCaracterizacion: crear el submission: %w", err)
 		}
 		// Answers en el orden de la tabla de reglas (determinista).
+		// Cada answer precargada lleva la marca de solo lectura (ver
+		// caracterizacion_solo_lectura.go).
 		answers := make([]models.Answer, 0, len(respuestas))
+		readonlyIDs := make([]string, 0, len(respuestas))
 		for _, rule := range caracterizacionPrefillRules {
 			qID := caracterizacionQuestionPrefix + rule.Dest
 			if v, ok := respuestas[qID]; ok {
-				answers = append(answers, models.Answer{FormSubmissionID: sub.ID, QuestionID: qID, Value: v})
+				marca := marcaPrecargaSoloLectura
+				answers = append(answers, models.Answer{FormSubmissionID: sub.ID, QuestionID: qID, Value: v, QuestionSnapshot: &marca})
+				readonlyIDs = append(readonlyIDs, qID)
 			}
 		}
 		if len(answers) > 0 {
@@ -190,7 +198,9 @@ func (s *caseTaskService) InitCaracterizacion(ctx context.Context, taskID, userI
 		for _, o := range omitidas {
 			omitted = append(omitted, o.Label+": "+o.Motivo)
 		}
-		result = CaracterizacionInit{SubmissionID: sub.ID, FormID: caracterizacionFormID, Prefilled: len(answers), Omitted: omitted}
+		// Evidencia para diagnosticar precargas vacías: qué se precargó y qué se omitió (y por qué).
+		log.Printf("[InitCaracterizacion] caso=%s submission=%s precargadas=%d omitidas=%v", task.CaseID, sub.ID, len(answers), omitted)
+		result = CaracterizacionInit{SubmissionID: sub.ID, FormID: caracterizacionFormID, Prefilled: len(answers), Omitted: omitted, ReadonlyQuestionIDs: readonlyIDs}
 		return nil
 	}); err != nil {
 		return nil, err

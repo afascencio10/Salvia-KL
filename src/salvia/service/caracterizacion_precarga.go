@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,8 +19,9 @@ import (
 //
 // Al abrir la entrevista, el submission del formulario dinámico
 // (constants.FormIDCaracterizacion) se siembra con answers copiadas del
-// formulario de Registro de Caso del caso. Todo es editable: son answers
-// normales de un form_submission.
+// formulario de Registro de Caso del caso. Son answers normales de un
+// form_submission, marcadas como solo lectura (caracterizacion_solo_lectura.go);
+// las preguntas sin dato en SALVIA no se precargan y quedan editables.
 //
 // La tabla caracterizacionPrefillRules es la única fuente de verdad del mapeo
 // origen -> destino. Para ajustar la precarga basta con editar esa tabla.
@@ -80,6 +82,17 @@ const (
 	kindDependentsBool
 	// kindDependentsWho copia el primer i_code origen cuyo código != TargetCode.
 	kindDependentsWho
+	// kindDepartment copia un department_id que exista en security.department.
+	kindDepartment
+	// kindCity copia un city_id que exista en security.city (si el origen trae
+	// un city_i_code, lo convierte a city_id, que es el value de las opciones).
+	kindCity
+)
+
+// Prefijo (sin el sufijo) de las preguntas Departamento/Ciudad destino.
+const (
+	caracterizacionDestDepartamento = "000000000111"
+	caracterizacionDestCiudad       = "000000000112"
 )
 
 // caracterizacionPrefillRule describe una fila de la tabla de equivalencias.
@@ -105,8 +118,8 @@ var caracterizacionPrefillRules = []caracterizacionPrefillRule{
 	{Dest: "000000000106", Label: "I.6 Edad (calculada)", Source: "S6Q1", Kind: kindAge},
 	{Dest: "000000000109", Label: "I.9 Dirección", Source: "S1Q11", Kind: kindCopy},
 	{Dest: "000000000110", Label: "I.10 Zona", Source: "S1Q7", Kind: kindEnum},
-	{Dest: "000000000111", Label: "I.11 Departamento", Source: "S1Q8", Kind: kindCopy},
-	{Dest: "000000000112", Label: "I.12 Ciudad", Source: "S1Q9", Kind: kindCopy},
+	{Dest: caracterizacionDestDepartamento, Label: "I.11 Departamento", Source: "S1Q8", Kind: kindDepartment},
+	{Dest: caracterizacionDestCiudad, Label: "I.12 Ciudad", Source: "S1Q9", Kind: kindCity},
 	{Dest: "000000000114", Label: "I.14 Teléfono", Source: "S1Q4", Kind: kindNumber},
 	{Dest: "000000000115", Label: "I.15 Contacto de apoyo", Source: "S2Q1", Kind: kindCopy},
 	{Dest: "000000000116", Label: "I.16 Teléfono del contacto", Source: "S2Q2", Kind: kindNumber},
@@ -143,6 +156,13 @@ type caracterizacionCatalogos struct {
 	Preguntas map[string]caracterizacionPregunta // por question_id destino completo
 	// Enums[categoria][i_code] = code
 	Enums map[string]map[string]string
+	// Departamentos: department_id (texto) existentes. nil = no se cargó el
+	// catálogo; en ese caso Departamento se copia sin validar.
+	Departamentos map[string]struct{}
+	// Ciudades[city_id] = department_id. nil = no se cargó (Ciudad se copia sin validar).
+	Ciudades map[string]string
+	// CiudadesPorICode[city_i_code] = city_id.
+	CiudadesPorICode map[string]string
 }
 
 // caracterizacionOmitida describe una regla que no se pudo precargar.
@@ -253,6 +273,25 @@ func validarValorPrecarga(rule caracterizacionPrefillRule, rc map[string]string,
 			return "", false, "valor no existe entre las opciones de la pregunta destino"
 		}
 		return raw, true, ""
+	case kindDepartment:
+		if cat.Departamentos == nil {
+			return raw, true, ""
+		}
+		if _, found := cat.Departamentos[raw]; !found {
+			return "", false, "el valor no es un department_id existente (" + raw + ")"
+		}
+		return raw, true, ""
+	case kindCity:
+		if cat.Ciudades == nil {
+			return raw, true, ""
+		}
+		if _, found := cat.Ciudades[raw]; found {
+			return raw, true, ""
+		}
+		if id, found := cat.CiudadesPorICode[raw]; found {
+			return id, true, ""
+		}
+		return "", false, "el valor no es un city_id ni un city_i_code existente (" + raw + ")"
 	case kindEnum:
 		if preg.EnumCategory == "" || !cat.enumValido(preg.EnumCategory, raw) {
 			return "", false, "valor no pertenece a la categoría de enum destino"
@@ -345,6 +384,25 @@ func construirPrecargaCaracterizacion(rc map[string]string, cat *caracterizacion
 		}
 		respuestas[caracterizacionQuestionPrefix+rule.Dest] = valor
 	}
+
+	// Coherencia Departamento/Ciudad: la ciudad debe pertenecer al departamento.
+	// Si falta el departamento se toma el de la ciudad; si no coinciden se omite
+	// la ciudad (queda editable) para no mostrar en solo lectura un dato incoherente.
+	if cat.Ciudades != nil {
+		depKey := caracterizacionQuestionPrefix + caracterizacionDestDepartamento
+		cityKey := caracterizacionQuestionPrefix + caracterizacionDestCiudad
+		if city, ok := respuestas[cityKey]; ok {
+			deptCiudad := cat.Ciudades[city]
+			if dep, hayDep := respuestas[depKey]; !hayDep {
+				if deptCiudad != "" {
+					respuestas[depKey] = deptCiudad
+				}
+			} else if deptCiudad != "" && deptCiudad != dep {
+				delete(respuestas, cityKey)
+				omitidas = append(omitidas, caracterizacionOmitida{Label: "I.12 Ciudad", Motivo: "la ciudad no pertenece al departamento del Registro de Caso"})
+			}
+		}
+	}
 	return respuestas, omitidas
 }
 
@@ -420,6 +478,42 @@ func cargarCatalogosPrecarga(ctx context.Context, db *gorm.DB) (*caracterizacion
 		}
 		m[e.ICode] = e.Code
 	}
+
+	// Departamentos y ciudades (para validar Departamento/Ciudad). Si la lectura
+	// falla se deja el catálogo en nil: esas dos reglas copian sin validar.
+	type depRow struct {
+		ID string `gorm:"column:id"`
+	}
+	var deps []depRow
+	if err := db.WithContext(ctx).Raw(`SELECT department_id::text AS id FROM security.department`).Scan(&deps).Error; err != nil {
+		log.Printf("[precarga] WARN: no se pudo leer security.department: %v", err)
+	} else {
+		cat.Departamentos = make(map[string]struct{}, len(deps))
+		for _, d := range deps {
+			cat.Departamentos[d.ID] = struct{}{}
+		}
+	}
+	type cityRow struct {
+		ID     string `gorm:"column:id"`
+		ICode  string `gorm:"column:icode"`
+		DeptID string `gorm:"column:dept_id"`
+	}
+	var cities []cityRow
+	if err := db.WithContext(ctx).Raw(`
+		SELECT city_id::text AS id, COALESCE(city_i_code::text, '') AS icode, COALESCE(department_id::text, '') AS dept_id
+		  FROM security.city
+	`).Scan(&cities).Error; err != nil {
+		log.Printf("[precarga] WARN: no se pudo leer security.city: %v", err)
+	} else {
+		cat.Ciudades = make(map[string]string, len(cities))
+		cat.CiudadesPorICode = make(map[string]string, len(cities))
+		for _, c := range cities {
+			cat.Ciudades[c.ID] = c.DeptID
+			if c.ICode != "" {
+				cat.CiudadesPorICode[c.ICode] = c.ID
+			}
+		}
+	}
 	return cat, nil
 }
 
@@ -458,18 +552,30 @@ func respuestasRegistroCaso(ctx context.Context, db *gorm.DB, caseID string) (ma
 			Value         string
 		}
 		var rows []row
-		// Misma consulta que BuildAnswersByFieldKey (victim_case_form_repository.go).
+		// Como BuildAnswersByFieldKey (victim_case_form_repository.go) pero SIN las
+		// answers borradas (soft delete) ni las de repeaters, y en orden de creación:
+		// answer.deleted_at existe y una pregunta puede tener duplicados borrados que,
+		// al leerse, pisaban el valor vigente de forma no determinista (p. ej. dejando
+		// Zona o Ciudad vacías).
 		if err := db.WithContext(ctx).Raw(`
 			SELECT fs."order" AS section_order, q."order" AS question_order, a.value AS value
 			FROM salvia.answer a
 			JOIN salvia.question q ON q.id = a.question_id
 			JOIN salvia.form_section fs ON fs.id::varchar = q.form_section_id::varchar
 			WHERE a.form_submission_id = ? AND q.form_id = ?
+			  AND a.deleted_at IS NULL
+			  AND a.repeater_entry_id IS NULL
+			ORDER BY a.created_at, a.id
 		`, vc.SubmissionID, RegistroCasoFormID).Scan(&rows).Error; err != nil {
 			return out, fmt.Errorf("precarga: leer respuestas del Registro de Caso: %w", err)
 		}
 		for _, r := range rows {
-			out[repository.FieldKey(r.SectionOrder, r.QuestionOrder)] = r.Value
+			key := repository.FieldKey(r.SectionOrder, r.QuestionOrder)
+			// Un valor vacío posterior no pisa uno ya cargado.
+			if strings.TrimSpace(r.Value) == "" && strings.TrimSpace(out[key]) != "" {
+				continue
+			}
+			out[key] = r.Value
 		}
 		return out, nil
 	}

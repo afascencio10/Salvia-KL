@@ -602,6 +602,9 @@ app.component('case-task-modal', {
             // solo se monta con submissionId y con el formState ya cargado.
             caracterizacionFormStateListo: false,
             caracterizacionSubmissionId: '',
+            // Preguntas precargadas desde SALVIA (Registro de Caso) que el formulario
+            // muestra en solo lectura; las demás quedan editables.
+            caracterizacionReadonlyIds: [],
             caracterizacionInitEstado: '',   // '' | 'cargando' | 'listo' | 'error'
             caracterizacionInitError: '',
             // true cuando el <dinamic-form> emitió form-completed (todas las secciones
@@ -1361,6 +1364,10 @@ app.component('case-task-modal', {
                 if (!res.ok || !body.submissionId) {
                     throw new Error(body.error || ('Error ' + res.status));
                 }
+                this.caracterizacionReadonlyIds = Array.isArray(body.readonlyQuestionIds) ? body.readonlyQuestionIds : [];
+                if (Array.isArray(body.omitted) && body.omitted.length) {
+                    console.info('[CTM] campos sin precargar (quedan editables):', body.omitted);
+                }
                 this.caracterizacionSubmissionId = body.submissionId;
                 this.caracterizacionInitEstado = 'listo';
                 if (body.reused) {
@@ -1481,6 +1488,7 @@ app.component('case-task-modal', {
                     // Cada apertura reinicia el estado del submission (el backend lo
                     // reutiliza si la tarea ya lo tiene enlazado).
                     this.caracterizacionSubmissionId = '';
+                    this.caracterizacionReadonlyIds = [];
                     this.caracterizacionInitEstado = '';
                     this.caracterizacionInitError = '';
                     this.caracterizacionFormCompleto = false;
@@ -3361,6 +3369,7 @@ app.component('case-task-modal', {
                         :form-id="caracterizacionFormId"
                         :submission-id="caracterizacionSubmissionId"
                         :form-state="caracterizacionFormState"
+                        :readonly-question-ids="caracterizacionReadonlyIds"
                         @form-completed="onCaracterizacionFormCompleted"
                         @answers-updated="onCaracterizacionAnswersUpdated"></dinamic-form>
                     <p v-if="!caracterizacionFormCompleto" class="ctm-hint">Completa y guarda todas las secciones del formulario para habilitar "Guardar entrevista".</p>
