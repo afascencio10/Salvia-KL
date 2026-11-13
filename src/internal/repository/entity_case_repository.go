@@ -334,6 +334,7 @@ SELECT
     COALESCE(eb_city.city_name, '') AS entity_city_name,
     COALESCE(eb_dept.department_name, '') AS entity_dept_name,
     ec.objetivo                     AS objetivo,
+    ec.solicitud                    AS solicitud,
     ec.last_action                  AS last_action,
     (SELECT COUNT(*) FROM salvia.entity_letter el
        WHERE el.case_id = ec.case_id AND el.entity_branch_id = ec.entity_branch_id AND el.deleted_at IS NULL

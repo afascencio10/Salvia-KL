@@ -169,6 +169,24 @@
     overflow: hidden;
 }
 
+/* Objetivo y solicitud escritos por el agente. */
+.mai-solicitud {
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    background: #f9fafb;
+    border-left: 3px solid #5106A7;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    color: #374151;
+    line-height: 1.45;
+    white-space: pre-line;
+}
+
+.mai-solicitud p { margin: 0 0 4px; }
+.mai-solicitud p:last-child { margin-bottom: 0; }
+
+.mai-checklist-marcar { margin-left: auto; font-size: 0.75rem; font-weight: 600; flex-shrink: 0; }
+
 .mai-estado {
     display: inline-block;
     margin: 2px 0 6px;

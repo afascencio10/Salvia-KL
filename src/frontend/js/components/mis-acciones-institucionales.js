@@ -274,6 +274,18 @@
                 };
             },
 
+            // Marcar desde el checklist abre el mismo modal que "Completar", con los
+            // datos de la acción elegida y el caso de la tarjeta.
+            marcarAccion: function (item, accion) {
+                this.abrirModalCompletar({
+                    entityCaseId: item.entityCaseId,
+                    entityObligationId: accion.entityObligationId,
+                    label: accion.label,
+                    caseId: item.caseId,
+                    victimFullName: item.victimFullName
+                });
+            },
+
             cerrarModal: function () {
                 if (this.isSaving) return;
                 this.modal = { visible: false, item: null, radicado: '', ampliacion: '', estado: '' };

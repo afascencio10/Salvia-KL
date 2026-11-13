@@ -177,6 +177,7 @@ type EntityCaseDetailRow struct {
 	EntityCityName   string  `gorm:"column:entity_city_name"    json:"entityCityName"`
 	EntityDeptName   string  `gorm:"column:entity_dept_name"    json:"entityDeptName"`
 	Objetivo         *string `gorm:"column:objetivo"            json:"objetivo,omitempty"`
+	Solicitud        *string `gorm:"column:solicitud"           json:"solicitud,omitempty"`
 	LastAction       *string `gorm:"column:last_action"         json:"lastAction,omitempty"`
 	OficiosCount     int64   `gorm:"column:oficios_count"       json:"oficiosCount"`
 	BarrerasCount    int64   `gorm:"column:barreras_count"      json:"barrerasCount"`
