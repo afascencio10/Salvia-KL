@@ -72,6 +72,8 @@ type DirectoryResponse struct {
 	Active       bool     `json:"active"`
 	CreationDate string   `json:"creationDate,omitempty"`
 	UpdateDate   string   `json:"updateDate,omitempty"`
+	// Missing lista los datos que le faltan al registro, con las mismas claves del filtro.
+	Missing []string `json:"missing,omitempty"`
 }
 
 type DirectoryListFilters struct {
@@ -82,6 +84,9 @@ type DirectoryListFilters struct {
 	DepartmentID *uint64
 	NameQuery    string
 	IncludeInactive bool
+	// Missing filtra a los registros a los que les falta alguno de estos datos:
+	// phone, email, hours, geo, sector, o "any" para los de contacto.
+	Missing []string
 }
 
 type DirectoryListResponse struct {
@@ -362,6 +367,11 @@ func (s *directoryService) List(ctx context.Context, filters DirectoryListFilter
 		return nil, ErrDirectorySectorType
 	}
 
+	missing, errMissing := models.NormalizeDirectoryMissing(filters.Missing)
+	if errMissing != nil {
+		return nil, fmt.Errorf("%w: %v", ErrDirectoryInvalidInput, errMissing)
+	}
+
 	cityICode := strings.TrimSpace(filters.CityICode)
 	cityName := strings.TrimSpace(filters.CityName)
 	resolvedCityName := ""
@@ -389,6 +399,7 @@ func (s *directoryService) List(ctx context.Context, filters DirectoryListFilter
 		DepartmentID:    filters.DepartmentID,
 		NameQuery:       filters.NameQuery,
 		IncludeInactive: filters.IncludeInactive,
+		Missing:         missing,
 	}
 
 	items, total, err := s.dirRepo.FindByFilters(ctx, repoFilters, page, limit)
@@ -573,6 +584,7 @@ func toDirectoryResponse(dir models.Directory, cityName string) DirectoryRespons
 		Active:       dir.Active,
 		CreationDate: dir.CreationDate.UTC().Format("2006-01-02T15:04:05Z"),
 		UpdateDate:   dir.UpdateDate.UTC().Format("2006-01-02T15:04:05Z"),
+		Missing:      dir.MissingFields(),
 	}
 	if dir.Sector != nil {
 		resp.SectorLabel = models.DirectorySectorLabels[*dir.Sector]

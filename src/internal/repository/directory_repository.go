@@ -16,6 +16,8 @@ type DirectoryFilters struct {
 	DepartmentID *uint64
 	NameQuery    string
 	IncludeInactive bool
+	// Missing son las claves de datos que le faltan al registro (models.DirectoryMissingSQL).
+	Missing []string
 }
 
 type DirectoryRepository interface {
@@ -65,6 +67,13 @@ func (r *directoryRepository) FindByFilters(ctx context.Context, f DirectoryFilt
 	}
 	if q := strings.TrimSpace(f.NameQuery); q != "" {
 		query = query.Where("name ILIKE ?", "%"+q+"%")
+	}
+	if len(f.Missing) > 0 {
+		cond, err := models.DirectoryMissingSQL(f.Missing)
+		if err != nil {
+			return nil, 0, err
+		}
+		query = query.Where(cond)
 	}
 
 	var total int64

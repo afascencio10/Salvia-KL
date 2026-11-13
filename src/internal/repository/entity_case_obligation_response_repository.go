@@ -23,6 +23,10 @@ type EntityObligationRow struct {
 	CityName       string `gorm:"column:city_name"        json:"cityName"`
 	RiskLevel      string `gorm:"column:risk_level"       json:"riskLevel"`
 
+	// Lo que el agente escribió al solicitar la gestión a la entidad.
+	Objetivo  *string `gorm:"column:objetivo"  json:"objetivo,omitempty"`
+	Solicitud *string `gorm:"column:solicitud" json:"solicitud,omitempty"`
+
 	// Datos de la acción — columna "Acción Institucional".
 	EntityObligationID string  `gorm:"column:entity_obligation_id" json:"entityObligationId"`
 	Label              string  `gorm:"column:label"                json:"label"`
@@ -206,6 +210,8 @@ SELECT
     COALESCE(case_city.city_id::text, '') AS city_id,
     COALESCE(case_city.city_name, '') AS city_name,
     (` + riskLevelSelect + `)         AS risk_level,
+    ec.objetivo                  AS objetivo,
+    ec.solicitud                 AS solicitud,
     eo.id                        AS entity_obligation_id,
     eo.label                     AS label,
     eo.description               AS description,

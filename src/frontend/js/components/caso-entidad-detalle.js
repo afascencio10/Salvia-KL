@@ -18,6 +18,8 @@
                 toast: { visible: false, message: '', type: 'info' },
                 // Checklist de tareas de la entidad
                 obligaciones: [],
+                // Acciones institucionales con la respuesta de la entidad
+                acciones: [],
                 cargandoObligaciones: false
             };
         },
@@ -100,10 +102,12 @@
                 .then(function (res) { return res.ok ? res.json() : { items: [] }; })
                 .then(function (data) {
                     self.obligaciones = (data && Array.isArray(data.items)) ? data.items : [];
+                    self.acciones = (data && Array.isArray(data.acciones)) ? data.acciones : [];
                     self.cargandoObligaciones = false;
                 })
                 .catch(function () {
                     self.obligaciones = [];
+                    self.acciones = [];
                     self.cargandoObligaciones = false;
                 });
             },
@@ -116,6 +120,12 @@
                 if (l.indexOf('vencido') !== -1) return 'ced-badge-status--vencido';
                 if (l.indexOf('novedad') !== -1) return 'ced-badge-status--novedad';
                 return '';
+            },
+
+            fechaRespuesta: function (iso) {
+                if (!iso) return '';
+                var d = new Date(iso);
+                return isNaN(d) ? '' : d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
             },
 
             showToast: function (message, type) {

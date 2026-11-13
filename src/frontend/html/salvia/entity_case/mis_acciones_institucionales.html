@@ -132,6 +132,12 @@
                             <p class="mai-accion-title">${ item.label }</p>
                             <p v-if="item.description" class="mai-accion-desc">${ item.description }</p>
 
+                            <!-- Lo que el agente pidió a la entidad en este caso -->
+                            <div v-if="item.objetivo || item.solicitud" class="mai-solicitud">
+                                <p v-if="item.objetivo"><b>Objetivo:</b> ${ item.objetivo }</p>
+                                <p v-if="item.solicitud"><b>Solicitud:</b> ${ item.solicitud }</p>
+                            </div>
+
                             <template v-if="item.estado">
                                 <span class="mai-estado">${ estadoLabel(item.estado) }</span>
                                 <p v-if="item.radicado" class="mai-radicado">Radicado: ${ item.radicado }</p>
@@ -158,6 +164,7 @@
                                 >
                                     <span class="mai-checklist-mark" aria-hidden="true">${ accion.completada ? '✓' : '○' }</span>
                                     <span>${ accion.label }</span>
+                                    <button v-if="!accion.completada" type="button" class="ce-link mai-checklist-marcar" @click="marcarAccion(item, accion)">Marcar</button>
                                 </li>
                             </ul>
                             <p v-else class="mai-checklist-empty">Sin acciones registradas para este caso.</p>

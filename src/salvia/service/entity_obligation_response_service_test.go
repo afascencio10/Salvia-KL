@@ -27,6 +27,10 @@ func (f *fakeObligationResponseRepo) FindByCaseID(_ context.Context, caseID stri
 	return f.respuestas, nil
 }
 
+func (f *fakeObligationResponseRepo) FindByEntityCaseIDs(context.Context, []string) ([]models.EntityCaseObligationResponse, error) {
+	return f.respuestas, nil
+}
+
 func (f *fakeObligationResponseRepo) BelongsToEntityBranch(_ context.Context, _ int64, _, _ string) (bool, error) {
 	return f.pertenece, f.perteneceErr
 }

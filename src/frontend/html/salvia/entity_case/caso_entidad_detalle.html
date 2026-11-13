@@ -151,6 +151,12 @@
                 <p v-else class="ced-empty-text">Sin objetivo registrado</p>
             </div>
 
+            <!-- Card: Solicitud a la entidad -->
+            <div class="ced-card" v-if="detail.solicitud">
+                <p class="ced-card-title">Solicitud a la entidad</p>
+                <p class="ced-objetivo-text" style="white-space:pre-line">${ detail.solicitud }</p>
+            </div>
+
             <!-- Card: Checklist entidad -->
             <div class="ced-card">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
@@ -171,8 +177,31 @@
             </div>
         </div>
 
-        <!-- Other tabs: Próximamente -->
-        <div v-if="activeTab !== 'info'" class="ced-proximamente">
+        <!-- Acciones Institucionales: cada acción con la respuesta de la entidad -->
+        <div v-if="activeTab === 'acciones'">
+            <div class="ced-card">
+                <p class="ced-card-title">Acciones institucionales</p>
+                <div v-if="cargandoObligaciones" class="ced-empty-text">Cargando acciones...</div>
+                <p v-else-if="acciones.length === 0" class="ced-empty-text">No hay acciones institucionales asignadas a esta entidad</p>
+                <div v-else style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+                    <div v-for="a in acciones" :key="a.entityObligationId" style="border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px">
+                        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+                            <span style="font-size:.85rem;font-weight:600;color:#374151">${ a.label }</span>
+                            <span v-if="a.estado" style="font-size:.72rem;font-weight:700;color:#5106A7;background:#f5f3ff;border-radius:12px;padding:3px 10px;white-space:nowrap">${ a.estadoLabel || a.estado }</span>
+                            <span v-else style="font-size:.72rem;font-weight:700;color:#92400e;background:#fef3c7;border-radius:12px;padding:3px 10px;white-space:nowrap">Sin respuesta de la entidad</span>
+                        </div>
+                        <template v-if="a.estado">
+                            <div v-if="a.radicado" style="font-size:.8rem;color:#4b5563;margin-top:6px">Radicado: ${ a.radicado }</div>
+                            <div v-if="a.ampliacion" style="font-size:.8rem;color:#4b5563;margin-top:4px;white-space:pre-line">${ a.ampliacion }</div>
+                            <div v-if="a.respondedAt" style="font-size:.73rem;color:#9ca3af;margin-top:4px">Reportado el ${ fechaRespuesta(a.respondedAt) }</div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Otras pestañas: Próximamente -->
+        <div v-if="activeTab !== 'info' && activeTab !== 'acciones'" class="ced-proximamente">
             <i class="fas fa-tools" style="font-size:1.5rem;margin-bottom:8px;display:block"></i>
             Próximamente
         </div>
