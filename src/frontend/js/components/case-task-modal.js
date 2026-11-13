@@ -568,6 +568,9 @@ app.component('case-task-modal', {
             completado:    false,
             saveError:     null,
 
+            // Vista secundaria de solo lectura (revisar_trazabilidad): '' | 'remision' | 'caracterizacion'.
+            vistaLectura:  '',
+
             // Ubicaciones
             departamentos: [],
             allCiudades:   [],
@@ -1201,6 +1204,7 @@ app.component('case-task-modal', {
 
         cancelar() {
             this.visible         = false;
+            this.vistaLectura    = '';
             this.tarea           = null;
             this.form            = {};
             this.saveError       = null;
@@ -3507,6 +3511,11 @@ app.component('case-task-modal', {
                     <span class="ctm-resumen-valor">\${ fila.valor }</span>
                 </div>
             </div>
+            <!-- Consulta de solo lectura: abre una vista por encima del modal sin tocar lo marcado. -->
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+                <button type="button" class="ctm-btn ctm-btn-cancel" @click="vistaLectura = 'remision'">Ver remisión</button>
+                <button type="button" class="ctm-btn ctm-btn-cancel" @click="vistaLectura = 'caracterizacion'">Ver entrevista de caracterización</button>
+            </div>
             <p class="ctm-label" style="margin-bottom:10px">Resultado de la revisión</p>
             <button type="button" class="ctm-resultado" :class="{ 'is-aprobado': form.resultado === 'preaprobado' }" @click="form.resultado = 'preaprobado'">✓ Preaprobado - enviar a Cruz Roja</button>
             <button type="button" class="ctm-resultado" :class="{ 'is-devuelto': form.resultado === 'devuelto' }" @click="form.resultado = 'devuelto'">✕ Devolver a Medidas de Emergencia</button>
@@ -3733,6 +3742,11 @@ app.component('case-task-modal', {
 
 </div>
 </div>
+
+<!-- Vista secundaria de solo lectura (revisar_trazabilidad): se monta fuera del modal
+     para que cerrarla vuelva al formulario con todo lo marcado intacto. -->
+<remision-lectura-modal v-if="visible && vistaLectura && tarea && tarea.type === 'revisar_trazabilidad'"
+    :key="vistaLectura" :referral-id="tarea.emergencyMeasureReferralId || ''" :modo="vistaLectura" @close="vistaLectura = ''"></remision-lectura-modal>
 </div>
     `,
 });

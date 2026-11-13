@@ -70,104 +70,8 @@
 
             <div class="rmd-tabbody">
                 <div v-if="activeTab === 'info'" class="rmd-stack">
-                    <article class="rmd-panel">
-                        <h2>Datos de la remisión</h2>
-                        <div class="rmd-grid">
-                            <div class="rmd-field">
-                                <small>Medidas solicitadas</small>
-                                <div class="rmd-chips" style="margin:0;padding:0;border:0" v-if="remision.measures && remision.measures.length">
-                                    <span v-for="medida in remision.measures" :key="'d'+medida" class="rmd-chip">${ medida }</span>
-                                </div>
-                                <p v-else class="rmd-muted">—</p>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Urgencia</small>
-                                <span class="rmd-badge" :class="claseUrgencia(remision.urgency)">${ remision.urgencyLabel }</span>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Remitido por</small>
-                                <p>${ remision.submittedByName || '—' }</p>
-                                <span v-if="remision.submittedByTeam" class="rmd-sub">${ remision.submittedByTeam }</span>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Fecha de remisión</small>
-                                <p>${ remision.referredAt || '—' }</p>
-                            </div>
-                            <div class="rmd-field rmd-span-2">
-                                <small>Motivo</small>
-                                <p class="rmd-motivo">${ remision.reason || '—' }</p>
-                            </div>
-                            <div v-if="remision.assignmentComment" class="rmd-field rmd-span-2">
-                                <small>Recomendación del coordinador</small>
-                                <p class="rmd-motivo">${ remision.assignmentComment }</p>
-                            </div>
-                            <div v-if="remision.rejectionReason" class="rmd-field rmd-span-2">
-                                <div class="rmd-devolucion">
-                                    <small>Motivo de devolución</small>
-                                    <p>${ remision.rejectionReason }</p>
-                                </div>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Agente asignado</small>
-                                <div v-if="remision.assignedAgent" class="rmd-inline">
-                                    <div class="rmd-avatar rmd-avatar--sm">${ inicial(remision.assignedAgent.nombre) }</div>
-                                    <p>${ remision.assignedAgent.nombre }</p>
-                                </div>
-                                <p v-else class="rmd-muted">Sin asignar</p>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="rmd-panel">
-                        <h2>Situación de la víctima</h2>
-                        <div class="rmd-grid">
-                            <div class="rmd-field">
-                                <small>Agresor activo</small>
-                                <p :class="{ 'rmd-alerta': agresorActivo }">${ agresorActivo ? '⚠ Sí — riesgo inminente' : 'No reportado' }</p>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Hijos menores de edad</small>
-                                <p>${ textoHijos }</p>
-                            </div>
-                            <div class="rmd-field">
-                                <small>Requiere intérprete</small>
-                                <p>${ remision.requiresInterpreter ? 'Sí' : 'No' }</p>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="rmd-panel rmd-carac">
-                        <h2>Entrevista de caracterización</h2>
-                        <p v-if="remision.caracterizacionError" class="rmd-error-inline">${ remision.caracterizacionError }</p>
-                        <p v-else-if="!remision.caracterizacion || !remision.caracterizacion.secciones || !remision.caracterizacion.secciones.length" class="rmd-muted">Sin caracterización registrada</p>
-                        <template v-else>
-                            <section v-for="(seccion, si) in remision.caracterizacion.secciones" :key="'cs' + si" class="rmd-carac-sec">
-                                <h3>${ seccion.nombre }</h3>
-                                <div class="rmd-grid">
-                                    <template v-for="(bloque, bi) in seccion.bloques" :key="'cb' + si + '-' + bi">
-                                        <div v-if="bloque.tipo === 'pregunta'" class="rmd-field" :class="{ 'rmd-span-2': valorLargo(bloque.valor) }">
-                                            <small>${ bloque.etiqueta }</small>
-                                            <p class="rmd-carac-valor">${ bloque.valor }</p>
-                                        </div>
-                                        <div v-else class="rmd-field rmd-span-2">
-                                            <small>${ bloque.etiqueta } (${ bloque.entradas.length })</small>
-                                            <ul class="rmd-carac-lista">
-                                                <li v-for="(entrada, ei) in bloque.entradas" :key="'ce' + si + '-' + bi + '-' + ei">
-                                                    <strong>${ entrada.titulo }</strong>
-                                                    <dl class="rmd-carac-dl">
-                                                        <div v-for="(resp, ri) in entrada.respuestas" :key="'cr' + ri">
-                                                            <dt>${ resp.etiqueta }</dt>
-                                                            <dd>${ resp.valor }</dd>
-                                                        </div>
-                                                    </dl>
-                                                </li>
-                                            </ul>
-                                        </div>
-                                    </template>
-                                </div>
-                            </section>
-                        </template>
-                    </article>
+                    <remision-info-view :remision="remision"></remision-info-view>
+                    <caracterizacion-view :remision="remision"></caracterizacion-view>
 
                     <article v-if="puedeReasignar" class="rmd-panel">
                         <h2>Asignación</h2>
@@ -633,6 +537,7 @@
 <script src="/static/js/components/case-timeline.js"></script>
 <script src="/static/js/components/case-tasks.js"></script>
 <script src="/static/js/components/dinamic-form.js"></script>
+<script src="/static/js/components/remision-info-view.js"></script>
 <script src="/static/js/components/case-task-modal.js"></script>
 <script src="/static/js/components/case-task-history.js"></script>
 <script>
