@@ -294,6 +294,50 @@ WHERE b.deleted_at IS NULL
 ORDER BY b.created_at DESC
 `
 
+// barrierMineSinBarreraSQL lista las articulacion_territorial ToDo SIN barrera
+// asignadas al usuario (solicitudes de mesa técnica del comité). Se muestran en
+// Mis Barreras junto a las barreras normales; no altera barrierMineSQL.
+const barrierMineSinBarreraSQL = `
+SELECT
+    ct.id::text                                     AS id,
+    ct.case_id,
+    ''                                              AS sector,
+    ct.description                                  AS description,
+    ct.status                                       AS status,
+    COALESCE(vc.victim_case_victim_names, '')       AS victim_name,
+    COALESCE(vc.victim_case_victim_last_names, '')  AS victim_last_name,
+    COALESCE(vc.victim_case_victim_doc_number, '')  AS victim_doc_number,
+    COALESCE(vc.victim_case_i_code, '')             AS case_code,
+    COALESCE(
+        (
+            SELECT NULLIF(vf2p.victim_case_form2_victim_phone::text, '')
+            FROM salvia.victim_case_form2 vf2p
+            WHERE vf2p.victim_case_form2_victim_case = vc.victim_case_id
+            LIMIT 1
+        ),
+        (
+            SELECT vcf1.victim_contact_form1_phone::text
+            FROM salvia.victim_contact_form1 vcf1
+            WHERE vcf1.victim_contact_form1_victim_contact = vc.victim_case_victim_contact
+            ORDER BY vcf1.victim_contact_form1_id DESC
+            LIMIT 1
+        ),
+        ''
+    ) AS victim_phone,
+    ct.id::text                                     AS task_id,
+    ct.type                                         AS task_type,
+    ct.description                                  AS task_description
+FROM salvia.case_task ct
+LEFT JOIN salvia.victim_case vc
+    ON vc.victim_case_i_code = ct.case_id
+WHERE ct.deleted_at IS NULL
+  AND ct.barrier_id IS NULL
+  AND ct.type = ?
+  AND ct.status = ?
+  AND ct.assigned_user_id = ?
+ORDER BY ct.created_at DESC
+`
+
 func (r *barrierV2Repository) FindMineWithRelations(ctx context.Context, userTerritoryLinkID string) ([]models.BarrierV2MineItem, error) {
 	items := make([]models.BarrierV2MineItem, 0)
 	err := r.db.WithContext(ctx).Raw(
@@ -305,5 +349,22 @@ func (r *barrierV2Repository) FindMineWithRelations(ctx context.Context, userTer
 		models.BarrierV2StatusOpen,
 		models.BarrierV2StatusEnGestion,
 	).Scan(&items).Error
-	return items, err
+	if err != nil {
+		return items, err
+	}
+
+	// Solicitudes de mesa técnica (articulación sin barrera) del enlace en sesión.
+	solicitudes := make([]models.BarrierV2MineItem, 0)
+	if err := r.db.WithContext(ctx).Raw(
+		barrierMineSinBarreraSQL,
+		models.CaseTaskTypeArticulacionTerritorial,
+		models.CaseTaskStatusToDo,
+		userTerritoryLinkID,
+	).Scan(&solicitudes).Error; err != nil {
+		return items, err
+	}
+	for i := range solicitudes {
+		solicitudes[i].Kind = models.BarrierV2MineKindSolicitudMesaTecnica
+	}
+	return append(solicitudes, items...), nil
 }

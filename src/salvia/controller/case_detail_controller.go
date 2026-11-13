@@ -13,6 +13,7 @@ package controller
 import (
 	"bitsflow/common/utils"
 	internaldb "bitsflow/internal/db"
+	"bitsflow/internal/models"
 	"bitsflow/internal/repository"
 	"bitsflow/salvia/service"
 	"errors"
@@ -105,6 +106,7 @@ func (c *CaseDetailController) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/casos/:id/timeline-events", c.GetTimelineEvents)
 	rg.GET("/reportes/:icode/timeline-events", c.GetReportTimelineEvents)
 	rg.GET("/casos/:id/enlaces", c.GetEnlacesDepartamento)
+	rg.GET("/casos/:id/barreras-activas", c.GetBarrerasActivasCaso)
 	rg.POST("/casos/:id/reasignar", c.ReasignarCaso)
 	rg.POST("/casos/:id/reabrir", c.ReabrirCaso)
 	rg.PUT("/seguimiento/:segId/reasignar", c.ReassignFollowUp)
@@ -414,6 +416,39 @@ func (c *CaseDetailController) GetEnlacesDepartamento(ctx *gin.Context) {
 	}
 	if results == nil {
 		results = []EnlaceResult{}
+	}
+	ctx.JSON(http.StatusOK, results)
+}
+
+// GetBarrerasActivasCaso devuelve las barreras activas (abiertas o en gestión)
+// del caso. Lo usa el selector opcional "¿Sobre qué barrera es?" del modal
+// "Decisiones del Comité" cuando la tarea no tiene barrera y se activa el enlace.
+// GET /api/v1/casos/:id/barreras-activas
+func (c *CaseDetailController) GetBarrerasActivasCaso(ctx *gin.Context) {
+	caseICode := ctx.Param("id")
+	type BarreraResult struct {
+		ID          string `json:"id" gorm:"column:id"`
+		Sector      string `json:"sector" gorm:"column:sector"`
+		Description string `json:"description" gorm:"column:description"`
+		Status      string `json:"status" gorm:"column:status"`
+	}
+	var results []BarreraResult
+	err := c.svc.GetDB().WithContext(ctx.Request.Context()).Raw(`
+		SELECT b.id::text AS id, COALESCE(b.sector, '') AS sector,
+		       COALESCE(b.description, '') AS description, b.status
+		FROM salvia.barrier_v2 b
+		WHERE b.case_id = ?
+		  AND b.deleted_at IS NULL
+		  AND b.status IN (?, ?)
+		ORDER BY b.created_at DESC`,
+		caseICode, models.BarrierV2StatusOpen, models.BarrierV2StatusEnGestion,
+	).Scan(&results).Error
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error al cargar las barreras del caso"})
+		return
+	}
+	if results == nil {
+		results = []BarreraResult{}
 	}
 	ctx.JSON(http.StatusOK, results)
 }

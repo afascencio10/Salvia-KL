@@ -144,7 +144,7 @@
 
                 return {
                     id:               row.id,
-                    barrierId:        row.id,
+                    barrierId:        row.kind === 'solicitud_mesa_tecnica' ? '' : row.id,
                     caseId:           row.caseId || '',
                     victimName:       victimFull,
                     docNumber:        row.victimDocNumber || '—',
@@ -157,7 +157,9 @@
                     entityBranchName: row.entityBranchName || '',
                     taskId:           row.taskId || '',
                     taskTypeLabel:    this.taskTypeLabel(row.taskType),
-                    taskDescription:  row.taskDescription || ''
+                    taskDescription:  row.taskDescription || '',
+                    // Articulación sin barrera (Activar Enlace del comité): row.id es el id de la tarea.
+                    esSolicitudMesaTecnica: row.kind === 'solicitud_mesa_tecnica'
                 };
             },
 
@@ -191,6 +193,7 @@
                 this.$refs.taskModal.openArticulacion({
                     taskId:             barrera.taskId || null,
                     barrierId:          barrera.barrierId,
+                    sinBarrera:         !!barrera.esSolicitudMesaTecnica,
                     caseId:             barrera.caseId,
                     entityBranchId:     barrera.entityBranchId,
                     entityName:         barrera.entityBranchName,

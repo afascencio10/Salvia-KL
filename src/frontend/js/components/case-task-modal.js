@@ -623,6 +623,7 @@ app.component('case-task-modal', {
                 entityBranchId: null,
                 entityName: '',
                 barrierDescription: '',
+                sinBarrera: false,
             },
             mecanismoCtx: {
                 mechanismId: '',
@@ -631,6 +632,7 @@ app.component('case-task-modal', {
             },
 
             // Activar Enlace (comite_caso)
+            barrerasCaso: [],          // barreras activas del caso (selector opcional, tarea sin barrera)
             enlacesDepartamento: [],   // enlaces 'en' del departamento del caso
             cargandoEnlaces: false,
             oeCiudades: [],            // cascada "otra entidad"
@@ -684,6 +686,7 @@ app.component('case-task-modal', {
                 return 'Solicitudes a ' + (this.entityName || this.tarea.entityName || 'la entidad');
             }
             if (this.tarea.type === 'articulacion_territorial') {
+                if (this.articulacionCtx && this.articulacionCtx.sinBarrera) return 'Solicitud de mesa técnica';
                 return 'Gestionar barrera';
             }
             if (this.tarea.type === 'gestion_mecanismo') {
@@ -1161,6 +1164,8 @@ app.component('case-task-modal', {
                 entityBranchId: ctx.entityBranchId || null,
                 entityName: ctx.entityName || '',
                 barrierDescription: ctx.barrierDescription || '',
+                // true = solicitud de mesa técnica sin barrera (se guarda en la tarea, no en barrier_v2).
+                sinBarrera: !!ctx.sinBarrera,
             };
             this.saveError = null;
             this.errorTarea = null;
@@ -1229,6 +1234,7 @@ app.component('case-task-modal', {
                 entityBranchId: null,
                 entityName: '',
                 barrierDescription: '',
+                sinBarrera: false,
             };
             this.mecanismoCtx = {
                 mechanismId: '',
@@ -1606,6 +1612,7 @@ app.component('case-task-modal', {
                         solicitudEnlace:              '',
                         entidadDestino:               '',   // 'misma' | 'otra'
                         enlaceSeleccionado:           '',   // icode del enlace, si hay >1
+                        barrierIdSeleccionada:        '',   // opcional: barrera del caso (solo si la tarea no tiene barrera); '' = Ninguna
                         // Otra entidad (solo si entidadDestino === 'otra')
                         oeDepartamentoId:             '',
                         oeCiudadId:                   '',
@@ -1630,6 +1637,8 @@ app.component('case-task-modal', {
                     };
                     // Cargar enlaces del departamento del caso (para decidir dropdown)
                     this._cargarEnlacesDepartamento();
+                    // Si la tarea no tiene barrera, cargar las del caso para el selector opcional
+                    this._cargarBarrerasCaso();
                     break;
                 case 'Corregir oficio':
                     this.form = {};
@@ -1838,6 +1847,23 @@ app.component('case-task-modal', {
                 console.warn('[CTM] error cargando enlaces del departamento:', e);
             } finally {
                 this.cargandoEnlaces = false;
+            }
+        },
+
+        // Carga las barreras activas del caso para el selector opcional "¿Sobre qué
+        // barrera es?". Solo aplica cuando la tarea de comité NO tiene barrera.
+        async _cargarBarrerasCaso() {
+            this.barrerasCaso = [];
+            const caseId = this.tarea && this.tarea.caseId;
+            if (!caseId || (this.tarea && this.tarea.barrierId)) return;
+            try {
+                const res = await fetch('/api/v1/casos/' + encodeURIComponent(caseId) + '/barreras-activas');
+                if (res.ok) {
+                    const data = await res.json();
+                    this.barrerasCaso = Array.isArray(data) ? data : [];
+                }
+            } catch (e) {
+                console.warn('[CTM] error cargando barreras del caso:', e);
             }
         },
 
@@ -2320,6 +2346,8 @@ app.component('case-task-modal', {
                         entidadDestino:               activó ? f.entidadDestino : null,        // 'misma' | 'otra'
                         enlaceId:                     activó ? (f.enlaceSeleccionado || null) : null,
                         enlaceNombre:                 activó && enlaceObj ? enlaceObj.fullName : null,
+                        // Barrera elegida (opcional): solo si la tarea no tiene barrera; null = "Ninguna"
+                        barrierId:                    activó && !(this.tarea && this.tarea.barrierId) ? (f.barrierIdSeleccionada || null) : null,
                         // Otra entidad (solo si aplica)
                         otraEntidadId:                esOtra ? Number(f.oeEntidadId) : null,
                         otraEntidadNombre:            esOtra ? ((this.oeEntidades.find(e => String(e.id) === String(f.oeEntidadId)) || {}).name || null) : null,
@@ -2840,6 +2868,16 @@ app.component('case-task-modal', {
                         <div style="font-size:13px;color:#374151;padding:6px 0">\${ enlacesDepartamento[0].fullName }</div>
                     </div>
 
+                    <!-- Barrera opcional: solo si la tarea no tiene barrera y el caso tiene barreras -->
+                    <div class="ctm-field" v-if="!tarea.barrierId && barrerasCaso.length > 0">
+                        <label class="ctm-label">¿Sobre qué barrera es? (opcional)</label>
+                        <select class="ctm-select" v-model="form.barrierIdSeleccionada">
+                            <option value="">Ninguna</option>
+                            <option v-for="b in barrerasCaso" :key="b.id" :value="b.id">\${ (b.sector ? b.sector + ' — ' : '') + (b.description || 'Barrera sin descripción') }</option>
+                        </select>
+                        <p class="ctm-hint">Si eliges una barrera, la solicitud llega al enlace como gestión de esa barrera. Con "Ninguna" llega como solicitud de mesa técnica.</p>
+                    </div>
+
                     <label class="ctm-label" style="margin-top:6px">¿A qué entidad debe ir la enlace? <span class="req">*</span></label>
                     <div style="display:flex;gap:10px;margin-top:6px">
                         <button type="button"
@@ -3158,8 +3196,9 @@ app.component('case-task-modal', {
             <div v-if="articulacionSubtitulo" class="ctm-context-box">
                 \${ articulacionSubtitulo }
             </div>
-            <!-- Entidad contactada: solo lectura, precargada con la entidad de la barrera -->
-            <div class="ctm-field">
+            <!-- Entidad contactada: solo lectura, precargada con la entidad de la barrera.
+                 Sin barrera (solicitud de mesa técnica) no hay entidad que mostrar. -->
+            <div v-if="!(articulacionCtx && articulacionCtx.sinBarrera)" class="ctm-field">
                 <label class="ctm-label">Entidad contactada</label>
                 <input class="ctm-input" type="text" readonly disabled
                     :value="(articulacionCtx && articulacionCtx.entityName) || 'Entidad de la barrera'"

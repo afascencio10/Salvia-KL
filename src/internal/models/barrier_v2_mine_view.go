@@ -27,4 +27,14 @@ type BarrierV2MineItem struct {
 	TaskID          string `gorm:"column:task_id"          json:"taskId,omitempty"`
 	TaskType        string `gorm:"column:task_type"        json:"taskType,omitempty"`
 	TaskDescription string `gorm:"column:task_description" json:"taskDescription,omitempty"`
+
+	// Kind distingue el origen del ítem: vacío = barrera normal;
+	// BarrierV2MineKindSolicitudMesaTecnica = articulacion_territorial sin barrera
+	// (Activar Enlace del comité sobre una tarea sin barrera). En ese caso ID es el
+	// id de la tarea, BarrierID no aplica y Description es la solicitud del comité.
+	Kind string `gorm:"-" json:"kind,omitempty"`
 }
+
+// BarrierV2MineKindSolicitudMesaTecnica es el Kind de los ítems de Mis Barreras
+// que provienen de una articulacion_territorial sin barrera.
+const BarrierV2MineKindSolicitudMesaTecnica = "solicitud_mesa_tecnica"

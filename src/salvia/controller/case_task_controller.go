@@ -643,11 +643,17 @@ func (c *CaseTaskController) SaveArticulacionTerritorial(ctx *gin.Context) {
 	}
 
 	var body struct {
-		BarrierID string         `json:"barrierId" binding:"required"`
+		BarrierID string         `json:"barrierId"`
 		TaskID    string         `json:"taskId"`
 		FormData  datatypes.JSON `json:"formData" binding:"required"`
 	}
 	if err := ctx.ShouldBindJSON(&body); err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "campos 'barrierId' y 'formData' requeridos"})
+		return
+	}
+	// barrierId es obligatorio salvo para la solicitud de mesa técnica sin
+	// barrera, que se identifica por su taskId.
+	if strings.TrimSpace(body.BarrierID) == "" && strings.TrimSpace(body.TaskID) == "" {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": "campos 'barrierId' y 'formData' requeridos"})
 		return
 	}
@@ -665,6 +671,8 @@ func (c *CaseTaskController) SaveArticulacionTerritorial(ctx *gin.Context) {
 			ctx.JSON(http.StatusNotFound, gin.H{"error": "tarea no encontrada"})
 		case errors.Is(err, service.ErrArticulacionInvalid):
 			ctx.JSON(http.StatusBadRequest, gin.H{"error": "completa fecha de contacto, compromiso y seguimiento si aplica"})
+		case errors.Is(err, service.ErrArticulacionNotAssigned):
+			ctx.JSON(http.StatusForbidden, gin.H{"error": "esta solicitud no está asignada a tu usuario"})
 		case errors.Is(err, service.ErrArticulacionTaskMismatch):
 			ctx.JSON(http.StatusBadRequest, gin.H{"error": "la tarea no corresponde a esta barrera"})
 		default:

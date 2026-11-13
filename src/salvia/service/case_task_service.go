@@ -139,11 +139,24 @@ var ErrArticulacionInvalid = errors.New("case_task: datos de articulación invá
 // de esa barrera y usuario.
 var ErrArticulacionTaskMismatch = errors.New("case_task: la tarea no corresponde a esta articulación")
 
+// ErrArticulacionNotAssigned indica que la articulación sin barrera no está
+// asignada al usuario que intenta gestionarla.
+var ErrArticulacionNotAssigned = errors.New("case_task: la solicitud no está asignada a este enlace")
+
 // ErrComentarioEquipoTecnicoInvalid indica caseId o texto vacío.
 var ErrComentarioEquipoTecnicoInvalid = errors.New("case_task: comentario del equipo técnico inválido")
 
 // ErrAbrirMesaTecnicaInvalid indica caseId vacío.
 var ErrAbrirMesaTecnicaInvalid = errors.New("case_task: caso inválido para abrir mesa técnica")
+
+// ErrComiteEnlaceRequired indica que se marcó "Activar Enlace" en una tarea de
+// comité sin barrera y no se indicó el Enlace Territorial destino. El mensaje
+// llega tal cual al modal.
+var ErrComiteEnlaceRequired = errors.New("selecciona el Enlace Territorial al que se enviará la solicitud")
+
+// ErrComiteBarrierCaseMismatch indica que la barrera elegida en el comité no
+// pertenece al caso de la tarea.
+var ErrComiteBarrierCaseMismatch = errors.New("la barrera seleccionada no pertenece a este caso")
 
 // CaseTaskServiceDeps agrupa las dependencias necesarias para CaseTaskService.
 type CaseTaskServiceDeps struct {
@@ -2655,6 +2668,17 @@ func (s *caseTaskService) CompleteWithFormData(ctx context.Context, id string, u
 			}
 		}
 
+		// "Activar Enlace" sobre una tarea SIN barrera (p. ej. la creada con el
+		// botón "Remitir a mesa técnica"): valida y crea de forma SÍNCRONA la
+		// articulacion_territorial del enlace antes de marcar Done, para que un
+		// error llegue al modal. Con barrera en la tarea no se toca el flujo actual
+		// (best-effort en sideEffectsComiteCaso).
+		if comiteDecisiones(fd)["activar_enlace"] && (task.BarrierID == nil || *task.BarrierID == "") {
+			if err := s.activarEnlaceSinBarreraTarea(ctx, task, fd); err != nil {
+				return nil, err
+			}
+		}
+
 		// La tarea comite_caso nace en el pool del Equipo Técnico (assigned_user_id
 		// vacío). Al completarla, el integrante 'te' que la gestionó la "reclama":
 		// se registra su icode en assigned_user_id para dejar constancia de quién la
@@ -3167,6 +3191,11 @@ func (s *caseTaskService) SaveArticulacionTerritorial(ctx context.Context, userI
 		return nil, err
 	}
 
+	// Solicitud de mesa técnica SIN barrera: se gestiona sobre la propia tarea.
+	if strings.TrimSpace(barrierID) == "" {
+		return s.saveArticulacionSinBarrera(ctx, userID, taskID, fd)
+	}
+
 	barrier, err := s.barrierRepo.FindByID(ctx, barrierID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -3272,6 +3301,104 @@ func (s *caseTaskService) SaveArticulacionTerritorial(ctx context.Context, userI
 
 	go s.actualizarBarreraEnGestion(context.Background(), barrierID, task.ID)
 
+	return task, nil
+}
+
+// saveArticulacionSinBarrera completa la articulacion_territorial ToDo creada por
+// el comité (Activar Enlace sin barrera). A diferencia del flujo con barrera, la
+// respuesta NO va a barrier_v2: se guarda en la propia tarea (form_data + result,
+// conservando la referencia al comité de origen) y en el timeline del caso.
+// Autorización: solo el enlace asignado a la tarea (AssignedUserID).
+func (s *caseTaskService) saveArticulacionSinBarrera(ctx context.Context, userID, taskID string, fd *articulacionFormPayload) (*models.CaseTask, error) {
+	taskID = strings.TrimSpace(taskID)
+	if taskID == "" {
+		return nil, ErrArticulacionInvalid
+	}
+	task, err := s.repo.FindByID(ctx, taskID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrCaseTaskNotFound
+		}
+		return nil, fmt.Errorf("SaveArticulacionTerritorial: cargar tarea: %w", err)
+	}
+	if task.Type != models.CaseTaskTypeArticulacionTerritorial ||
+		task.Status != models.CaseTaskStatusToDo ||
+		(task.BarrierID != nil && *task.BarrierID != "") {
+		return nil, ErrArticulacionTaskMismatch
+	}
+	if task.AssignedUserID != userID {
+		return nil, ErrArticulacionNotAssigned
+	}
+
+	// Sin barrera no hay entidad que forzar: no se acepta la del cliente.
+	fd.EntityBranchID = nil
+
+	// Conserva lo que dejó el comité (origen y solicitud) junto a la respuesta.
+	merged := map[string]interface{}{}
+	if len(task.FormData) > 0 {
+		_ = json.Unmarshal(task.FormData, &merged)
+	}
+	merged["fechaContacto"] = fd.FechaContacto
+	merged["compromiso"] = fd.Compromiso
+	merged["requiereSeguimiento"] = *fd.RequiereSeguimiento
+	merged["fechaSeguimiento"] = fd.FechaSeguimiento
+	merged["sugerenciasRemision"] = fd.SugerenciasRemision
+	formFixed, err := json.Marshal(merged)
+	if err != nil {
+		return nil, fmt.Errorf("SaveArticulacionTerritorial: serializar formData: %w", err)
+	}
+
+	now := time.Now()
+	if err := s.repo.UpdateFields(ctx, task.ID, map[string]interface{}{
+		"status":       models.CaseTaskStatusDone,
+		"completed_at": now,
+		"result":       fd.Compromiso,
+		"form_data":    datatypes.JSON(formFixed),
+	}); err != nil {
+		return nil, fmt.Errorf("SaveArticulacionTerritorial: completar tarea: %w", err)
+	}
+
+	if *fd.RequiereSeguimiento {
+		seguimientoData, mErr := json.Marshal(map[string]interface{}{
+			"fechaSeguimiento":   fd.FechaSeguimiento,
+			"articulacionTaskId": task.ID,
+		})
+		if mErr == nil {
+			follow := &models.CaseTask{
+				Category:       "Barreras",
+				Type:           models.CaseTaskTypeCompromisoConEnlace,
+				Description:    "Seguimiento al compromiso adquirido",
+				Status:         models.CaseTaskStatusToDo,
+				AssignedUserID: userID,
+				CaseID:         task.CaseID,
+				FormData:       datatypes.JSON(seguimientoData),
+			}
+			if err := s.repo.Create(ctx, follow); err != nil {
+				log.Printf("[CaseTaskService.SaveArticulacionTerritorial] WARN: no se pudo crear compromiso_con_enlace (sin barrera): %v", err)
+			}
+		}
+	}
+
+	event := &models.CaseTimelineEvent{
+		CaseID:      task.CaseID,
+		Category:    models.TimelineCategoryBarreras,
+		Type:        models.TimelineTypeArticulacionTerritorial,
+		EventType:   models.TimelineEventArticulacionTerritorial,
+		Icon:        models.TimelineIconGestionPropia,
+		Color:       models.TimelineColorPurple,
+		Date:        now,
+		EventUserID: userID,
+		TaskID:      task.ID,
+		Description: fd.Compromiso,
+	}
+	if err := s.timelineRepo.Create(ctx, event); err != nil {
+		log.Printf("[CaseTaskService.SaveArticulacionTerritorial] WARN: timeline (sin barrera): %v", err)
+	}
+
+	task.Status = models.CaseTaskStatusDone
+	task.CompletedAt = &now
+	task.Result = &fd.Compromiso
+	task.FormData = datatypes.JSON(formFixed)
 	return task, nil
 }
 
@@ -3715,6 +3842,67 @@ func (s *caseTaskService) createMecanismoFromComite(ctx context.Context, task *m
 	return row, nil
 }
 
+// activarEnlaceSinBarreraTarea atiende la decisión "activar_enlace" cuando la
+// tarea comite_caso NO tiene barrera (p. ej. la creada con "Remitir a mesa
+// técnica"). Se ejecuta de forma SÍNCRONA antes de marcar la tarea Done:
+//   - exige enlaceId (si falta, error al modal y la tarea queda intacta);
+//   - si el comité eligió una barrera del caso (fd["barrierId"]), solo la valida
+//     (existe y es del mismo caso); el UPDATE de barrier_v2 y la creación de la
+//     articulacion_territorial con BarrierID los hace sideEffectsComiteCaso con
+//     EXACTAMENTE el flujo existente;
+//   - si no eligió barrera ("Ninguna"), crea la articulacion_territorial ligada
+//     al CASO, asignada al enlace, sin BarrierID, con la solicitud del comité y
+//     la referencia a la tarea de comité de origen en form_data.
+func (s *caseTaskService) activarEnlaceSinBarreraTarea(ctx context.Context, task *models.CaseTask, fd map[string]interface{}) error {
+	enlaceID, _ := fd["enlaceId"].(string)
+	enlaceID = strings.TrimSpace(enlaceID)
+	if enlaceID == "" {
+		return ErrComiteEnlaceRequired
+	}
+
+	if chosen, _ := fd["barrierId"].(string); strings.TrimSpace(chosen) != "" {
+		barrier, err := s.barrierRepo.FindByID(ctx, strings.TrimSpace(chosen))
+		if err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrBarrierNotFound
+			}
+			return fmt.Errorf("CompleteWithFormData: leer barrera elegida: %w", err)
+		}
+		if barrier.CaseID != task.CaseID {
+			return ErrComiteBarrierCaseMismatch
+		}
+		return nil
+	}
+
+	solicitud, _ := fd["solicitudEnlace"].(string)
+	solicitud = strings.TrimSpace(solicitud)
+	descripcion := "Solicitud de mesa técnica"
+	if solicitud != "" {
+		descripcion = solicitud
+	}
+	origen, err := json.Marshal(map[string]interface{}{
+		"origen":          "comite_caso",
+		"comiteTaskId":    task.ID,
+		"solicitudEnlace": solicitud,
+	})
+	if err != nil {
+		return fmt.Errorf("CompleteWithFormData: serializar solicitud del enlace: %w", err)
+	}
+	artTask := &models.CaseTask{
+		Category:       "Barreras",
+		Type:           models.CaseTaskTypeArticulacionTerritorial,
+		Description:    descripcion,
+		Status:         models.CaseTaskStatusToDo,
+		AssignedUserID: enlaceID,
+		CaseID:         task.CaseID,
+		FormData:       datatypes.JSON(origen),
+	}
+	if err := s.repo.Create(ctx, artTask); err != nil {
+		return fmt.Errorf("CompleteWithFormData: no se pudo crear la tarea del enlace: %w", err)
+	}
+	return nil
+}
+
 // sideEffectsComiteCaso ejecuta los efectos de lado de una tarea comite_caso
 // de forma asíncrona (fire-and-forget). Los errores se loguean pero no abortan.
 // NOTA: la decisión "mecanismo_articulador" NO se procesa aquí: se crea de forma
@@ -3733,15 +3921,26 @@ func (s *caseTaskService) sideEffectsComiteCaso(ctx context.Context, task *model
 			solicitud, _ := fd["solicitudEnlace"].(string)
 			solicitud = strings.TrimSpace(solicitud)
 
+			// Barrera efectiva: la de la tarea (alerta por barreras) o, si la tarea no
+			// tiene, la que el comité eligió en el selector opcional (ya validada como
+			// del mismo caso en CompleteWithFormData). Sin ninguna, la articulación del
+			// enlace ya se creó de forma síncrona (activarEnlaceSinBarreraTarea).
+			effectiveBarrierID := ""
 			if task.BarrierID != nil && *task.BarrierID != "" {
+				effectiveBarrierID = *task.BarrierID
+			} else if chosen, _ := fd["barrierId"].(string); strings.TrimSpace(chosen) != "" {
+				effectiveBarrierID = strings.TrimSpace(chosen)
+			}
+
+			if effectiveBarrierID != "" {
 				// Marca la barrera como enlace activado y le asigna el enlace destino
 				// (user_territory_link_id) para que aparezca en su pantalla "Mis Barreras".
 				fields := map[string]interface{}{"enlace_activado": true}
 				if enlaceID != "" {
 					fields["user_territory_link_id"] = enlaceID
 				}
-				if err := s.barrierRepo.UpdateFields(ctx, *task.BarrierID, fields); err != nil {
-					log.Printf("[CaseTaskService] WARN: comite_caso no pudo activar enlace en barrier %s: %v", *task.BarrierID, err)
+				if err := s.barrierRepo.UpdateFields(ctx, effectiveBarrierID, fields); err != nil {
+					log.Printf("[CaseTaskService] WARN: comite_caso no pudo activar enlace en barrier %s: %v", effectiveBarrierID, err)
 				}
 
 				// Crea la tarea articulacion_territorial (ToDo) para el enlace destino.
@@ -3750,7 +3949,7 @@ func (s *caseTaskService) sideEffectsComiteCaso(ctx context.Context, task *model
 					if solicitud != "" {
 						descripcion = solicitud
 					}
-					barrierID := *task.BarrierID
+					barrierID := effectiveBarrierID
 					artTask := &models.CaseTask{
 						Category:       "Barreras",
 						Type:           models.CaseTaskTypeArticulacionTerritorial,

@@ -79,8 +79,16 @@
                         <a :href="'/salvia/casos/' + barrera.caseId + '/detalle'" class="mb-link">Ver caso →</a>
                     </div>
 
+                    <!-- SOLICITUD DE MESA TÉCNICA (articulación sin barrera) -->
+                    <div v-if="barrera.esSolicitudMesaTecnica">
+                        <div class="mb-sectors-row">
+                            <span class="mb-sector-tag">Solicitud de mesa técnica</span>
+                        </div>
+                        <div class="mb-barrera-desc">Remitida por el comité del equipo técnico; no está asociada a una barrera.</div>
+                    </div>
+
                     <!-- BARRERA -->
-                    <div>
+                    <div v-else>
                         <div class="mb-sectors-row">
                             <span class="mb-sector-tag" :class="'mb-sector-' + slugify(barrera.sector)">${ barrera.sector }</span>
                         </div>
