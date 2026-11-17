@@ -39,6 +39,37 @@ func (c *EntityBranchAPIController) ListTiposConUsuario(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, tipos)
 }
 
+// ListConUsuario devuelve los ids del Directorio cuya sede ya tiene usuario, para
+// que la pantalla no ofrezca crear otro. Las alcaldías se cruzan por municipio,
+// igual que en resolverSedeDeDirectorio.
+//
+//	GET /api/v1/directory-with-user
+func (c *EntityBranchAPIController) ListConUsuario(ctx *gin.Context) {
+	ids := []string{}
+	err := c.db.WithContext(ctx.Request.Context()).Raw(`
+		SELECT d.id FROM salvia.directories d
+		WHERE d.type <> ? AND EXISTS (
+			SELECT 1 FROM salvia.entity_branch eb
+			JOIN security.general_user gu ON gu.entity_branch_id = eb.entity_branch_id
+			WHERE eb.entity_branch_i_code = d.id)
+		UNION
+		SELECT d.id FROM salvia.directories d
+		JOIN security.city c ON c.city_i_code = d.city_id
+		WHERE d.type = ? AND EXISTS (
+			SELECT 1 FROM salvia.entity_branch eb
+			JOIN salvia.entity e ON e.entity_id = eb.entity_id AND e.entity_name = ?
+			JOIN security.general_user gu ON gu.entity_branch_id = eb.entity_branch_id
+			WHERE LEFT(eb.entity_branch_town_code, 5) = LEFT(COALESCE(NULLIF(TRIM(d.town_i_code), ''),
+				(SELECT MIN(t.town_code) FROM security.town t WHERE t.city_id = c.city_id)), 5))`,
+		models.DirectoryTypeAlcaldia, models.DirectoryTypeAlcaldia, entidadAlcaldias).Scan(&ids).Error
+	if err != nil {
+		log.Printf("[ERROR] directory-with-user: error=%v", err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+		return
+	}
+	ctx.JSON(http.StatusOK, ids)
+}
+
 // sedeResuelta es la sede que corresponde a un registro del Directorio, exista
 // ya en salvia.entity_branch o haya que crearla.
 type sedeResuelta struct {

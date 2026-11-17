@@ -96,11 +96,11 @@
                             <span>Falta: ${ faltantesTexto(e) }</span>
                         </div>
                         <div class="de-item-actions"
-                             v-if="canEdit || canDisable || (canCreateUser && tiposConUsuario.includes(e.type))">
+                             v-if="canEdit || canDisable || puedeCrearUsuarioA(e)">
                             <button v-if="canEdit" class="de-item-action" @click.stop="openEdit(e)">
                                 <i class="fas fa-pen"></i> Editar
                             </button>
-                            <button v-if="canCreateUser && tiposConUsuario.includes(e.type)"
+                            <button v-if="puedeCrearUsuarioA(e)"
                                     class="de-item-action" @click.stop="openCreateUser(e)">
                                 <i class="fas fa-user-plus"></i> Crear usuario
                             </button>
@@ -239,6 +239,10 @@
                     </p>
                 </div>
                 <template v-if="mostrarSeccionUsuario && crearConUsuario">
+                    <label class="de-user-toggle">
+                        <input type="checkbox" v-model="userForm.soloAcceso"/>
+                        <span>Solo datos de acceso (nombres, apellidos, correo, usuario y contraseña)</span>
+                    </label>
                     <div class="de-field" v-for="c in camposUsuario" :key="c.key">
                         <label>${ c.label }</label>
                         <select v-if="c.options" v-model="userForm[c.key]">
@@ -295,6 +299,10 @@
                 </div>
 
                 <template v-if="userSede.icode && !loadingSede">
+                    <label class="de-user-toggle">
+                        <input type="checkbox" v-model="userForm.soloAcceso"/>
+                        <span>Solo datos de acceso (nombres, apellidos, correo, usuario y contraseña)</span>
+                    </label>
                     <div class="de-field" v-for="c in camposUsuario" :key="c.key">
                         <label>${ c.label }</label>
                         <select v-if="c.options" v-model="userForm[c.key]">
@@ -436,6 +444,7 @@ var deApp = Vue.createApp({
             genderOptions: JSON.parse('{{ .genderJSON }}'),
             docTypeOptions: JSON.parse('{{ .docTypeJSON }}'),
             tiposConUsuario: [],
+            idsConUsuario: [],
             showUserModal: false,
             loadingSede: false,
             submittingUser: false,
@@ -461,7 +470,9 @@ var deApp = Vue.createApp({
             return !this.isEditing && this.canCreateUser && this.tiposConUsuario.includes(this.form.type);
         },
         // Un solo juego de campos para los dos formularios.
+        // Con "solo acceso" quedan nombres, apellidos, correo, usuario y contraseña; el servidor arma el resto del perfil.
         camposUsuario() {
+            const solo = this.userForm.soloAcceso;
             return [
                 { key: 'names', label: 'Nombres *', type: 'text' },
                 { key: 'lastNames', label: 'Apellidos *', type: 'text' },
@@ -474,7 +485,7 @@ var deApp = Vue.createApp({
                 { key: 'docNumber', label: 'Número de documento *', type: 'text' },
                 { key: 'emailStr', label: 'Correo de notificaciones *', type: 'email' },
                 { key: 'phoneNumberStr', label: 'Teléfono *', type: 'text' }
-            ];
+            ].filter(function (c) { return !solo || ['names', 'lastNames', 'login', 'pass', 'pass2', 'emailStr'].includes(c.key); });
         },
         canEdit()   { return ['sv', 'ad'].includes(this.currentRole); },
         canDisable(){ return ['sv', 'ad'].includes(this.currentRole); },
@@ -506,7 +517,7 @@ var deApp = Vue.createApp({
             return {
                 names: '', lastNames: '', login: '', gender: '',
                 pass: '', pass2: '', docType: '', docNumber: '',
-                emailStr: '', phoneNumberStr: ''
+                emailStr: '', phoneNumberStr: '', soloAcceso: false
             };
         },
         // Tipos del Directorio que corresponden a una entidad. Sin ellos no se
@@ -521,6 +532,18 @@ var deApp = Vue.createApp({
                 // en tarjetas donde va a fallar.
                 console.error('No se pudieron cargar los tipos con usuario', err);
             }
+        },
+        // Entidades cuya sede ya tiene usuario: no se les ofrece crear otro.
+        async loadConUsuario() {
+            try {
+                const res = await fetch('/api/v1/directory-with-user');
+                if (res.ok) { this.idsConUsuario = await res.json(); }
+            } catch (err) {
+                console.error('No se pudo cargar quién ya tiene usuario', err);
+            }
+        },
+        puedeCrearUsuarioA(e) {
+            return this.canCreateUser && this.tiposConUsuario.includes(e.type) && !this.idsConUsuario.includes(e.id);
         },
         // La sede no se escoge: se resuelve del registro del directorio. Un tipo
         // válido puede igual no tener sede en ese municipio, y ahí el backend
@@ -583,6 +606,7 @@ var deApp = Vue.createApp({
                 const ok = await r.json();
                 this.flash('Usuario ' + ok.login + ' creado en ' + ok.branchName + '.');
                 this.closeUserModal();
+                this.loadConUsuario();
             } catch (e) {
                 console.error(e);
                 this.userError = 'No se pudo crear el usuario.';
@@ -935,7 +959,7 @@ var deApp = Vue.createApp({
     async mounted() {
         document.body.style.display = 'block';
         this.initMap();
-        if (this.canCreateUser) { await this.loadTiposConUsuario(); }
+        if (this.canCreateUser) { await Promise.all([this.loadTiposConUsuario(), this.loadConUsuario()]); }
         await this.loadDepartments();
         await this.loadEntities();
     }

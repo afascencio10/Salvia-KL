@@ -30,6 +30,20 @@ type usuarioEntidadInput struct {
 	DocNumber      string `json:"docNumber"`
 	EmailStr       string `json:"emailStr"`
 	PhoneNumberStr string `json:"phoneNumberStr"`
+	// SoloAcceso: llegan nombres, apellidos, correo, login y contraseña; el resto del perfil se arma en el servidor.
+	SoloAcceso bool `json:"soloAcceso"`
+}
+
+// conPerfilDeSede completa el perfil que SetGeneralUser exige cuando solo llegó el
+// acceso. Documento y teléfono salen del login porque deben ser únicos. Se
+// corrigen luego desde la pantalla de usuarios.
+func (u usuarioEntidadInput) conPerfilDeSede() usuarioEntidadInput {
+	login := strings.TrimSpace(u.Login)
+	u.Gender = "ot"
+	u.DocType = "sn"
+	u.DocNumber = recortaTexto("SN-"+login, 32)
+	u.PhoneNumberStr = recortaTexto("SIN-"+login, 128)
+	return u
 }
 
 // faltantes devuelve las etiquetas de lo que SetGeneralUser exige y no llegó.
@@ -37,9 +51,15 @@ type usuarioEntidadInput struct {
 func (u usuarioEntidadInput) faltantes() []string {
 	campos := []struct{ etiqueta, valor string }{
 		{"Nombres", u.Names}, {"Apellidos", u.LastNames}, {"Nombre de usuario", u.Login},
-		{"Género", u.Gender}, {"Contraseña", u.Pass}, {"Tipo de documento", u.DocType},
-		{"Número de documento", u.DocNumber}, {"Correo de notificaciones", u.EmailStr},
-		{"Teléfono", u.PhoneNumberStr},
+		{"Contraseña", u.Pass}, {"Correo de notificaciones", u.EmailStr},
+	}
+	if !u.SoloAcceso {
+		campos = []struct{ etiqueta, valor string }{
+			{"Nombres", u.Names}, {"Apellidos", u.LastNames}, {"Nombre de usuario", u.Login},
+			{"Género", u.Gender}, {"Contraseña", u.Pass}, {"Tipo de documento", u.DocType},
+			{"Número de documento", u.DocNumber}, {"Correo de notificaciones", u.EmailStr},
+			{"Teléfono", u.PhoneNumberStr},
+		}
 	}
 	var faltan []string
 	for _, c := range campos {
@@ -124,6 +144,9 @@ func altaUsuarioEntidad(ctx context.Context, d altaDeps, directoryID string, nue
 		return status, errorJSON(msg)
 	}
 
+	if u.SoloAcceso {
+		u = u.conPerfilDeSede()
+	}
 	payload, err := payloadUsuarioEntidad(u, rol, sede.TownCode, sede.ICode)
 	if err != nil {
 		d.deshacer(ctx, directoryID, creoDirectorio, sede.ICode, creada)

@@ -179,6 +179,30 @@ func TestAltaEnvuelveErroresDeTextoPlano(t *testing.T) {
 	}
 }
 
+// Solo acceso: bastan nombres, apellidos, correo, login y contraseña; el resto sale del login.
+func TestAltaSoloAccesoCompletaElPerfil(t *testing.T) {
+	var payload string
+	f := &altaFalsa{}
+	d := f.deps()
+	d.crearUsuario = func(p string) (int, string) { payload = p; return http.StatusOK, `{}` }
+	u := usuarioEntidadInput{Names: "Ana", LastNames: "Ruiz", EmailStr: "ana@x.co", Login: "fiscalia.x", Pass: "Abcdef1!", Pass2: "Abcdef1!", SoloAcceso: true}
+
+	if status, body := altaUsuarioEntidad(context.Background(), d, "dir-1", nil, u); status != http.StatusCreated {
+		t.Fatalf("→ %d (%s), esperaba 201", status, body)
+	}
+	for _, esperado := range []string{`"names":"Ana"`, `"emailStr":"ana@x.co"`, `"docNumber":"SN-fiscalia.x"`, `"lastNames":"Ruiz"`, `"gender":"ot"`} {
+		if !strings.Contains(payload, esperado) {
+			t.Errorf("payload sin %s: %s", esperado, payload)
+		}
+	}
+
+	sinClave := usuarioEntidadInput{Names: "Ana", LastNames: "Ruiz", EmailStr: "ana@x.co", Login: "fiscalia.x", SoloAcceso: true}
+	g := &altaFalsa{}
+	if status, _ := altaUsuarioEntidad(context.Background(), g.deps(), "dir-1", nil, sinClave); status != http.StatusBadRequest || len(g.pasos) != 0 {
+		t.Errorf("sin contraseña → %d, pasos=%v; esperaba 400 sin tocar la base", status, g.pasos)
+	}
+}
+
 func TestPayloadUsuarioEntidad(t *testing.T) {
 	raw, err := payloadUsuarioEntidad(usuarioValido(), "rol-et", "91001000", "sede-1")
 	if err != nil {

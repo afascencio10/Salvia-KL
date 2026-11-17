@@ -35,6 +35,7 @@ func (c *EntityBranchAPIController) RegisterRoutes(rg *gin.RouterGroup) {
 	// con el :branchId de la ruta de arriba.
 	rg.GET("/entity-branch-by-directory", c.GetByDirectory)
 	rg.GET("/directory-user-types", c.ListTiposConUsuario)
+	rg.GET("/directory-with-user", c.ListConUsuario)
 	// GET /api/v1/competences ya existía en form_controller.go
 	// (FormController.ListCompetences, mismo salvia_config.CompetenceOptions)
 	// -- registrarlo otra vez acá tumbaba el servidor al arrancar ("handlers
