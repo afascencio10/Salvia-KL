@@ -14,6 +14,17 @@ import (
 // Cualquier usuario con sesión puede entrar: no consulta permisos por rol.
 // La pantalla no escribe en base de datos.
 func PrototipoSeguimientoV4GET(c *gin.Context) {
+	renderPrototipo(c, "prototipo_seguimiento_v4", "follow_up_v2/", "Prototipo seguimiento V.4")
+}
+
+// PrototipoPsicosocialGET muestra el prototipo del formulario de atención
+// psicosocial. Mismas reglas que el de seguimiento V.4: sin permisos por rol y
+// sin escribir en base de datos.
+func PrototipoPsicosocialGET(c *gin.Context) {
+	renderPrototipo(c, "prototipo_psicosocial", "psicosocial/", "Prototipo atención psicosocial")
+}
+
+func renderPrototipo(c *gin.Context, plantilla, carpeta, titulo string) {
 	session := sessions.Default(c)
 	sessionID, ok := session.Get("userData").(string)
 	if !ok || sessionID == "" {
@@ -30,16 +41,16 @@ func PrototipoSeguimientoV4GET(c *gin.Context) {
 
 	common_facades.RenderTemplate(
 		c,
-		"prototipo_seguimiento_v4",
+		plantilla,
 		"salvia",
-		"follow_up_v2/",
+		carpeta,
 		salvia_config.HTML_Templates,
-		"prototipo_seguimiento_v4",
+		plantilla,
 		utils.GetFullHtmlTemplates(),
 		utils.DEFAULT_VIEW,
 		utils.DEFAULT_PANIC_TEMPLATE,
 		map[string]interface{}{
-			"windowTitle": "Prototipo seguimiento V.4",
+			"windowTitle": titulo,
 			"currentUser": s.Names + " " + s.LastNames,
 			"locale":      salvia_config.Locale,
 			"lang":        s.Lang,

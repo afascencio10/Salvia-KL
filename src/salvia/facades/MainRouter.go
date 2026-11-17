@@ -308,6 +308,8 @@ func StartRouter(router *gin.Engine) {
 		// Prototipo del formulario de seguimiento V.4. Cualquier usuario con sesión.
 		// No persiste respuestas.
 		secRouter.GET("/prototipo-seguimiento-v4", PrototipoSeguimientoV4GET)
+		// Prototipo del formulario de atención psicosocial (estructura nueva). Igual.
+		secRouter.GET("/prototipo-psicosocial", PrototipoPsicosocialGET)
 
 		/*
 			Registro de Caso V2 (dinamic-form)

@@ -1,0 +1,15 @@
+{{ template "standard_scripts.html" .}}
+
+<div class="container mt-4" id="proto-app"></div>
+
+<!-- Reusa el motor del prototipo de seguimiento V.4. -->
+<script src="/static/js/prototipo-seguimiento-v4.js"></script>
+<script src="/static/js/prototipo-psicosocial.js"></script>
+<script>
+    document.getElementById('app').style.display = 'block';
+    var app = Vue.createApp(PrototipoPsicosocialApp);
+</script>
+<script src="/static/js/components/dinamic-form.js"></script>
+<script>
+    app.mount('#proto-app');
+</script>

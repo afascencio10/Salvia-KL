@@ -1,0 +1,124 @@
+// Uso: node scripts/check_prototipo_psicosocial.js
+// Ejecuta el prototipo psicosocial sin navegador y verifica sus condiciones.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const els = () => ({ appendChild() {}, style: {} });
+global.document = { getElementById: () => null, createElement: els, head: els() };
+global.window = global;
+
+const js = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', 'frontend', 'js', f), 'utf8');
+vm.runInThisContext(js('prototipo-seguimiento-v4.js'));
+vm.runInThisContext(js('prototipo-psicosocial.js'));
+const App = vm.runInThisContext('PrototipoPsicosocialApp');
+
+function nuevo() {
+    const c = {};
+    Object.assign(c, App.methods);
+    Object.assign(c, App.data.call(c));
+    for (const k of Object.keys(App.computed)) {
+        Object.defineProperty(c, k, { get: () => App.computed[k].call(c), configurable: true });
+    }
+    c.$nextTick = () => {};
+    return c;
+}
+
+function campos(sec) {
+    const out = [];
+    const walk = (blocks) => (blocks || []).forEach((b) => {
+        if (b.kind === 'field') out.push(b);
+        if (b.kind === 'card' || b.kind === 'panel') walk(b.fields);
+        if (b.kind === 'repeater') (b.items || []).forEach((i) => walk(i.fields));
+    });
+    walk(sec.blocks);
+    return out;
+}
+const tiene = (c, id, path) => campos(c.sections.find((s) => s.id === id)).some((f) => f.path === path);
+const ids = (c) => c.sections.map((s) => s.id).join(',');
+const set = (c, p, v) => c.onSet(p, v);
+
+let fallos = 0;
+function ok(nombre, cond, det) {
+    console.log((cond ? 'OK    ' : 'FALLA ') + nombre + (cond ? '' : '  -> ' + det));
+    if (!cond) fallos++;
+}
+
+// Plantilla: título y controles de contexto sustituidos
+ok('plantilla con título propio', App.template.includes('Formulario de atención psicosocial') && !App.template.includes('seguimiento V.4'), '');
+ok('plantilla sin la alerta "no guarda nada"', !App.template.includes('proto-banner') && !App.template.includes('no guarda nada'), '');
+ok('plantilla con selector de momento y formulario', App.template.includes('v-model="ctx.momento"') && App.template.includes('v-model="a.poblacion"'), '');
+
+// Primer contacto
+let c = nuevo();
+ok('primer contacto: una sola sección', ids(c) === 'primer', ids(c));
+ok('primer contacto: vacío falta lo obligatorio', c.missingOf(c.sections[0]).length >= 4, c.missingOf(c.sections[0]).length);
+set(c, 'pc.ajustes', 'si');
+ok('ajustes Sí pide ¿Cuál?', tiene(c, 'primer', 'pc.ajustesTexto'), '');
+set(c, 'pc.programar', 'agenda');
+ok('agenda pide fecha y hora', tiene(c, 'primer', 'pc.fecha') && tiene(c, 'primer', 'pc.hora'), '');
+set(c, 'pc.programar', 'inmediata');
+ok('inmediata no pide fecha', !tiene(c, 'primer', 'pc.fecha'), '');
+set(c, 'pc.voluntariedad', 'si'); set(c, 'pc.ajustes', 'no'); set(c, 'poblacion', 'osignh'); set(c, 'pc.ajustesTexto', '');
+ok('primer contacto completo no falta nada', c.missingOf(c.sections[0]).length === 0, JSON.stringify(c.missingOf(c.sections[0]).map((m) => m.path)));
+
+// Primera atención
+c = nuevo(); c.ctx.momento = 'primera'; set(c, 'poblacion', 'mujeres');
+ok('primera A: sin sección de identidad', ids(c) === 'primera', ids(c));
+set(c, 'poblacion', 'osignh');
+ok('primera B: con identidad antes', ids(c) === 'identidad,primera', ids(c));
+set(c, 'idn.identidad', 'otro');
+ok('identidad Otro pide ¿Cuál?', tiene(c, 'identidad', 'idn.cual'), '');
+set(c, 'pa.consentimiento', 'no');
+ok('sin consentimiento se oculta el resto', !tiene(c, 'primera', 'pa.contenido'), '');
+set(c, 'pa.consentimiento', 'si'); set(c, 'pa.suicida', 'si'); set(c, 'rem.necesita', 'si');
+ok('conducta suicida pide tipo', tiene(c, 'primera', 'pa.suicidaTipo'), '');
+const eqB = campos(c.sections[1]).find((f) => f.path === 'rem.equipos').options.map((o) => o.v);
+ok('remisión B incluye Seguimiento y no psicosocial', eqB.includes('seguimiento') && !eqB.includes('psico') && !eqB.includes('osignh'), eqB.join());
+set(c, 'poblacion', 'mujeres');
+ok('remisión A no incluye Seguimiento', !campos(c.sections[0]).find((f) => f.path === 'rem.equipos').options.some((o) => o.v === 'seguimiento'), '');
+set(c, 'rem.equipos', ['medidas']);
+ok('equipo medidas pide tipos', tiene(c, 'primera', 'rem.medidas'), '');
+ok('sin plan de orientación', !tiene(c, 'primera', 'pa.planOrientacion'), '');
+set(c, 'pa.concluye', 'si');
+ok('concluye Sí abre la conclusión', ids(c).endsWith('cierre'), ids(c));
+
+// Seguimiento
+c = nuevo(); c.ctx.momento = 'seguimiento';
+ok('seguimiento con entidades previas: 2 secciones', ids(c) === 'seguimiento,segEntidades', ids(c));
+c.ctx.hasEntidades = false;
+ok('sin entidades previas: solo seguimiento', ids(c) === 'seguimiento', ids(c));
+set(c, 'sg.seguro', 'no');
+ok('lugar no seguro pregunta riesgo inminente', tiene(c, 'seguimiento', 'sg.riesgo'), '');
+set(c, 'sg.riesgo', 'si');
+ok('riesgo inminente Sí pide acciones', tiene(c, 'seguimiento', 'sg.riesgoTexto'), '');
+set(c, 'sg.nuevaEntidad', 'si');
+ok('nueva entidad abre identificación', ids(c).includes('idEntidades'), ids(c));
+ok('identificación de entidades arranca con una entidad', c.a.ident.entidades.length === 1, c.a.ident.entidades.length);
+ok('no repite la pregunta de acceso a entidad', !tiene(c, 'idEntidades', 'ident.conocimiento'), '');
+ok('la identificación de entidades es obligatoria', c.missingOf(c.sections.find((s) => s.id === 'idEntidades')).length > 0, '');
+set(c, 'sg.nuevaEntidad', 'no');
+ok('nueva entidad No la oculta', !ids(c).includes('idEntidades'), ids(c));
+set(c, 'sg.nuevaBarrera', 'si');
+ok('nueva barrera abre identificación con una barrera', ids(c).includes('idBarreras') && c.a.barr.list.length === 1, ids(c));
+c.addItem('barr');
+ok('agregar barrera', c.a.barr.list.length === 2, c.a.barr.list.length);
+c.removeItem('barr', 0);
+ok('quitar barrera', c.a.barr.list.length === 1, c.a.barr.list.length);
+ok('la identificación de barreras es obligatoria', c.missingOf(c.sections.find((s) => s.id === 'idBarreras')).length > 0, '');
+set(c, 'sg.concluye', 'si');
+ok('orden: seguimiento, barreras, conclusión', ids(c) === 'seguimiento,idBarreras,cierre', ids(c));
+
+// Conclusión
+c = nuevo(); c.ctx.momento = 'conclusion';
+ok('conclusión: una sección', ids(c) === 'cierre', ids(c));
+const motivos = campos(c.sections[0]).find((f) => f.path === 'cn.motivo').options.map((o) => o.l);
+ok('conclusión con los 4 motivos de la imagen', motivos.length === 4 && motivos[0] === 'Pérdida de contacto' && motivos[3].includes('plan de trabajo'), motivos.join('|'));
+
+// Resumen
+c = nuevo(); c.ctx.momento = 'conclusion'; set(c, 'poblacion', 'osignh'); c.done = true;
+const resumen = c.summary[0].rows.map((r) => r.label + '=' + r.value).join(';');
+ok('el resumen indica momento y formulario', resumen.includes('Momento=Conclusión') && resumen.includes('Formulario=B'), resumen);
+
+console.log(fallos === 0 ? '\nTODAS LAS VERIFICACIONES PASAN' : '\nFALLARON ' + fallos);
+process.exit(fallos === 0 ? 0 : 1);
