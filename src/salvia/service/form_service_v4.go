@@ -626,13 +626,11 @@ func (s *formService) v4ProcesarCanales(ctx context.Context, caseID string, foll
 				AssignedUserID: actorID, Status: models.CaseTaskStatusToDo,
 				CaseID: caseID, FollowUpID: followUpID, EntityCaseID: &entityCaseID,
 			}
-			if checklist != nil {
-				fd, err := solicitudChecklistFormData(checklist)
-				if err != nil {
-					v4Warn("no se pudo serializar el checklist de %s: %v", entityCaseID, err)
-				} else {
-					task.FormData = fd
-				}
+			fd, err := solicitudChecklistFormDataConAprobacion(checklist)
+			if err != nil {
+				v4Warn("no se pudo serializar el checklist de %s: %v", entityCaseID, err)
+			} else {
+				task.FormData = fd
 			}
 			s.v4Task(ctx, task)
 		case "articulacion":

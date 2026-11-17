@@ -221,6 +221,9 @@ func (r *caseTaskRepository) FindByAssignedUserIDPaged(ctx context.Context, assi
 	if role == "te" {
 		where = " AND (ct.assigned_user_id = ? OR (ct.type = 'comite_caso' AND ct.assigned_user_id = ''))"
 		args = []interface{}{assignedUserID}
+	} else if role == models.CaseTaskRoleAgenteNotificaciones {
+		where = " AND (ct.assigned_user_id = ? OR (ct.assigned_role = ? AND ct.status = ? AND (ct.assigned_user_id = '' OR ct.assigned_user_id IS NULL)))"
+		args = []interface{}{assignedUserID, models.CaseTaskRoleAgenteNotificaciones, models.CaseTaskStatusToDo}
 	} else {
 		where = " AND ct.assigned_user_id = ?"
 		args = []interface{}{assignedUserID}

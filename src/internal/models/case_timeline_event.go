@@ -56,6 +56,11 @@ const (
 	TimelineTypeSolicitudEntidad = "Solicitud a entidad"
 	TimelineTypeRespuestaEntidad = "Respuesta institucional"
 
+	TimelineTypeSolicitudAAprobacion = "Solicitud enviada a aprobación"
+	TimelineTypeSolicitudDevuelta    = "Solicitud devuelta por notificaciones"
+	TimelineTypeSolicitudReenviada   = "Solicitud reenviada a notificaciones"
+	TimelineTypeSolicitudAprobada    = "Solicitud aprobada por notificaciones"
+
 	TimelineTypeMecanismoRegistrado = "Mecanismo articulador registrado"
 	TimelineTypeGestionMecanismo    = "Gestión del mecanismo"
 
@@ -171,6 +176,10 @@ const (
 	TimelineEventOficioActualizado       = "OFICIO_ACTUALIZADO"
 	TimelineEventSolicitudEntidad        = "SOLICITUD_ENTIDAD"
 	TimelineEventRespuestaEntidad        = "RESPUESTA_ENTIDAD"
+	TimelineEventSolicitudAAprobacion    = "SOLICITUD_A_APROBACION"
+	TimelineEventSolicitudDevuelta       = "SOLICITUD_DEVUELTA_AN"
+	TimelineEventSolicitudReenviada      = "SOLICITUD_REENVIADA_AN"
+	TimelineEventSolicitudAprobada       = "SOLICITUD_APROBADA_AN"
 	TimelineEventMecanismo               = "MECANISMO_REGISTRADO"
 	TimelineEventGestionMecanismo        = "GESTION_MECANISMO"
 	TimelineEventComentarioEquipoTecnico = "COMENTARIO_EQUIPO_TECNICO"

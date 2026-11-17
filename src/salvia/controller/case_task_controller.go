@@ -180,6 +180,19 @@ func (c *CaseTaskController) Chat(ctx *gin.Context) {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "tarea no encontrada"})
 		return
 	}
+	if service.HiloSolicitudID(task.FormData) != "" {
+		if !puedeVerChatSolicitud(s, task) {
+			ctx.JSON(http.StatusForbidden, gin.H{"error": "su rol no tiene permiso para acceder a este recurso"})
+			return
+		}
+		items, err := c.svc.SolicitudChat(ctx.Request.Context(), task.FormData)
+		if err != nil {
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+			return
+		}
+		ctx.JSON(http.StatusOK, gin.H{"items": items})
+		return
+	}
 	if !puedeVerChatRemision(s, task) {
 		ctx.JSON(http.StatusForbidden, gin.H{"error": "su rol no tiene permiso para acceder a este recurso"})
 		return
@@ -194,6 +207,22 @@ func (c *CaseTaskController) Chat(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+func puedeVerChatSolicitud(s *utils.CommonSession, task *models.CaseTask) bool {
+	if s == nil || task == nil {
+		return false
+	}
+	if s.CurrentRole == "sv" || s.CurrentRole == models.CaseTaskRoleAgenteNotificaciones {
+		return true
+	}
+	if s.UserICode != "" && task.AssignedUserID == s.UserICode {
+		return true
+	}
+	if s.UserICode != "" && service.AgenteSeguimientoDeSolicitud(task.FormData) == s.UserICode {
+		return true
+	}
+	return task.AssignedRole != nil && *task.AssignedRole == s.CurrentRole
 }
 
 func puedeVerChatRemision(s *utils.CommonSession, task *models.CaseTask) bool {
@@ -493,15 +522,21 @@ func (c *CaseTaskController) CompleteWithFormData(ctx *gin.Context) {
 	// cliente. Si no hay sesión, se cae al userId del body para no romper llamadas
 	// existentes.
 	effectiveUserID := body.UserID
-	if s := optionalSession(ctx); s != nil && s.UserICode != "" {
-		effectiveUserID = s.UserICode
+	reqCtx := ctx.Request.Context()
+	if s := optionalSession(ctx); s != nil {
+		if s.UserICode != "" {
+			effectiveUserID = s.UserICode
+		}
+		reqCtx = service.WithCaseTaskActorRole(reqCtx, s.CurrentRole)
 	}
 
-	task, err := c.svc.CompleteWithFormData(ctx.Request.Context(), id, effectiveUserID, body.FormData)
+	task, err := c.svc.CompleteWithFormData(reqCtx, id, effectiveUserID, body.FormData)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrCaseTaskNotFound):
 			ctx.JSON(http.StatusNotFound, gin.H{"error": "tarea no encontrada"})
+		case errors.Is(err, service.ErrSolicitudNoAutorizada):
+			ctx.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 		case errors.Is(err, service.ErrEntityLetterInvalidState),
 			errors.Is(err, service.ErrDevolucionSinObservaciones),
 			errors.Is(err, service.ErrCierreSinDatos):

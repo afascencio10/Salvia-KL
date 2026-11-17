@@ -246,6 +246,9 @@ app.component('case-task-history', {
                 gestion_propia:   'Gestión Propia',
                 solicitud_entidad: 'Solicitud a entidad',
                 respuesta_entidad: 'Respuesta institucional',
+                aprobar_solicitud_entidad: 'Aprobación de notificaciones',
+                ajustar_solicitud_entidad: 'Ajuste de la solicitud',
+                remitir_solicitud_entidad: 'Remisión a la entidad',
             }[this.tarea.type] || 'Detalle de tarea';
         },
 
@@ -259,6 +262,9 @@ app.component('case-task-history', {
                 gestion_propia:   'fa-link',
                 solicitud_entidad: 'fa-folder',
                 respuesta_entidad: 'fa-reply',
+                aprobar_solicitud_entidad: 'fa-clipboard-check',
+                ajustar_solicitud_entidad: 'fa-undo',
+                remitir_solicitud_entidad: 'fa-paper-plane',
             }[this.tarea.type] || 'fa-tasks';
         },
 
@@ -472,10 +478,30 @@ app.component('case-task-history', {
 
             <!-- Detalle formData: solicitud_entidad -->
             <template v-else-if="tarea.type === 'solicitud_entidad'">
-                <p class="cth-section-title">Solicitudes enviadas</p>
+                <p class="cth-section-title">\${ tarea.formData && tarea.formData.requiereAprobacionNotificaciones ? 'Solicitud enviada a aprobación' : 'Solicitudes enviadas' }</p>
                 <div v-if="tarea.formData && tarea.formData.entityName" class="cth-field">
                     <label class="cth-field-label">Entidad</label>
                     <div class="cth-field-value">\${ tarea.formData.entityName }</div>
+                </div>
+                <div v-for="(s, idx) in ((tarea.formData && tarea.formData.solicitudes) || [])" :key="s.obligationId || idx" class="cth-field">
+                    <label class="cth-field-label">\${ s.label || ('Ítem ' + (idx + 1)) }</label>
+                    <div class="cth-field-value">\${ s.descripcion || '—' }</div>
+                </div>
+                <div v-if="tarea.formData && tarea.formData.comentario" class="cth-field">
+                    <label class="cth-field-label">Comentario</label>
+                    <div class="cth-field-value">\${ tarea.formData.comentario }</div>
+                </div>
+            </template>
+
+            <template v-else-if="tarea.type === 'aprobar_solicitud_entidad' || tarea.type === 'ajustar_solicitud_entidad' || tarea.type === 'remitir_solicitud_entidad'">
+                <p class="cth-section-title">\${ tarea.type === 'aprobar_solicitud_entidad' ? 'Revisión de notificaciones' : (tarea.type === 'ajustar_solicitud_entidad' ? 'Ajuste reenviado' : 'Solicitud remitida') }</p>
+                <div v-if="tarea.formData && tarea.formData.resultado" class="cth-field">
+                    <label class="cth-field-label">Resultado</label>
+                    <div class="cth-field-value">\${ tarea.formData.resultado === 'devuelto' ? 'Devuelta para ajuste' : 'Aprobada' }</div>
+                </div>
+                <div v-if="tarea.formData && tarea.formData.comentario" class="cth-field">
+                    <label class="cth-field-label">Comentario</label>
+                    <div class="cth-field-value">\${ tarea.formData.comentario }</div>
                 </div>
                 <div v-for="(s, idx) in ((tarea.formData && tarea.formData.solicitudes) || [])" :key="s.obligationId || idx" class="cth-field">
                     <label class="cth-field-label">\${ s.label || ('Ítem ' + (idx + 1)) }</label>

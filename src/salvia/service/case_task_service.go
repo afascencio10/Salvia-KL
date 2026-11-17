@@ -19,6 +19,10 @@ var ErrCaseTaskNotFound = errors.New("case_task: registro no encontrado")
 var ErrEntityUserNotFound = errors.New("no hay usuario de entidad asociado a esta sede")
 var ErrEntityUserNotUnique = errors.New("hay más de un usuario de entidad para esta sede")
 
+// ErrSolicitudNoAutorizada indica que quien cierra la tarea no es el rol o el
+// agente que corresponde a ese paso del circuito de Mi Salvia.
+var ErrSolicitudNoAutorizada = errors.New("su rol no puede gestionar esta solicitud")
+
 // ErrDevolucionSinObservaciones indica que se intentó devolver la revisión de
 // caracterización sin escribir las observaciones para el Agente de Medidas.
 // El controller lo mapea a 422 para que el modal muestre el mensaje.
@@ -52,6 +56,9 @@ type CaseTaskService interface {
 
 	// ReferralChat arma el hilo de revisión y ajustes de una remisión.
 	ReferralChat(ctx context.Context, referralID string) ([]ReferralChatMessage, error)
+
+	// SolicitudChat arma el hilo de aprobación de una solicitud de Mi Salvia.
+	SolicitudChat(ctx context.Context, formData datatypes.JSON) ([]ReferralChatMessage, error)
 
 	// UpdateEntityLetter actualiza campos de un EntityLetter.
 	UpdateEntityLetter(ctx context.Context, entityLetterID string, fields map[string]interface{}) error
@@ -2711,6 +2718,21 @@ func (s *caseTaskService) CompleteWithFormData(ctx context.Context, id string, u
 			return nil, err
 		}
 
+	case models.CaseTaskTypeAprobarSolicitudEntidad:
+		if err := s.completeAprobarSolicitudEntidad(ctx, task, userId, fd, now); err != nil {
+			return nil, err
+		}
+
+	case models.CaseTaskTypeAjustarSolicitudEntidad:
+		if err := s.completeAjustarSolicitudEntidad(ctx, task, userId, fd, now); err != nil {
+			return nil, err
+		}
+
+	case models.CaseTaskTypeRemitirSolicitudEntidad:
+		if err := s.completeRemitirSolicitudEntidad(ctx, task, userId, now); err != nil {
+			return nil, err
+		}
+
 	case models.CaseTaskTypeDecidirViaRiesgoInminente:
 		if err := s.completeDecidirVia(ctx, task, userId, formData, fd, now); err != nil {
 			return nil, err
@@ -2947,6 +2969,25 @@ func (s *caseTaskService) completeSolicitudEntidad(ctx context.Context, task *mo
 	if err != nil {
 		return err
 	}
+	if solicitudRequiereAprobacion(task.FormData) {
+		if task.Status != models.CaseTaskStatusToDo {
+			return fmt.Errorf("CompleteWithFormData: la tarea ya no está pendiente")
+		}
+		return s.enviarSolicitudAAprobacion(ctx, task, userId, fd, solicitudes, now)
+	}
+	return s.remitirSolicitudEntidad(ctx, task, userId, formData, fd, solicitudes, now, false)
+}
+
+// remitirSolicitudEntidad crea las obligaciones pendientes y una
+// respuesta_entidad por ítem. soloSiPendiente exige que la tarea siga en ToDo,
+// para el cierre de la remisión ya aprobada.
+func (s *caseTaskService) remitirSolicitudEntidad(ctx context.Context, task *models.CaseTask, userId string, formData datatypes.JSON, fd map[string]interface{}, solicitudes []solicitudItem, now time.Time, soloSiPendiente bool) error {
+	if task.EntityCaseID == nil || *task.EntityCaseID == "" {
+		return fmt.Errorf("CompleteWithFormData: solicitud_entidad sin entity_case_id")
+	}
+	if s.db == nil {
+		return fmt.Errorf("CompleteWithFormData: sin base de datos")
+	}
 
 	var branchID int64
 	if err := s.db.WithContext(ctx).Raw(
@@ -2972,12 +3013,20 @@ func (s *caseTaskService) completeSolicitudEntidad(ctx context.Context, task *mo
 	assignedTo := users[0]
 
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.CaseTask{}).Where("id = ?", task.ID).Updates(map[string]interface{}{
+		q := tx.Model(&models.CaseTask{}).Where("id = ?", task.ID)
+		if soloSiPendiente {
+			q = q.Where("status = ?", models.CaseTaskStatusToDo)
+		}
+		res := q.Updates(map[string]interface{}{
 			"form_data":    formData,
 			"status":       models.CaseTaskStatusDone,
 			"completed_at": now,
-		}).Error; err != nil {
-			return fmt.Errorf("CompleteWithFormData: marcar Done: %w", err)
+		})
+		if res.Error != nil {
+			return fmt.Errorf("CompleteWithFormData: marcar Done: %w", res.Error)
+		}
+		if soloSiPendiente && res.RowsAffected != 1 {
+			return fmt.Errorf("CompleteWithFormData: la tarea ya no está pendiente")
 		}
 
 		// Checklist presente: las pendientes venían del formulario y todavía

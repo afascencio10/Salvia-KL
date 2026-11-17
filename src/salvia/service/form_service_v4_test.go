@@ -725,6 +725,7 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 		{ObligationID: "pend-1", Label: "Visita domiciliaria"},
 		{ObligationID: "otra", Label: "Otra"},
 	}, checklist)
+	assert.True(t, solicitudRequiereAprobacion(solicitudTask(t, conCatalogo.tasks.rows).FormData))
 
 	sinMiSalvia := newV4World(1)
 	sinMiSalvia.direct("q:ident.conocimiento", "true")
@@ -758,6 +759,7 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 		{ObligationID: "obl-9", Label: "obl-9"},
 		{ObligationID: "otra", Label: "Visita"},
 	}, decodeChecklist(t, solicitudTask(t, seguimiento.tasks.rows).FormData))
+	assert.True(t, solicitudRequiereAprobacion(solicitudTask(t, seguimiento.tasks.rows).FormData))
 
 	conclusion := newV4World(1)
 	conclusion.direct(
@@ -768,6 +770,7 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 	conclusion.run(t)
 	assert.Empty(t, conclusion.obligations.created)
 	assert.Empty(t, decodeChecklist(t, solicitudTask(t, conclusion.tasks.rows).FormData))
+	assert.True(t, solicitudRequiereAprobacion(solicitudTask(t, conclusion.tasks.rows).FormData))
 }
 
 type v4EntityUserFake struct{ n int64 }

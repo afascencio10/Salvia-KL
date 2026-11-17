@@ -175,10 +175,12 @@ Canales del V.4, los mismos en identificación, seguimiento y conclusión. `ning
 | `notificacion` Notificación SALVIA | `entity_letter` `por_proyectar` y `case_task` Entidades · `proyectar_oficio` · «Proyectar oficio de activación de ruta» |
 | `articulacion` Articulación institucional telefónica o por mensajería | `case_task` Entidades · `gestion_llamada` · «Articulación institucional telefónica o por mensajería» |
 | `denuncia` Denuncia fácil | `case_task` Entidades · `gestion_llamada` · «Denuncia fácil» |
-| `misalvia` Mi Salvia | Solo si esa sede tiene exactamente un usuario. Entonces `case_task` Entidades · `solicitud_entidad`, y las pendientes van en el checklist de la tarea. Con cero o con más de uno no se crea la tarea: las pendientes se escriben como pendientes y el resto de canales de la fila sí corre |
+| `misalvia` Mi Salvia | Solo si esa sede tiene exactamente un usuario. Entonces `case_task` Entidades · `solicitud_entidad`, con el checklist y la marca de aprobación de notificaciones. Al completar el formulario no se crean `respuesta_entidad` ni las obligaciones de ese checklist: nacen cuando el agente confirma la remisión ya aprobada. Con cero o con más de uno no se crea la tarea: las pendientes se escriben como pendientes y el resto de canales de la fila sí corre |
 | `ninguna` | Nada |
 
 Mi Salvia cuenta los usuarios de `security.general_user` con `entity_branch_id` de esa sede. En el formulario, la opción no se agrega y aparece el aviso «Mi Salvia requiere que la sede tenga exactamente un usuario. Esta entidad no lo tiene.» «Otra» todavía no tiene sede, así que tampoco se puede marcar. Si un borrador ya trae `misalvia` y al completar el conteo no es uno, esa tarea no se crea y las pendientes no se pierden.
+
+La tarea de Mi Salvia del V.4 lleva `requiereAprobacionNotificaciones`. El agente arma el checklist y lo envía a notificaciones. Si la devuelven, corrige los ítems y reenvía; cada comentario queda en el historial de la solicitud. Cuando notificaciones aprueba, el mismo agente confirma el envío sin volver a editar el checklist. En esa confirmación se crean las obligaciones pendientes y una `respuesta_entidad` por ítem, para el único usuario de la sede. Una tarea de Mi Salvia sin esa marca, como las del formulario vigente, sigue remitiendo al confirmarla.
 
 ### Entidad que no está registrada
 
@@ -214,7 +216,7 @@ Una fila por entidad marcada en «Selección de la entidad a actualizar», en el
 | Cualquier fila | `entity_case_follow_up` y `last_action`. Si «Describa cualquier actualización de la ruta» tiene texto: ruta actualizada con ese texto. Si está vacío: «Seguimiento registrado sin cambios en la ruta» |
 | Acciones que ya se completaron | Esas `entity_case_obligation` pasan a completada. `otra` no actualiza un id: crea una fila completada con `custom_label` = el texto de «Cuál acción completada» |
 | Acciones pendientes con la opción Otra, y Mi Salvia no está marcado | Una `entity_case_obligation` pendiente con `custom_label` = el texto de «Otra acción pendiente». El resto de pendientes del catálogo no crea filas nuevas |
-| Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de arriba. Si Mi Salvia está marcado, las pendientes van al checklist y no se crea la obligación «Otra» |
+| Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de arriba. Si Mi Salvia está marcado, las pendientes van al checklist y no se crea la obligación «Otra». Esas pendientes se crean al confirmar la remisión aprobada |
 | Acuerdo = No, o debida diligencia = No | No hay tareas de canal |
 | ¿Se identifica alguna nueva barrera? = Sí | Una `barrier_v2` `OPEN` por tarjeta, ligada a la sede de esa entidad. Ver gestión abajo |
 | ¿Las barreras persisten? / cierre / motivo, en cada barrera que esa sede ya trae | `barrier_follow_up` y timeline «Seguimiento a Barrera» («Persiste» o «No persiste», más la gestión). La fila N de la entidad se empareja con la barrera activa N de esa sede |
@@ -240,7 +242,7 @@ Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, de
 | ¿Ha puesto en conocimiento? = Sí y eligió una sede real | `entity_case`. Si la sede ya está, reutiliza ese registro. Objetivo = «Otra información asociada a la Ruta». Radicado si lo escribió |
 | ¿Ha puesto en conocimiento? = Sí y eligió «Otra» | La sede de [Entidad que no está registrada](#entidad-que-no-está-registrada), y con ella el mismo `entity_case`, las obligaciones y los canales |
 | Acciones completadas | `entity_case_obligation` completada. Si el valor es `otra`, `entity_obligation_id` queda nulo y `custom_label` es el texto de «Cuál acción completada» |
-| Acciones pendientes | Igual, en pendiente, con el texto de «Cuál acción pendiente». Si acuerdo, debida diligencia y Mi Salvia están los tres en sí, las pendientes van al checklist de la tarea y ese checklist usa el texto escrito |
+| Acciones pendientes | Igual, en pendiente, con el texto de «Cuál acción pendiente». Si acuerdo, debida diligencia y Mi Salvia están los tres en sí, las pendientes van al checklist de la tarea y ese checklist usa el texto escrito. Esas filas se crean al confirmar la remisión aprobada por notificaciones |
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de canales |
 | ¿Se identifica alguna nueva barrera? = Sí | `barrier_v2` por tarjeta. Si la entidad era «Otra» y la sede se creó, la barrera queda ligada a esa sede |
 | Fecha de reporte, sector, lugar, texto de gestiones | Solo `answer` |

@@ -16,7 +16,10 @@
         gestion_llamada:     'Gestión llamada',
         gestion_propia:      'Gestión propia',
         proyectar_oficio:    'Proyectar oficio',
-        comite_caso:         'Comité de caso'
+        comite_caso:         'Comité de caso',
+        aprobar_solicitud_entidad: 'Aprobar solicitud a la entidad',
+        ajustar_solicitud_entidad: 'Ajustar solicitud devuelta',
+        remitir_solicitud_entidad: 'Remitir solicitud aprobada'
     };
 
     var home = Vue.createApp({

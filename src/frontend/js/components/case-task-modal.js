@@ -718,6 +718,9 @@ app.component('case-task-modal', {
                 revision_equipo_tecnico: 'Revisión Equipo Técnico',
                 asignar_agente_medidas: 'Reasignar remisiones',
                 ajustar_remision_devuelta: 'Remisión devuelta por el Equipo Técnico',
+                aprobar_solicitud_entidad: 'Aprobar solicitud a la entidad',
+                ajustar_solicitud_entidad: 'Solicitud devuelta por Notificaciones',
+                remitir_solicitud_entidad: 'Remitir solicitud aprobada',
             }[this.tarea.type] || 'Completar tarea';
         },
 
@@ -758,6 +761,9 @@ app.component('case-task-modal', {
                 revision_equipo_tecnico: 'fa-clipboard-check',
                 asignar_agente_medidas: 'fa-user-plus',
                 ajustar_remision_devuelta: 'fa-undo',
+                aprobar_solicitud_entidad: 'fa-clipboard-check',
+                ajustar_solicitud_entidad: 'fa-undo',
+                remitir_solicitud_entidad: 'fa-paper-plane',
             }[this.tarea.type] || 'fa-tasks';
         },
 
@@ -767,6 +773,35 @@ app.component('case-task-modal', {
                 if (items[i].lado === 'equipo') return items[i];
             }
             return null;
+        },
+        ultimoMensajeNotificaciones() {
+            var items = this.hiloChat || [];
+            for (var i = items.length - 1; i >= 0; i--) {
+                if (items[i].lado === 'notificaciones') return items[i];
+            }
+            return null;
+        },
+        hiloSinUltimaNotificacion() {
+            var items = this.hiloChat || [];
+            var ultimo = this.ultimoMensajeNotificaciones;
+            if (!ultimo) return items;
+            var out = [];
+            var omitido = false;
+            for (var i = items.length - 1; i >= 0; i--) {
+                if (!omitido && items[i] === ultimo) {
+                    omitido = true;
+                    continue;
+                }
+                out.unshift(items[i]);
+            }
+            return out;
+        },
+        solicitudExigeAprobacion() {
+            return !!(this.tareaFormData && this.tareaFormData.requiereAprobacionNotificaciones);
+        },
+        solicitudesVigentes() {
+            var list = this.tareaFormData && this.tareaFormData.solicitudes;
+            return Array.isArray(list) ? list : [];
         },
         hiloAnterior() {
             var items = this.hiloChat || [];
@@ -986,6 +1021,7 @@ app.component('case-task-modal', {
                 case 'justificar_remision':
                     return !!(f.respuesta && f.respuesta.trim());
                 case 'solicitud_entidad':
+                case 'ajustar_solicitud_entidad':
                     if (this.cargandoObligaciones || !f.items || !f.seleccion) return false;
                     var seleccionados = f.items.filter(function(item) {
                         return f.seleccion[item.id] && f.seleccion[item.id].selected;
@@ -995,6 +1031,12 @@ app.component('case-task-modal', {
                         var d = f.seleccion[item.id] && f.seleccion[item.id].descripcion;
                         return d && String(d).trim();
                     });
+                case 'aprobar_solicitud_entidad':
+                    if (f.resultado === 'aprobado') return true;
+                    if (f.resultado === 'devuelto') return !!(f.comentario && String(f.comentario).trim());
+                    return false;
+                case 'remitir_solicitud_entidad':
+                    return this.solicitudesVigentes.length > 0;
                 case 'respuesta_entidad':
                     return !!(f.estadoInstitucional);
                 case 'articulacion_territorial':
@@ -1309,6 +1351,36 @@ app.component('case-task-modal', {
             } finally {
                 this.cargandoObligaciones = false;
             }
+        },
+
+        _cargarChecklistEditable(precargar) {
+            var guardado = this.tareaFormData || {};
+            var fuente = Array.isArray(guardado.checklist) ? guardado.checklist : [];
+            var items = fuente.map(function(item) {
+                return { id: item.obligationId, label: item.label || item.obligationId || '' };
+            });
+            var seleccion = {};
+            items.forEach(function(item) {
+                seleccion[item.id] = { selected: false, descripcion: '' };
+            });
+            if (precargar && Array.isArray(guardado.solicitudes)) {
+                guardado.solicitudes.forEach(function(s) {
+                    if (!s || !s.obligationId) return;
+                    if (!seleccion[s.obligationId]) {
+                        items.push({ id: s.obligationId, label: s.label || s.obligationId });
+                        seleccion[s.obligationId] = { selected: false, descripcion: '' };
+                    }
+                    seleccion[s.obligationId] = { selected: true, descripcion: s.descripcion || '' };
+                });
+            }
+            this.entityName = guardado.entityName || (this.tarea && this.tarea.entityName) || '';
+            this.form = { items: items, seleccion: seleccion, nota: '' };
+        },
+
+        etiquetaLado(lado) {
+            if (lado === 'agente') return 'Agente de seguimiento';
+            if (lado === 'notificaciones') return 'Agente de notificaciones';
+            return 'Equipo Técnico';
         },
 
         toggleObligacion(itemId) {
@@ -1651,6 +1723,19 @@ app.component('case-task-modal', {
                 case 'solicitud_entidad':
                     this.form = { items: [], seleccion: {} };
                     this._cargarObligacionesPendientes();
+                    break;
+                case 'aprobar_solicitud_entidad':
+                    this.form = { resultado: '', comentario: '' };
+                    this.cargarChat();
+                    break;
+                case 'ajustar_solicitud_entidad':
+                    this.form = { items: [], seleccion: {}, nota: '' };
+                    this._cargarChecklistEditable(true);
+                    this.cargarChat();
+                    break;
+                case 'remitir_solicitud_entidad':
+                    this.form = {};
+                    this.cargarChat();
                     break;
                 case 'respuesta_entidad':
                     this.form = { radicado: '', ampliacion: '', estadoInstitucional: '' };
@@ -2398,6 +2483,29 @@ app.component('case-task-modal', {
                         solicitudes: solicitudes,
                     };
                 }
+                case 'ajustar_solicitud_entidad': {
+                    const solicitudesAjuste = (f.items || []).filter(function(item) {
+                        return f.seleccion[item.id] && f.seleccion[item.id].selected;
+                    }).map(function(item) {
+                        return {
+                            obligationId: item.id,
+                            label: item.label,
+                            descripcion: String(f.seleccion[item.id].descripcion || '').trim(),
+                        };
+                    });
+                    return {
+                        entityName: this.entityName || (this.tarea && this.tarea.entityName) || '',
+                        solicitudes: solicitudesAjuste,
+                        comentario: String(f.nota || '').trim(),
+                    };
+                }
+                case 'aprobar_solicitud_entidad':
+                    return {
+                        resultado: f.resultado,
+                        comentario: String(f.comentario || '').trim(),
+                    };
+                case 'remitir_solicitud_entidad':
+                    return { confirmar: true };
                 case 'respuesta_entidad': {
                     const prev = this.tareaFormData;
                     const ESTADOS = { iniciado: 'Iniciado', en_proceso: 'En proceso', concluido: 'Concluido' };
@@ -2550,8 +2658,11 @@ app.component('case-task-modal', {
                 <p v-else-if="tarea && tarea.type === 'gestionar_territorio'" class="ctm-header-sub">Registra las acciones realizadas en campo para ejecutar la medida.</p>
                 <p v-else-if="tarea && tarea.type === 'marcar_otorgadas'" class="ctm-header-sub">Confirma que las medidas fueron entregadas a la víctima.</p>
                 <p v-else-if="tarea && tarea.type === 'asignar_agente_medidas'" class="ctm-header-sub">1 remisión seleccionada. Elige el agente destino.</p>
+                <p v-else-if="tarea && tarea.type === 'aprobar_solicitud_entidad'" class="ctm-header-sub">Revisa la solicitud y aprueba o devuelve para ajuste.</p>
+                <p v-else-if="tarea && tarea.type === 'ajustar_solicitud_entidad'" class="ctm-header-sub">Corrige el checklist y reenvía la solicitud a notificaciones.</p>
+                <p v-else-if="tarea && tarea.type === 'remitir_solicitud_entidad'" class="ctm-header-sub">La solicitud ya está aprobada. Confirma el envío a la entidad.</p>
                 <p v-else-if="tarea && tarea.id && tarea.type !== 'solicitud_entidad' && tarea.type !== 'respuesta_entidad' && tarea.type !== 'decidir_via_riesgo_inminente' && tarea.type !== 'intentar_contacto_3x3' && tarea.type !== 'escalar_cruz_roja' && tarea.type !== 'entregar_medida_inmediata' && tarea.type !== 'confirmar_lugar_seguro' && tarea.type !== 'revision_equipo_tecnico' && tarea.type !== 'asignar_agente_medidas' && tarea.type !== 'ajustar_remision_devuelta' && tarea.type !== 'entrevista_caracterizacion' && tarea.type !== 'revisar_caracterizacion' && tarea.type !== 'revisar_trazabilidad' && tarea.type !== 'cargar_cotizaciones' && tarea.type !== 'aprobar_cotizaciones' && tarea.type !== 'gestionar_territorio' && tarea.type !== 'marcar_otorgadas'" class="ctm-header-sub">ID \${ tarea.id.substring(0,8) }…</p>
-                <p v-else-if="tarea && tarea.type === 'solicitud_entidad'" class="ctm-header-sub">Selecciona los ítems pendientes del checklist entidad sobre los que deseas hacer una solicitud y describe cada uno.</p>
+                <p v-else-if="tarea && tarea.type === 'solicitud_entidad'" class="ctm-header-sub">\${ solicitudExigeAprobacion ? 'Selecciona los ítems y describe cada uno. Notificaciones debe aprobar antes de remitir a la entidad.' : 'Selecciona los ítems pendientes del checklist entidad sobre los que deseas hacer una solicitud y describe cada uno.' }</p>
             </div>
         </div>
         <button class="ctm-close-btn" @click="cancelar" :disabled="guardando">✕</button>
@@ -3157,6 +3268,83 @@ app.component('case-task-modal', {
 
         </template>
 
+        <template v-else-if="tarea && tarea.type === 'aprobar_solicitud_entidad'">
+            <p v-if="cargandoChat" class="ctm-hint">Cargando historial…</p>
+            <div v-else-if="hiloChat.length" class="ctm-chat">
+                <div v-for="(msg, i) in hiloChat" :key="i" class="ctm-chat-msg" :class="msg.lado === 'agente' ? 'ctm-chat-agente' : 'ctm-chat-equipo'">
+                    <strong>\${ etiquetaLado(msg.lado) }</strong>
+                    <p>\${ msg.texto }</p>
+                </div>
+            </div>
+            <p class="ctm-section-title">Solicitud</p>
+            <div v-if="solicitudesVigentes.length === 0" style="color:#6b7280;font-size:13px;margin:8px 0">No hay ítems en la solicitud</div>
+            <div v-else class="ctm-context-box">
+                <div v-for="(s, idx) in solicitudesVigentes" :key="s.obligationId || idx" class="ctm-field">
+                    <label class="ctm-label">\${ s.label || ('Ítem ' + (idx + 1)) }</label>
+                    <div style="font-size:13px;color:#374151;line-height:1.45;white-space:pre-wrap">\${ s.descripcion || '—' }</div>
+                </div>
+            </div>
+            <p class="ctm-label" style="margin-bottom:10px">Resultado de la revisión</p>
+            <button type="button" class="ctm-resultado" :class="{ 'is-aprobado': form.resultado === 'aprobado' }" @click="form.resultado = 'aprobado'">Aprobar</button>
+            <button type="button" class="ctm-resultado" :class="{ 'is-devuelto': form.resultado === 'devuelto' }" @click="form.resultado = 'devuelto'">Devolver para ajuste</button>
+            <div v-if="form.resultado === 'devuelto' || form.resultado === 'aprobado'" class="ctm-field" style="margin-top:12px">
+                <label class="ctm-label">\${ form.resultado === 'devuelto' ? 'Comentario para el agente de seguimiento' : 'Comentario (opcional)' }</label>
+                <textarea class="ctm-textarea" rows="4" maxlength="2000" v-model="form.comentario" :placeholder="form.resultado === 'devuelto' ? 'Indica qué debe ajustar antes de reenviar.' : 'Puedes dejar una nota para el agente.'"></textarea>
+            </div>
+        </template>
+
+        <template v-else-if="tarea && tarea.type === 'ajustar_solicitud_entidad'">
+            <p style="margin:0 0 14px;color:#374151;font-size:.9rem">Notificaciones devolvió la solicitud. Corrige los ítems y reenvíala.</p>
+            <p v-if="cargandoChat" class="ctm-hint">Cargando historial…</p>
+            <div v-else-if="hiloSinUltimaNotificacion.length" class="ctm-chat">
+                <div v-for="(msg, i) in hiloSinUltimaNotificacion" :key="i" class="ctm-chat-msg" :class="msg.lado === 'agente' ? 'ctm-chat-agente' : 'ctm-chat-equipo'">
+                    <strong>\${ etiquetaLado(msg.lado) }</strong>
+                    <p>\${ msg.texto }</p>
+                </div>
+            </div>
+            <div v-if="ultimoMensajeNotificaciones" class="ctm-obs">
+                <strong>Observaciones de Notificaciones</strong>
+                <p>\${ ultimoMensajeNotificaciones.texto }</p>
+            </div>
+            <p class="ctm-section-title">Checklist de la solicitud</p>
+            <div v-if="!form.items || form.items.length === 0" style="color:#6b7280;font-size:13px;margin:8px 0">No hay ítems para ajustar</div>
+            <div v-else class="ctm-ob-list">
+                <div v-for="item in form.items" :key="item.id">
+                    <div class="ctm-ob-item" :class="{ selected: form.seleccion[item.id] && form.seleccion[item.id].selected }" @click="toggleObligacion(item.id)">
+                        <div class="ctm-ob-item-row">
+                            <span class="ctm-ob-item-label">\${ item.label }</span>
+                            <i class="fas fa-check ctm-ob-check"></i>
+                        </div>
+                    </div>
+                    <div v-if="form.seleccion[item.id] && form.seleccion[item.id].selected" class="ctm-ob-desc" @click.stop>
+                        <textarea class="ctm-textarea" v-model="form.seleccion[item.id].descripcion" rows="3" maxlength="5000" placeholder="Describe la solicitud para este ítem..."></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="ctm-field">
+                <label class="ctm-label">Nota para notificaciones (opcional)</label>
+                <textarea class="ctm-textarea" rows="3" maxlength="2000" v-model="form.nota" placeholder="Cuéntale a notificaciones qué ajustaste."></textarea>
+            </div>
+        </template>
+
+        <template v-else-if="tarea && tarea.type === 'remitir_solicitud_entidad'">
+            <p v-if="cargandoChat" class="ctm-hint">Cargando historial…</p>
+            <div v-else-if="hiloChat.length" class="ctm-chat">
+                <div v-for="(msg, i) in hiloChat" :key="i" class="ctm-chat-msg" :class="msg.lado === 'agente' ? 'ctm-chat-agente' : 'ctm-chat-equipo'">
+                    <strong>\${ etiquetaLado(msg.lado) }</strong>
+                    <p>\${ msg.texto }</p>
+                </div>
+            </div>
+            <p class="ctm-section-title">Solicitud aprobada</p>
+            <div class="ctm-context-box">
+                <div v-for="(s, idx) in solicitudesVigentes" :key="s.obligationId || idx" class="ctm-field">
+                    <label class="ctm-label">\${ s.label || ('Ítem ' + (idx + 1)) }</label>
+                    <div style="font-size:13px;color:#374151;line-height:1.45;white-space:pre-wrap">\${ s.descripcion || '—' }</div>
+                </div>
+            </div>
+            <p class="ctm-hint">Al confirmar se envía esta solicitud a la entidad. No se puede modificar.</p>
+        </template>
+
         <!-- Formulario respuesta_entidad -->
         <template v-else-if="tarea && tarea.type === 'respuesta_entidad'">
             <div class="ctm-context-box">
@@ -3715,7 +3903,7 @@ app.component('case-task-modal', {
             Cancelar
         </button>
         <button class="ctm-btn ctm-btn-confirm" @click="confirmar"
-            :class="{ 'is-aprobar': tarea && ((tarea.type === 'revisar_caracterizacion' && form.resultado === 'aprobado') || (tarea.type === 'revisar_trazabilidad' && form.resultado === 'preaprobado') || (tarea.type === 'aprobar_cotizaciones' && form.resultado === 'aprobado') || tarea.type === 'cargar_cotizaciones' || tarea.type === 'gestionar_territorio' || tarea.type === 'marcar_otorgadas'), 'is-devolver': tarea && ((tarea.type === 'revisar_caracterizacion' || tarea.type === 'revisar_trazabilidad') && form.resultado === 'devuelto') || (tarea.type === 'aprobar_cotizaciones' && form.resultado === 'no_cumple') }"
+            :class="{ 'is-aprobar': tarea && ((tarea.type === 'revisar_caracterizacion' && form.resultado === 'aprobado') || (tarea.type === 'revisar_trazabilidad' && form.resultado === 'preaprobado') || (tarea.type === 'aprobar_cotizaciones' && form.resultado === 'aprobado') || (tarea.type === 'aprobar_solicitud_entidad' && form.resultado === 'aprobado') || tarea.type === 'cargar_cotizaciones' || tarea.type === 'gestionar_territorio' || tarea.type === 'marcar_otorgadas' || tarea.type === 'remitir_solicitud_entidad'), 'is-devolver': tarea && ((tarea.type === 'revisar_caracterizacion' || tarea.type === 'revisar_trazabilidad') && form.resultado === 'devuelto') || (tarea.type === 'aprobar_cotizaciones' && form.resultado === 'no_cumple') || (tarea.type === 'aprobar_solicitud_entidad' && form.resultado === 'devuelto') }"
             :disabled="!formularioValido || guardando || cargandoTarea">
             <template v-if="guardando">
                 <i class="fas fa-circle-notch fa-spin"></i> Guardando…
@@ -3725,7 +3913,16 @@ app.component('case-task-modal', {
                     Marcar como corregido
                 </template>
                 <template v-else-if="tarea && tarea.type === 'solicitud_entidad'">
-                    Enviar solicitudes
+                    \${ solicitudExigeAprobacion ? 'Enviar a aprobación' : 'Enviar solicitudes' }
+                </template>
+                <template v-else-if="tarea && tarea.type === 'aprobar_solicitud_entidad'">
+                    \${ form.resultado === 'devuelto' ? 'Devolver para ajuste' : 'Aprobar solicitud' }
+                </template>
+                <template v-else-if="tarea && tarea.type === 'ajustar_solicitud_entidad'">
+                    Reenviar a notificaciones
+                </template>
+                <template v-else-if="tarea && tarea.type === 'remitir_solicitud_entidad'">
+                    Remitir a la entidad
                 </template>
                 <template v-else-if="tarea && tarea.type === 'respuesta_entidad'">
                     Enviar respuesta

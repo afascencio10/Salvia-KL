@@ -97,6 +97,12 @@ const (
 	CaseTaskTypeGestionarTerritorio    = "gestionar_territorio"
 	CaseTaskTypeMarcarOtorgadas        = "marcar_otorgadas"
 
+	// Circuito de aprobación de Mi Salvia (seguimiento V.4).
+	CaseTaskTypeSolicitudEntidad        = "solicitud_entidad"
+	CaseTaskTypeAprobarSolicitudEntidad = "aprobar_solicitud_entidad"
+	CaseTaskTypeAjustarSolicitudEntidad = "ajustar_solicitud_entidad"
+	CaseTaskTypeRemitirSolicitudEntidad = "remitir_solicitud_entidad"
+
 	CaseTaskCategoryMedidas          = "Medidas de Emergencia"
 	CaseTaskRoleEquipoTecnicoMedidas = "em"
 	CaseTaskRoleSupervisorMedidas    = "sm"
@@ -107,6 +113,9 @@ const (
 	// CaseTaskRoleAgenteMedidas es el role_code del Agente de Medidas. Normalmente
 	// sus tareas se asignan por AssignedUserID, no por rol.
 	CaseTaskRoleAgenteMedidas = "am"
+	// CaseTaskRoleAgenteNotificaciones es el role_code del agente de notificaciones.
+	// La aprobación de Mi Salvia queda en el pool de ese rol.
+	CaseTaskRoleAgenteNotificaciones = "an"
 
 	CaseTaskDescDecidirViaRiesgoInminente = "Decidir vía de atención — Riesgo inminente"
 	CaseTaskDescIntentarContacto3x3       = "Intentar contacto (3×3)"
@@ -123,6 +132,10 @@ const (
 	CaseTaskDescAprobarCotizaciones       = "Aprobar cotizaciones"
 	CaseTaskDescGestionarTerritorio       = "Gestionar territorio"
 	CaseTaskDescMarcarOtorgadas           = "Marcar medidas como otorgadas"
+
+	CaseTaskDescAprobarSolicitudEntidad = "Aprobar solicitud a la entidad"
+	CaseTaskDescAjustarSolicitudEntidad = "Ajustar solicitud devuelta por Notificaciones"
+	CaseTaskDescRemitirSolicitudEntidad = "Remitir a la entidad la solicitud aprobada"
 )
 
 // CaseTaskCommentItem es un comentario del Equipo Técnico — una case_task Done

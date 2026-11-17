@@ -349,6 +349,12 @@ app.component('case-tasks', {
         },
         puedeCompletar: function(task) {
             if ((this.userRole === 'ps' || this.userRole === 'ts') && !this.allowPsicoManage) return false;
+            if (task && task.type === 'aprobar_solicitud_entidad') {
+                return this.userRole === 'an';
+            }
+            if (task && (task.type === 'ajustar_solicitud_entidad' || task.type === 'remitir_solicitud_entidad')) {
+                return String(task.assignedUserId || '') === String(this.userId || '');
+            }
             // Tareas exclusivas del asignado (enlace territorial / profesional): ni el sv
             // ni el te pueden gestionarlas; solo el usuario al que están asignadas.
             if (this.esSoloAsignado(task)) {
@@ -433,6 +439,9 @@ app.component('case-tasks', {
                 'compromiso_con_enlace': 'Compromiso con Enlace',
                 'solicitud_entidad': 'Hacer solicitudes a la entidad',
                 'respuesta_entidad': 'Responder solicitud de la entidad',
+                'aprobar_solicitud_entidad': 'Aprobar solicitud a la entidad',
+                'ajustar_solicitud_entidad': 'Ajustar solicitud devuelta por Notificaciones',
+                'remitir_solicitud_entidad': 'Remitir a la entidad la solicitud aprobada',
                 'decidir_via_riesgo_inminente': 'Decidir vía de atención',
                 'intentar_contacto_3x3': 'Intentar contacto (3×3)',
                 'entrevista_caracterizacion': 'Contactar víctima y realizar entrevista de caracterización',
@@ -461,6 +470,7 @@ app.component('case-tasks', {
                     cr: 'Cruz Roja',
                     am: 'Agente de Medidas',
                     en: 'Enlace Territorial',
+                    an: 'Agente de notificaciones',
                 };
                 return nombres[task.assignedRole] || task.assignedRole;
             }

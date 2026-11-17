@@ -1,3 +1,9 @@
+# Changelog — hacer seguimiento — noviembre 2026
+
+## 2026-11-17 — Mi Salvia pasa por aprobación de notificaciones
+
+En el seguimiento V.4, el canal Mi Salvia sigue creando la tarea `solicitud_entidad` para el agente que cerró el formulario. Esa tarea queda marcada para aprobación. Al gestionarla, el agente no remite a la entidad: abre una tarea del rol `an`. Notificaciones aprueba o devuelve. Si devuelve, el agente corrige el checklist y reenvía; el historial guarda cada comentario. Si aprueba, la tarea vuelve al mismo agente y, al confirmar, se crean las obligaciones pendientes y las `respuesta_entidad`. El formulario vigente y el registro no llevan esa marca.
+
 ## 2026-11-13 — Riesgo inminente en el plan del seguimiento V.4
 
 En Seguimiento al plan de acción, después de «Medidas de emergencia a las que remite», el formulario pregunta «¿La remisión a medidas de emergencia es de riesgo inminente?». Es obligatoria y solo se ve si hay remisión a equipos y Equipos incluye Medidas de Emergencia. Sí y No se guardan igual que en el formulario vigente: Sí marca la remisión y cada medida como riesgo inminente; No deja la remisión en urgencia normal.

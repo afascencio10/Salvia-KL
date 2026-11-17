@@ -4840,6 +4840,22 @@ func solicitudChecklistFormData(items []solicitudChecklistItem) (datatypes.JSON,
 	return datatypes.JSON(raw), nil
 }
 
+// solicitudChecklistFormDataConAprobacion es el checklist de Mi Salvia del
+// seguimiento V.4. La marca exige que notificaciones apruebe antes de remitir.
+func solicitudChecklistFormDataConAprobacion(items []solicitudChecklistItem) (datatypes.JSON, error) {
+	if items == nil {
+		items = []solicitudChecklistItem{}
+	}
+	raw, err := json.Marshal(map[string]any{
+		"checklist":                        items,
+		"requiereAprobacionNotificaciones": true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return datatypes.JSON(raw), nil
+}
+
 // procesarCanalActivacion genera tareas (y oficio si aplica) según el/los
 // canal(es) seleccionados para una entidad — reutilizado por Hacer Seguimiento
 // (processFollowUpSubmission, Secciones "Seguimiento a Entidades" e
