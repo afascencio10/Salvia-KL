@@ -62,6 +62,12 @@ func main() {
 		log.Fatalf("Error conectando GORM: %v", err)
 	}
 
+	// Permiso para radicar oficios. Solo agentes de notificaciones (rol an) con
+	// este flag en true pueden radicar y aparecen en el filtro «Radicado por».
+	// Los usuarios existentes quedan en false hasta que se les active en el alta o la edición.
+	gormDB.Exec(`ALTER TABLE security.general_user
+		ADD COLUMN IF NOT EXISTS general_user_can_radicar BOOLEAN NOT NULL DEFAULT false`)
+
 	// Asegurar que usuarios sin town tengan Bogotá por defecto (evita error 500 en reasignación)
 	gormDB.Exec(`UPDATE security.general_user_profile SET general_user_profile_town = '11001000' WHERE (general_user_profile_town IS NULL OR general_user_profile_town = '') AND general_user_profile_id IN (
 		SELECT general_user_general_user_profile FROM security.general_user gu

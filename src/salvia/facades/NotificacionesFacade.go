@@ -1,9 +1,11 @@
 package salvia_facades
 
 import (
+	"bitsflow/common/db"
 	common_facades "bitsflow/common/facades"
 	"bitsflow/common/utils"
 	salvia_config "bitsflow/salvia/config"
+	security_daos "bitsflow/security/dao"
 	"net/http"
 
 	"github.com/gin-contrib/sessions"
@@ -46,6 +48,15 @@ func NotificacionesGET(c *gin.Context) {
 		return
 	}
 
+	canRadicar := false
+	if s.CurrentRole == "an" && s.UserICode != "" {
+		conn := &db.ConnData{}
+		defer db.ReleaseConnection(conn)
+		if can, err := security_daos.GeneralUserCanRadicarByICode(s.UserICode, conn, &dbClientConfig, &dbServerConfig); err == nil {
+			canRadicar = can
+		}
+	}
+
 	extraTemplates := append(utils.GetFullHtmlTemplates(), notifModalTemplates...)
 
 	common_facades.RenderTemplate(
@@ -63,6 +74,7 @@ func NotificacionesGET(c *gin.Context) {
 			"currentUser":   s.Names + " " + s.LastNames,
 			"currentRole":   s.CurrentRole,
 			"currentUserId": s.UserICode,
+			"canRadicar":    canRadicar,
 			"locale":        salvia_config.Locale,
 			"lang":          s.Lang,
 		},

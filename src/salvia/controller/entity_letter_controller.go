@@ -2,11 +2,15 @@
 package controller
 
 import (
+	"bitsflow/common/db"
+	"bitsflow/common/utils"
 	"bitsflow/internal/repository"
 	"bitsflow/salvia/service"
+	security_daos "bitsflow/security/dao"
 	"errors"
 	"net/http"
 
+	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 )
 
@@ -56,20 +60,20 @@ func (c *EntityLetterController) RegisterRoutes(rg *gin.RouterGroup) {
 // Con agentId o notificationUserId + limit: respuesta paginada enriquecida { items, total, page, pageSize, pendingCount }.
 // Con agentId o notificationUserId sin limit: respuesta legacy (array completo) para compatibilidad con oficios-list.
 func (c *EntityLetterController) List(ctx *gin.Context) {
-	page  := ginQueryInt(ctx, "page", 0)
+	page := ginQueryInt(ctx, "page", 0)
 	limit := ginQueryInt(ctx, "limit", 20)
 
-	state              := ctx.Query("state")
-	caseID             := ctx.Query("caseId")
-	barrierID          := ctx.Query("barrierId")
-	agentID            := ctx.Query("agentId")
+	state := ctx.Query("state")
+	caseID := ctx.Query("caseId")
+	barrierID := ctx.Query("barrierId")
+	agentID := ctx.Query("agentId")
 	notificationUserID := ctx.Query("notificationUserId")
-	identidad          := ctx.Query("identidad")
-	entidad            := ctx.Query("entidad")
-	numeroRadicado     := ctx.Query("numeroRadicado")
-	manageableOnly     := ctx.Query("manageableOnly") == "true"
-	listAll            := ctx.Query("listAll") == "true"
-	mineOnly           := ctx.Query("mineOnly") == "true"
+	identidad := ctx.Query("identidad")
+	entidad := ctx.Query("entidad")
+	numeroRadicado := ctx.Query("numeroRadicado")
+	manageableOnly := ctx.Query("manageableOnly") == "true"
+	listAll := ctx.Query("listAll") == "true"
+	mineOnly := ctx.Query("mineOnly") == "true"
 	notificationAgentID := ctx.Query("notificationAgentId")
 	if mineOnly {
 		listAll = false
@@ -77,10 +81,10 @@ func (c *EntityLetterController) List(ctx *gin.Context) {
 			notificationAgentID = agentID
 		}
 	}
-	filterReview       := ctx.Query("notificationUserIdReview")
-	filterRadicado     := ctx.Query("notificationUserIdRadicado")
-	filterResponse     := ctx.Query("notificationUserIdResponse")
-	_, hasLimit        := ctx.GetQuery("limit")
+	filterReview := ctx.Query("notificationUserIdReview")
+	filterRadicado := ctx.Query("notificationUserIdRadicado")
+	filterResponse := ctx.Query("notificationUserIdResponse")
+	_, hasLimit := ctx.GetQuery("limit")
 
 	switch {
 	case caseID != "":
@@ -354,12 +358,12 @@ func (c *EntityLetterController) Action(ctx *gin.Context) {
 	id := ctx.Param("id")
 
 	var body struct {
-		Action             string  `json:"action"              binding:"required"`
-		UserID             string  `json:"userId"`
-		Nivel              *string `json:"nivel"`
-		Entidad            *string `json:"entidad"`
-		UrlKofax           *string `json:"urlKofax"`
-		Priority           *string `json:"priority"`
+		Action   string  `json:"action"              binding:"required"`
+		UserID   string  `json:"userId"`
+		Nivel    *string `json:"nivel"`
+		Entidad  *string `json:"entidad"`
+		UrlKofax *string `json:"urlKofax"`
+		Priority *string `json:"priority"`
 		// Campos nuevos del modal proyectar v2
 		EntityBranchID     *int64  `json:"entityBranchId"`
 		EntityName         *string `json:"entityName"`
@@ -369,18 +373,26 @@ func (c *EntityLetterController) Action(ctx *gin.Context) {
 		OfficialDependency *string `json:"officialDependency"`
 		Subject            *string `json:"subject"`
 		// Campos radicar / revisar / respuesta
-		AsuntoRadicado     *string `json:"asuntoRadicado"`
-		CorreoEntidad      *string `json:"correoEntidad"`
-		NumeroRadicado     *string `json:"numeroRadicado"`
-		ReasonCorrection   *string `json:"reasonCorrection"`
-		ResponseDate       *string `json:"responseDate"`
-		CorreoRemitente    *string `json:"correoRemitente"`
-		AsuntoRespuesta    *string `json:"asuntoRespuesta"`
-		ResponseReviewBy   *string `json:"responseReviewBy"`
+		AsuntoRadicado   *string `json:"asuntoRadicado"`
+		CorreoEntidad    *string `json:"correoEntidad"`
+		NumeroRadicado   *string `json:"numeroRadicado"`
+		ReasonCorrection *string `json:"reasonCorrection"`
+		ResponseDate     *string `json:"responseDate"`
+		CorreoRemitente  *string `json:"correoRemitente"`
+		AsuntoRespuesta  *string `json:"asuntoRespuesta"`
+		ResponseReviewBy *string `json:"responseReviewBy"`
 	}
 	if err := ctx.ShouldBindJSON(&body); err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+
+	if body.Action == "radicar" {
+		userICode, ok := sessionUserCanRadicar(ctx)
+		if !ok {
+			return
+		}
+		body.UserID = userICode
 	}
 
 	letter, err := c.svc.PerformAction(ctx.Request.Context(), id, service.ActionInput{
@@ -418,4 +430,34 @@ func (c *EntityLetterController) Action(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, letter)
+}
+
+// sessionUserCanRadicar exige sesión y el flag general_user_can_radicar del usuario logueado.
+// Si responde, devuelve false y el caller no debe continuar.
+func sessionUserCanRadicar(ctx *gin.Context) (string, bool) {
+	sessionID, valid := sessions.Default(ctx).Get("userData").(string)
+	if !valid || sessionID == "" {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "no autenticado"})
+		return "", false
+	}
+	s, err := utils.GetCommonSession(sessionID)
+	if err != nil || s == nil || s.UserICode == "" {
+		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "no autenticado"})
+		return "", false
+	}
+
+	conn := &db.ConnData{}
+	defer db.ReleaseConnection(conn)
+	clientCfg := utils.LoadDBCLientConfig()
+	serverCfg := db.DBServerConfig{PoolSize: db.DefaultPoolSize}
+	can, err := security_daos.GeneralUserCanRadicarByICode(s.UserICode, conn, &clientCfg, &serverCfg)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+		return "", false
+	}
+	if !can {
+		ctx.JSON(http.StatusForbidden, gin.H{"error": "su usuario no tiene permiso para radicar"})
+		return "", false
+	}
+	return s.UserICode, true
 }

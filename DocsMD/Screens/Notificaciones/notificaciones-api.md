@@ -64,10 +64,14 @@ GET /api/v1/agents/by-role?role=an
 ```json
 {
   "agents": [
-    { "icode": "USR001", "names": "María", "lastNames": "García", "team": "..." }
+    { "icode": "USR001", "names": "María", "lastNames": "García", "team": "...", "canRadicar": false }
   ]
 }
 ```
+
+El filtro «Radicado por» usa solo los agentes con `canRadicar: true` (`security.general_user.general_user_can_radicar`). «Revisado por» y «Respuesta registrada por» siguen listando todos los `an` activos. El historial resuelve nombres con el listado completo.
+
+La acción `radicar` (`PUT /api/v1/entity-letters/:id/action`) exige que el usuario de sesión tenga `canRadicar`. Si no, responde 403 y no cambia el oficio. `notification_user_id_radicado` y `radicado_by` quedan con el `UserICode` de esa sesión.
 
 ## Campos nuevos en entity_letter
 

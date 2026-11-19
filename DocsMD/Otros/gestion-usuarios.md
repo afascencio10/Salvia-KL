@@ -19,6 +19,7 @@ Tabla principal del usuario. Contiene credenciales, estado y equipo.
 | `general_user_language` | varchar | Idioma (ej. `sp`) |
 | `general_user_general_user_profile` | uuid | FK → `general_user_profile.general_user_profile_id` |
 | `general_user_team` | varchar | Nombre del equipo (ej. `Riesgo alto`, `Riesgo bajo`) |
+| `general_user_can_radicar` | boolean | `true` solo si ese agente de notificaciones (`an`) puede radicar oficios. Default `false`. En otro rol se guarda en `false` |
 | `entity_branch_id` | bigint | FK opcional → sede (`et`) |
 | `articulating_mechanism_id` | varchar(36) | FK opcional 1:1 → `salvia.articulating_mechanism` (rol `mc`) |
 
