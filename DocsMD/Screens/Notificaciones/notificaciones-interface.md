@@ -42,11 +42,14 @@ Pantalla: Notificaciones
 │   └── Tab "Oficios por gestionar"
 │       └── Badge con pendingCount del API
 │
-├── Tabs [rol an — v2 planificado]
+├── Tabs [rol an — v2]
 │   ├── Tab "Todos"
 │   ├── Tab "Mis Oficios"
-│   └── Tab "Oficios por gestionar"
-│       └── Badge: total gestionables del sistema
+│   ├── [si se llegó desde Todos] Tab "Oficios por gestionar"
+│   │   └── Badge: total gestionables del sistema
+│   └── [si se llegó desde Mis Oficios] Tab "Oficios por gestionar asignados a mí"
+│       └── Badge: gestionables del agente en sesión
+│           (review, radicado o respuesta)
 │
 ├── [v-if: isLoading] Estado de carga
 │   ├── Spinner

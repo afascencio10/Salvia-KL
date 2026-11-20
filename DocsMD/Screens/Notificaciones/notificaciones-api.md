@@ -16,7 +16,8 @@ GET /api/v1/entity-letters
 | `op` / `ro` | Oficios por gestionar | `agentId={userId}&manageableOnly=true` |
 | `an` | Todos | `listAll=true` |
 | `an` | Mis Oficios | `mineOnly=true&notificationAgentId={userId}` |
-| `an` | Oficios por gestionar | `listAll=true&manageableOnly=true` |
+| `an` | Oficios por gestionar (desde Todos) | `listAll=true&manageableOnly=true` |
+| `an` | Oficios por gestionar asignados a mí (desde Mis Oficios) | `mineOnly=true&notificationAgentId={userId}&manageableOnly=true` |
 
 ## Paginación
 

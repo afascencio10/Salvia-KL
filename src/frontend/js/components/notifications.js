@@ -32,6 +32,7 @@
                 loadError: null,
 
                 currentTab: 'todos',
+                gestionScope: 'todos',
 
                 filters: {
                     estado:       '',
@@ -235,10 +236,14 @@
                         params.set('manageableOnly', 'true');
                     }
                 } else if (role === 'an') {
-                    if (this.currentTab === 'mis_oficios') {
+                    const gestionarMios = this.currentTab === 'gestionar' && this.gestionScope === 'mios';
+                    if (this.currentTab === 'mis_oficios' || gestionarMios) {
                         params.set('mineOnly', 'true');
                         if (userId) {
                             params.set('notificationAgentId', userId);
+                        }
+                        if (gestionarMios) {
+                            params.set('manageableOnly', 'true');
                         }
                     } else {
                         params.set('listAll', 'true');
@@ -280,7 +285,7 @@
                     return;
                 }
 
-                if (role === 'an' && this.currentTab === 'mis_oficios' && !String(this.currentUserId || '').trim()) {
+                if (role === 'an' && (this.currentTab === 'mis_oficios' || (this.currentTab === 'gestionar' && this.gestionScope === 'mios')) && !String(this.currentUserId || '').trim()) {
                     this.loadError = 'No se pudo identificar al usuario en sesión.';
                     return;
                 }
@@ -416,6 +421,11 @@
             },
 
             switchTab(tab) {
+                if (tab === 'todos') {
+                    this.gestionScope = 'todos';
+                } else if (tab === 'mis_oficios') {
+                    this.gestionScope = 'mios';
+                }
                 this.currentTab  = tab;
                 this.currentPage = 0;
                 this.loadOficios();

@@ -27,8 +27,12 @@
         <button class="nf-tab" :class="{ active: currentTab === 'mis_oficios' }" @click="switchTab('mis_oficios')">
             Mis Oficios
         </button>
-        <button class="nf-tab" :class="{ active: currentTab === 'gestionar' }" @click="switchTab('gestionar')">
+        <button v-if="gestionScope === 'todos'" class="nf-tab" :class="{ active: currentTab === 'gestionar' }" @click="switchTab('gestionar')">
             Oficios por gestionar
+            <span class="nf-tab-badge">${ pendingCount }</span>
+        </button>
+        <button v-else class="nf-tab" :class="{ active: currentTab === 'gestionar' }" @click="switchTab('gestionar')">
+            Oficios por gestionar asignados a mí
             <span class="nf-tab-badge">${ pendingCount }</span>
         </button>
     </div>

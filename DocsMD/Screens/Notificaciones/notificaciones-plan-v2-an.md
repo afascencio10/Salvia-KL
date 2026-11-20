@@ -144,9 +144,10 @@ GET /api/v1/users?role=an&active=true
 
 | Tab | Valor `currentTab` | Query API |
 |---|---|---|
-| **Todos** | `todos` | Sin filtro de usuario — todos los oficios paginados |
-| **Mis Oficios** | `mis_oficios` | `mineOnly=true&notificationAgentId={userId}` |
-| **Oficios por gestionar** | `gestionar` | `manageableOnly=true` — todos los gestionables del sistema |
+| **Todos** | `todos` | Sin filtro de usuario — todos los oficios paginados. Muestra el botón «Oficios por gestionar» |
+| **Mis Oficios** | `mis_oficios` | `mineOnly=true&notificationAgentId={userId}`. Muestra el botón «Oficios por gestionar asignados a mí» |
+| **Oficios por gestionar** | `gestionar` + alcance `todos` | `listAll=true&manageableOnly=true` — todos los gestionables del sistema |
+| **Oficios por gestionar asignados a mí** | `gestionar` + alcance `mios` | `mineOnly=true&notificationAgentId={userId}&manageableOnly=true` |
 
 #### Tab "Mis Oficios" — criterio en BD
 
@@ -162,15 +163,17 @@ Oficio incluido si el usuario logueado aparece en **cualquiera** de los 3 campos
 
 #### Tab "Oficios por gestionar"
 
-Sin filtro por agente. Estados gestionables de `an`:
+Desde **Todos**: sin filtro por agente. Desde **Mis Oficios**: el mismo criterio de "Mis Oficios" (el agente aparece en alguno de los 3 campos) y solo estados gestionables.
+
+Estados gestionables de `an`:
 
 `para_revisar`, `aprobacion_juridica`, `para_radicar`, `radicado`
 
-`canManage` para rol `an` depende **solo del estado**, no de asignación.
+`canManage` para rol `an` depende **solo del estado**, no de asignación. La etiqueta del botón no cambia mientras esa pestaña sigue activa.
 
 #### Badge `pendingCount`
 
-Para `an`: contar **todos** los oficios gestionables del sistema.
+Para `an` en Todos y en «Oficios por gestionar»: contar **todos** los oficios gestionables del sistema. En Mis Oficios y en «Oficios por gestionar asignados a mí»: contar solo los gestionables de ese agente.
 
 ---
 
