@@ -18,15 +18,19 @@ const casesListTimezone = "America/Bogota"
 // CasesListFilters parámetros de consulta para el listado de casos del componente casos-component.
 // Los filtros chip y dropdown son aditivos (combinables entre sí).
 type CasesListFilters struct {
-	FilterKey                         string
-	FilterValue                       string
-	ChipFilter                        string // Filtro chip aditivo (p. ej. casos_nuevos) combinable con FilterKey
-	DropdownFilterKey                 string // Legacy: un solo dropdown (filter_* preferido)
-	DropdownFilterValue               string
-	FilterRiesgo                      string // filter_riesgo (E-10)
-	FilterEquipo                      string // filter_equipo (E-11)
-	FilterSeguimientosEjecutados      string // filter_seguimientos_ejecutados (E-12)
-	FilterEstadoCaso                  string // filter_estado_caso (E-13)
+	FilterKey                    string
+	FilterValue                  string
+	ChipFilter                   string // Filtro chip aditivo (p. ej. casos_nuevos) combinable con FilterKey
+	DropdownFilterKey            string // Legacy: un solo dropdown (filter_* preferido)
+	DropdownFilterValue          string
+	FilterRiesgo                 string // filter_riesgo (E-10)
+	FilterEquipo                 string // filter_equipo (E-11)
+	FilterSeguimientosEjecutados string // filter_seguimientos_ejecutados (E-12)
+	FilterEstadoCaso             string // filter_estado_caso (E-13)
+	// GroupFormStatusesWithActive hace que el filtro Activo (ra) incluya bo, in y te.
+	// Lista de casos, Mis casos y el Excel de decisiones lo encienden.
+	// El reporte por agentes lo deja en false para conservar sus columnas.
+	GroupFormStatusesWithActive       bool
 	FilterBarrerasActivas             string // filter_barreras_activas (E-16)
 	FilterSinAsignar                  string // filter_sin_asignar=si: agent_id nulo o vacío
 	FilterAgenteInactivo              string // filter_agente_inactivo=si: agente de seguimiento inactivo
@@ -420,10 +424,15 @@ func buildCasesListWhere(filters CasesListFilters) (string, []interface{}) {
 
 	// E-13: estado del caso (código victim_case_status).
 	// Activo también incluye el estado vacío: se lee como ra, sin escribirlo.
+	// Con GroupFormStatusesWithActive, Activo suma bo, in y te (se muestran como Activo).
 	if estadoCode := casesListEstadoCasoFilterValue(filters); estadoCode != "" {
 		if isValidCaseStatusCode(estadoCode) {
 			if estadoCode == activeCaseStatusCode {
-				clauses = append(clauses, "("+activeCaseStatusMatch+")")
+				match := activeCaseStatusMatch
+				if filters.GroupFormStatusesWithActive {
+					match = activeCaseStatusWithFormMatch
+				}
+				clauses = append(clauses, "("+match+")")
 				args = append(args, estadoCode)
 			} else {
 				clauses = append(clauses, "vc.victim_case_status = ?")
@@ -578,6 +587,10 @@ const caseStatusSelect = `CASE WHEN ` + emptyCaseStatusSQL + ` THEN '` + activeC
 
 // activeCaseStatusMatch es el filtro Activo: ra guardado o estado vacío.
 const activeCaseStatusMatch = `vc.victim_case_status = ? OR ` + emptyCaseStatusSQL
+
+// activeCaseStatusWithFormMatch es Activo en Lista de casos y en el Excel:
+// ra, estado vacío, o un estado de formulario (bo, in, te) que la tabla muestra como Activo.
+const activeCaseStatusWithFormMatch = activeCaseStatusMatch + ` OR vc.victim_case_status IN ('bo', 'in', 'te')`
 
 // validCaseStatusCodes códigos victim_case_status permitidos en filtro E-13.
 var validCaseStatusCodes = map[string]bool{

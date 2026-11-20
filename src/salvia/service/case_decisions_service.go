@@ -291,6 +291,7 @@ func decisionListFilters(input CasesListInput) repository.CasesListFilters {
 		FilterEquipo:                      input.FilterEquipo,
 		FilterSeguimientosEjecutados:      input.FilterSeguimientosEjecutados,
 		FilterEstadoCaso:                  input.FilterEstadoCaso,
+		GroupFormStatusesWithActive:       true,
 		FilterBarrerasActivas:             input.FilterBarrerasActivas,
 		FilterSinAsignar:                  strings.TrimSpace(input.FilterSinAsignar),
 		FilterAgenteInactivo:              strings.TrimSpace(input.FilterAgenteInactivo),

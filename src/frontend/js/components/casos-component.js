@@ -878,9 +878,10 @@
                 ex: 'Vencido',
                 r:  'Por aprobar',
                 fc: 'Recontacto',
-                bo: 'Borrador',
-                in: 'Iniciado',
-                te: 'Terminado',
+                // bo, in y te los escribe Registro V3. En esta tabla se ven como Activo.
+                bo: 'Activo',
+                in: 'Activo',
+                te: 'Activo',
                 c:  'Completado',
                 iv: 'Inválido',
             };
@@ -890,6 +891,9 @@
         caseStatusBadgeClass: function(code) {
             var known = { ra: true, is: true, cd: true, ex: true, r: true, fc: true, bo: true, in: true, te: true, c: true, iv: true };
             var slug = known[code] ? code : 'desconocido';
+            if (code === 'bo' || code === 'in' || code === 'te') {
+                slug = 'ra';
+            }
             return 'cc-case-status-badge cc-case-status-' + slug;
         },
 

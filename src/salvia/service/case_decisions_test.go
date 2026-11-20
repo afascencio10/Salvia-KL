@@ -76,6 +76,9 @@ func TestClassifyDecisionRows(t *testing.T) {
 	if !errorMentions(plan.Errors, "Para quitarlo escriba sin asignar.") {
 		t.Fatalf("la celda vacía no indica cómo quitar el agente: %v", messagesOf(plan.Errors))
 	}
+	if !errorMentions(plan.Errors, "se muestra como Activo") {
+		t.Fatalf("un caso bo/in/te no explica que se muestra como Activo: %v", messagesOf(plan.Errors))
+	}
 
 	byRow := map[int]DecisionChange{}
 	for _, change := range plan.Changes {
@@ -117,6 +120,12 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 			AgentEmail:       "",
 			FactsDescription: "",
 		},
+		{
+			ICode:      "caso-3",
+			Status:     "bo",
+			AgentEmail: "ana@salvia.co",
+			AgentName:  "Ana Ruiz",
+		},
 	}, []repository.CaseDecisionAgentRow{
 		{Email: "ana@salvia.co", FullName: "Ana Ruiz", Team: "Riesgo bajo"},
 	})
@@ -133,12 +142,17 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 2 {
+	if len(rows) != 3 {
 		t.Fatalf("filas = %d", len(rows))
 	}
 	got := rows[0]
 	if got.Row != 2 || got.CaseID != "caso-1" || got.Status != "Activo" || got.AgentEmail != "ana@salvia.co" {
 		t.Fatalf("fila leída: %+v", got)
+	}
+	for _, code := range []string{"bo", "in", "te", ""} {
+		if label := DecisionStatusLabel(code); label != "Activo" {
+			t.Fatalf("etiqueta de %q = %q", code, label)
+		}
 	}
 
 	opened, err := excelize.OpenReader(strings.NewReader(buf.String()))
@@ -162,6 +176,22 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 	catalog, _ := opened.GetCellValue(decisionSheetAgents, "A2")
 	if catalog != "ana@salvia.co" {
 		t.Fatalf("catálogo = %q", catalog)
+	}
+	formStatus, _ := opened.GetCellValue(decisionSheetCases, "J4")
+	if formStatus != "Activo" || rows[2].CaseID != "caso-3" || rows[2].Status != "Activo" {
+		t.Fatalf("borrador exportado = celda %q fila %+v", formStatus, rows[2])
+	}
+
+	reimport := ClassifyDecisionRows([]DecisionSheetRow{rows[2]}, map[string]DecisionCurrent{
+		"caso-3": {Status: "bo", AgentID: "a1"},
+	}, map[string][]DecisionAgent{
+		"ana@salvia.co": {{ICode: "a1", FullName: "Ana Ruiz", Active: true}},
+	})
+	if reimport.Valid != 0 || reimport.StatusChanges != 0 || reimport.ErrorCount != 1 {
+		t.Fatalf("reimportar un borrador no debe escribir: %+v", reimport)
+	}
+	if !errorMentions(reimport.Errors, "se muestra como Activo") {
+		t.Fatalf("rechazo = %v", messagesOf(reimport.Errors))
 	}
 }
 
