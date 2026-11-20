@@ -10,11 +10,12 @@ const agentsSearchMinQueryLen = 3
 
 // AgentSearchItem agente en la respuesta de GET /api/v1/agents/search (E-07).
 type AgentSearchItem struct {
-	ICode     string `json:"icode"`
-	Names     string `json:"names"`
-	LastNames string `json:"lastNames"`
-	Team      string `json:"team"`
-	Inactive  bool   `json:"inactive"`
+	ICode      string `json:"icode"`
+	Names      string `json:"names"`
+	LastNames  string `json:"lastNames"`
+	Team       string `json:"team"`
+	Inactive   bool   `json:"inactive"`
+	CanRadicar bool   `json:"canRadicar,omitempty"`
 }
 
 // AgentsSearchResponse respuesta JSON del autocomplete de persona asignada.
@@ -117,10 +118,11 @@ func (s *agentsSearchService) ListByRole(ctx context.Context, roleCode string) (
 	items := make([]AgentSearchItem, len(rows))
 	for i, row := range rows {
 		items[i] = AgentSearchItem{
-			ICode:     row.ICode,
-			Names:     row.Names,
-			LastNames: row.LastNames,
-			Team:      row.Team,
+			ICode:      row.ICode,
+			Names:      row.Names,
+			LastNames:  row.LastNames,
+			Team:       row.Team,
+			CanRadicar: row.CanRadicar,
 		}
 	}
 

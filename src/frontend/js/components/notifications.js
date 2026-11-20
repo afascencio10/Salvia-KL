@@ -26,6 +26,7 @@
                 currentUser:   cfg.currentUser   || '',
                 currentRole:   cfg.currentRole   || '',
                 currentUserId: cfg.currentUserId || '',
+                canRadicar:    cfg.canRadicar === true,
 
                 isLoading: false,
                 loadError: null,
@@ -172,6 +173,12 @@
 
             hasReasonCorrectionSelection() {
                 return this.getReasonCorrectionParts().length > 0;
+            },
+
+            radicadoPorAgents() {
+                return this.notificationAgents.filter(function (agent) {
+                    return agent.canRadicar === true;
+                });
             }
         },
 
@@ -319,7 +326,10 @@
                     return ['por_proyectar', 'en_correccion'].includes(state);
                 }
                 if (this.currentRole === 'an') {
-                    return ['para_revisar', 'aprobacion_juridica', 'para_radicar', 'radicado'].includes(state);
+                    if (state === 'aprobacion_juridica' || state === 'para_radicar') {
+                        return this.canRadicar;
+                    }
+                    return ['para_revisar', 'radicado'].includes(state);
                 }
                 return false;
             },

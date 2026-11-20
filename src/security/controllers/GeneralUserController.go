@@ -322,6 +322,7 @@ func SetGeneralUser(dataInput string, s utils.CommonSession, connData *db.ConnDa
 	var mechanismRoleFound bool = false
 	var riskOperatorRoleFound bool = false
 	var enlaceTerritorialRoleFound bool = false
+	var notificationAgentRoleFound bool = false
 
 	// Se especifican los campos obligatorios para el usuario
 	var checkFields map[string]bool = map[string]bool{"GeneralUserPassword": true, "GeneralUserPasswordRepeat": true, "GeneralUserLanguage": true, "GeneralUserLogin": true}
@@ -429,6 +430,9 @@ func SetGeneralUser(dataInput string, s utils.CommonSession, connData *db.ConnDa
 			if r.RoleCode == "en" {
 				enlaceTerritorialRoleFound = true
 			}
+			if r.RoleCode == "an" {
+				notificationAgentRoleFound = true
+			}
 		}
 
 		// El rol "ro" (Operador de seguimiento) requiere indicar el equipo de seguimiento
@@ -439,6 +443,11 @@ func SetGeneralUser(dataInput string, s utils.CommonSession, connData *db.ConnDa
 			}
 		} else {
 			userRequest.User.GeneralUserTeam = ""
+		}
+
+		// Solo el agente de notificaciones puede tener permiso de radicar.
+		if !notificationAgentRoleFound {
+			userRequest.User.GeneralUserCanRadicar = false
 		}
 
 		// El rol "en" (Enlace territorial) requiere indicar el departamento asignado.
@@ -1098,6 +1107,7 @@ func UpdateGeneralUserByICode(dataInput string, id string, s utils.CommonSession
 	var mechanismRoleFound bool = false
 	var riskOperatorRoleFound bool = false
 	var enlaceTerritorialRoleFound bool = false
+	var notificationAgentRoleFound bool = false
 
 	// Se obtiene el usuario actual a actualizar basado en su ICode
 	var by common_controllers.By = common_controllers.By{
@@ -1216,6 +1226,9 @@ func UpdateGeneralUserByICode(dataInput string, id string, s utils.CommonSession
 			if r.RoleCode == "en" {
 				enlaceTerritorialRoleFound = true
 			}
+			if r.RoleCode == "an" {
+				notificationAgentRoleFound = true
+			}
 		}
 
 		// El rol "ro" (Operador de seguimiento) requiere indicar el equipo de seguimiento
@@ -1226,6 +1239,11 @@ func UpdateGeneralUserByICode(dataInput string, id string, s utils.CommonSession
 			}
 		} else {
 			userRequest.User.GeneralUserTeam = ""
+		}
+
+		// Solo el agente de notificaciones puede tener permiso de radicar.
+		if !notificationAgentRoleFound {
+			userRequest.User.GeneralUserCanRadicar = false
 		}
 
 		if enlaceTerritorialRoleFound {
@@ -1329,6 +1347,7 @@ func UpdateGeneralUserByICode(dataInput string, id string, s utils.CommonSession
 	usrToUpdate.GeneralUserLanguage = userRequest.User.GeneralUserLanguage
 	usrToUpdate.GeneralUserTeam = userRequest.User.GeneralUserTeam
 	usrToUpdate.GeneralUserAssignedDepartment = userRequest.User.GeneralUserAssignedDepartment
+	usrToUpdate.GeneralUserCanRadicar = userRequest.User.GeneralUserCanRadicar
 
 	usrToUpdate.GeneralUserGeneralUserProfile.GeneralUserProfileGender = userRequest.User.GeneralUserGeneralUserProfile.GeneralUserProfileGender
 	usrToUpdate.GeneralUserGeneralUserProfile.GeneralUserProfileDescription = userRequest.User.GeneralUserGeneralUserProfile.GeneralUserProfileDescription

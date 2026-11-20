@@ -63,10 +63,10 @@ Pantalla: Notificaciones
 │   ├── Input texto "Número de identidad"
 │   ├── Input texto "Entidad"
 │   ├── Input texto "Número radicado"
-│   └── [v2, solo rol an] 3 dropdowns (mismo catálogo de agentes an activos):
-│       ├── Select "Revisado por"
-│       ├── Select "Radicado por"
-│       └── Select "Respuesta registrada por"
+│   └── [v2, solo rol an] 3 dropdowns de agentes an activos:
+│       ├── Select "Revisado por" (todos los an activos)
+│       ├── Select "Radicado por" (solo an con general_user_can_radicar = true)
+│       └── Select "Respuesta registrada por" (todos los an activos)
 │
 ├── [v-if: !isLoading && !loadError] Tabla de oficios
 │   │
@@ -133,11 +133,13 @@ Modales (renderizados siempre, visibles según activeModal)
 ├── Modal "Corregir oficio" [estado: en_correccion | rol: op, ro]
 │   └── Sin cambio en campos notificationUserId*
 │
-├── Modal "Radicar oficio — Aprobación jurídica" [estado: aprobacion_juridica | rol: an]
+├── Modal "Radicar oficio — Aprobación jurídica" [estado: aprobacion_juridica o para_radicar | rol: an con general_user_can_radicar]
 │   │   Modal único de radicación en uso (reemplaza modal_radicar.html)
-│   └── Footer: [Cancelar] [Por corregir] [Marcar oficio como radicado]
-│       → radicar → notificationUserIdRadicado = userId (reemplaza)
-│       → radicado_by → se mantiene lógica actual
+│   │   El botón Gestionar de estos estados solo aparece si el agente de sesión puede radicar.
+│   │   Revisar (para_revisar) y registrar respuesta (radicado) no exigen ese permiso.
+│   └── Footer: [Cancelar] [Marcar oficio como radicado]
+│       → radicar → notificationUserIdRadicado = UserICode de la sesión (reemplaza)
+│       → radicado_by → mismo usuario de sesión
 │
 ├── modal_radicar.html [OBSOLETO — no referenciar en v2]
 │   └── Archivo legacy; flujo real usa modal_aprobar.html

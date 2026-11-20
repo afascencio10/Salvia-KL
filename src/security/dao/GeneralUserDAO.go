@@ -17,6 +17,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/jackc/pgx/v4"
 )
 
 var (
@@ -47,6 +49,7 @@ var (
 		"GeneralUserAssignedDepartment":      {Name: "GeneralUserAssignedDepartment", DBName: "general_user_assigned_department", Alias: "", ModelType: "string", MinSize: 0, MaxSize: 20, Required: false},
 		"GeneralUserEntityBranchId":          {Name: "GeneralUserEntityBranchId", DBName: "entity_branch_id", Alias: "", ModelType: "int64", MinSize: 0, MaxSize: 0, Required: false},
 		"GeneralUserArticulatingMechanismId": {Name: "GeneralUserArticulatingMechanismId", DBName: "articulating_mechanism_id", Alias: "", ModelType: "string", MinSize: 0, MaxSize: 36, Required: false},
+		"GeneralUserCanRadicar":              {Name: "GeneralUserCanRadicar", DBName: "general_user_can_radicar", Alias: "", ModelType: "bool", MinSize: 0, MaxSize: 0, Required: false},
 	}
 )
 
@@ -77,6 +80,8 @@ type GeneralUserDTO struct {
 	GeneralUserEntityBranchId int64 `json:"entityBranchId"`
 	// GeneralUserArticulatingMechanismId: registro 1:1 del usuario rol mc.
 	GeneralUserArticulatingMechanismId string `json:"articulatingMechanismId"`
+	// GeneralUserCanRadicar: el agente de notificaciones (rol an) puede radicar oficios.
+	GeneralUserCanRadicar bool `json:"canRadicar"`
 }
 
 // GeneralUserPgDB es la estructura que representa el modelo de datos de GeneralUser tal
@@ -95,6 +100,7 @@ type GeneralUserPgDB struct {
 	GeneralUserAssignedDepartment      sql.NullString
 	GeneralUserEntityBranchId          sql.NullInt64
 	GeneralUserArticulatingMechanismId sql.NullString
+	GeneralUserCanRadicar              sql.NullBool
 	// Campos de formulario que no hacen parte del modelo en la BD
 	GeneralUserPasswordRepeat string           `json:"pass2"`
 	GeneralUserRoles          []sql.NullInt64  `json:"roles"`
@@ -185,14 +191,14 @@ func SetGeneralUser(user *GeneralUserDTO, connData *db.ConnData, clientConfig *d
 	}
 
 	// Se define la lista de campos que se insertarán en la BD.
-	var usrFieldsSlice []string = []string{"GeneralUserICode", "GeneralUserCreationDate", "GeneralUserUpdateDate", "GeneralUserLogin", "GeneralUserPassword", "GeneralUserStatus", "GeneralUserLanguage", "GeneralUserGeneralUserProfile", "GeneralUserTeam", "GeneralUserAssignedDepartment", "GeneralUserEntityBranchId", "GeneralUserArticulatingMechanismId"}
+	var usrFieldsSlice []string = []string{"GeneralUserICode", "GeneralUserCreationDate", "GeneralUserUpdateDate", "GeneralUserLogin", "GeneralUserPassword", "GeneralUserStatus", "GeneralUserLanguage", "GeneralUserGeneralUserProfile", "GeneralUserTeam", "GeneralUserAssignedDepartment", "GeneralUserEntityBranchId", "GeneralUserArticulatingMechanismId", "GeneralUserCanRadicar"}
 	var usrFieldsAliasSlice []string = []string{}
 
 	// Se genera la query de inserción utilizando la función GetSQL.
 	var query string = common_dao.GetSQL(common_dao.SQL_INSERT, usrFieldsSlice, usrFieldsAliasSlice, GeneralUserDBName, []string{}, []string{}, []string{"GeneralUserId"}, common_dao.SQL_AND, GeneralUserDBScheme, GeneralUserFieldDefinitions, false)
 
 	// Se ejecuta la query con los parámetros correspondientes.
-	persistenceCtrl.QueryRow(context.Background(), query, user.GeneralUserICode, user.GeneralUserCreationDate.Format(common_config.DateTime.DB_DATE_TIME_FORMAT), user.GeneralUserUpdateDate.Format(common_config.DateTime.DB_DATE_TIME_FORMAT), user.GeneralUserLogin, user.GeneralUserPassword, user.GeneralUserStatus, user.GeneralUserLanguage, profileId, user.GeneralUserTeam, user.GeneralUserAssignedDepartment, entityBranchID, articulatingMechanismID)
+	persistenceCtrl.QueryRow(context.Background(), query, user.GeneralUserICode, user.GeneralUserCreationDate.Format(common_config.DateTime.DB_DATE_TIME_FORMAT), user.GeneralUserUpdateDate.Format(common_config.DateTime.DB_DATE_TIME_FORMAT), user.GeneralUserLogin, user.GeneralUserPassword, user.GeneralUserStatus, user.GeneralUserLanguage, profileId, user.GeneralUserTeam, user.GeneralUserAssignedDepartment, entityBranchID, articulatingMechanismID, user.GeneralUserCanRadicar)
 	persistenceCtrl.Scan(&user.GeneralUserId)
 
 	if persistenceCtrl.Error != nil {
@@ -228,7 +234,7 @@ func UpdateGeneralUserByICode(user *GeneralUserDTO, connData *db.ConnData, clien
 	}
 
 	// Se definen los campos que se actualizarán.
-	var usrFieldsSlice []string = []string{"GeneralUserUpdateDate", "GeneralUserPassword", "GeneralUserLanguage", "GeneralUserStatus", "GeneralUserTeam", "GeneralUserAssignedDepartment", "GeneralUserEntityBranchId", "GeneralUserArticulatingMechanismId"}
+	var usrFieldsSlice []string = []string{"GeneralUserUpdateDate", "GeneralUserPassword", "GeneralUserLanguage", "GeneralUserStatus", "GeneralUserTeam", "GeneralUserAssignedDepartment", "GeneralUserEntityBranchId", "GeneralUserArticulatingMechanismId", "GeneralUserCanRadicar"}
 	var usrFieldsAliasSlice []string = []string{}
 
 	// Se genera la query de actualización utilizando la función GetSQL.
@@ -236,7 +242,7 @@ func UpdateGeneralUserByICode(user *GeneralUserDTO, connData *db.ConnData, clien
 
 	// Se ejecuta la query con los parámetros correspondientes.
 	persistenceCtrl.Exec(context.Background(), query,
-		user.GeneralUserICode, user.GeneralUserUpdateDate.Format(common_config.DateTime.DB_DATE_TIME_FORMAT), user.GeneralUserPassword, user.GeneralUserLanguage, user.GeneralUserStatus, user.GeneralUserTeam, user.GeneralUserAssignedDepartment, entityBranchID, articulatingMechanismID)
+		user.GeneralUserICode, user.GeneralUserUpdateDate.Format(common_config.DateTime.DB_DATE_TIME_FORMAT), user.GeneralUserPassword, user.GeneralUserLanguage, user.GeneralUserStatus, user.GeneralUserTeam, user.GeneralUserAssignedDepartment, entityBranchID, articulatingMechanismID, user.GeneralUserCanRadicar)
 
 	if persistenceCtrl.Error != nil {
 		fmt.Println("SQL Query: ", query)
@@ -383,7 +389,7 @@ func GetGeneralUser(by common_controllers.By, user *GeneralUserDTO, connData *db
 	}
 
 	// Se definen los campos a consultar para el usuario, el perfil y el municipio.
-	var usrFieldsSlice []string = []string{"GeneralUserId", "GeneralUserICode", "GeneralUserCreationDate", "GeneralUserUpdateDate", "GeneralUserLogin", "GeneralUserPassword", "GeneralUserStatus", "GeneralUserLanguage", "GeneralUserGeneralUserProfile", "GeneralUserTeam", "GeneralUserAssignedDepartment", "GeneralUserEntityBranchId", "GeneralUserArticulatingMechanismId"}
+	var usrFieldsSlice []string = []string{"GeneralUserId", "GeneralUserICode", "GeneralUserCreationDate", "GeneralUserUpdateDate", "GeneralUserLogin", "GeneralUserPassword", "GeneralUserStatus", "GeneralUserLanguage", "GeneralUserGeneralUserProfile", "GeneralUserTeam", "GeneralUserAssignedDepartment", "GeneralUserEntityBranchId", "GeneralUserArticulatingMechanismId", "GeneralUserCanRadicar"}
 	var usrFieldsAliasSlice []string = []string{}
 
 	var profileFieldsSlice []string = []string{"GeneralUserProfileId", "GeneralUserProfileICode", "GeneralUserProfileCreationDate", "GeneralUserProfileUpdateDate",
@@ -426,7 +432,7 @@ func GetGeneralUser(by common_controllers.By, user *GeneralUserDTO, connData *db
 
 	// Se escanean los resultados de la query.
 	persistenceCtrl.Scan(&userPg.GeneralUserId, &userPg.GeneralUserICode, &userPg.GeneralUserCreationDate, &userPg.GeneralUserUpdateDate, &userPg.GeneralUserLogin,
-		&userPg.GeneralUserPassword, &userPg.GeneralUserStatus, &userPg.GeneralUserLanguage, &profile.GeneralUserProfileId, &userPg.GeneralUserTeam, &userPg.GeneralUserAssignedDepartment, &userPg.GeneralUserEntityBranchId, &userPg.GeneralUserArticulatingMechanismId,
+		&userPg.GeneralUserPassword, &userPg.GeneralUserStatus, &userPg.GeneralUserLanguage, &profile.GeneralUserProfileId, &userPg.GeneralUserTeam, &userPg.GeneralUserAssignedDepartment, &userPg.GeneralUserEntityBranchId, &userPg.GeneralUserArticulatingMechanismId, &userPg.GeneralUserCanRadicar,
 		&profile.GeneralUserProfileId, &profile.GeneralUserProfileICode, &profile.GeneralUserProfileCreationDate, &profile.GeneralUserProfileUpdateDate,
 		&profile.GeneralUserProfileGender, &profile.GeneralUserProfileNick, &profile.GeneralUserProfileDescription, &profile.GeneralUserProfileNames,
 		&profile.GeneralUserProfileLastNames, &profile.GeneralUserProfileDocType, &profile.GeneralUserProfileDocNumber, &profile.GeneralUserProfileTown,
@@ -1013,5 +1019,37 @@ func (obj *GeneralUserPgDB) ToDTO() GeneralUserDTO {
 		dto.GeneralUserArticulatingMechanismId = obj.GeneralUserArticulatingMechanismId.String
 	}
 
+	if obj.GeneralUserCanRadicar.Valid {
+		dto.GeneralUserCanRadicar = obj.GeneralUserCanRadicar.Bool
+	}
+
 	return dto
+}
+
+// GeneralUserCanRadicarByICode indica si el usuario puede radicar oficios.
+// Si el usuario no existe, devuelve false sin error.
+func GeneralUserCanRadicarByICode(iCode string, connData *db.ConnData, clientConfig *db.DBClientConfig, serverConfig *db.DBServerConfig) (bool, error) {
+	iCode = strings.TrimSpace(iCode)
+	if iCode == "" {
+		return false, nil
+	}
+
+	var persistenceCtrl common_controllers.PersistenceController
+	persistenceCtrl.Setup(connData, clientConfig, serverConfig)
+	if persistenceCtrl.Error != nil {
+		return false, persistenceCtrl.Error
+	}
+
+	var can sql.NullBool
+	persistenceCtrl.QueryRow(context.Background(),
+		`SELECT general_user_can_radicar FROM security.general_user WHERE general_user_i_code = $1`,
+		iCode)
+	persistenceCtrl.Scan(&can)
+	if persistenceCtrl.Error != nil {
+		if errors.Is(persistenceCtrl.Error, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, persistenceCtrl.Error
+	}
+	return can.Valid && can.Bool, nil
 }

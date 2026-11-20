@@ -80,7 +80,7 @@
                 <label>Radicado por</label>
                 <select v-model="filters.radicadoPor" class="nf-filter-input form-control">
                     <option value="">Todos</option>
-                    <option v-for="agent in notificationAgents" :key="'rad-' + agent.icode" :value="agent.icode">
+                    <option v-for="agent in radicadoPorAgents" :key="'rad-' + agent.icode" :value="agent.icode">
                         ${ agent.names } ${ agent.lastNames }
                     </option>
                 </select>
@@ -256,7 +256,8 @@
     window.NotifConfig = {
         currentUser:   "{{.currentUser}}",
         currentRole:   "{{.currentRole}}",
-        currentUserId: "{{.currentUserId}}"
+        currentUserId: "{{.currentUserId}}",
+        canRadicar:    {{if .canRadicar}}true{{else}}false{{end}}
     };
 </script>
 <script src="/static/js/components/notifications.js"></script>

@@ -94,7 +94,8 @@ func (r *agentLightRepository) FindAllByRole(ctx context.Context, roleCode strin
 			"gu.general_user_i_code, "+
 				"COALESCE(gup.general_user_profile_names, '') AS general_user_profile_names, "+
 				"COALESCE(gup.general_user_profile_last_names, '') AS general_user_profile_last_names, "+
-				"gu.general_user_team",
+				"gu.general_user_team, "+
+				"COALESCE(gu.general_user_can_radicar, false) AS general_user_can_radicar",
 		).
 		Joins("LEFT JOIN security.general_user_profile gup ON gup.general_user_profile_id = gu.general_user_general_user_profile").
 		Joins("JOIN security.rel_role_general_user rr ON rr.general_user_id = gu.general_user_id").
