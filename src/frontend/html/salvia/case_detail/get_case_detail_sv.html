@@ -63,9 +63,11 @@
     <!-- ── HEADER ── -->
     <div class="cd-header">
       <div class="cd-header-left">
-        <div class="cd-avatar">${ caso.victimCaseVictimName ? caso.victimCaseVictimName.charAt(0).toUpperCase() : '?' }</div>
+        <div class="cd-avatar">${ (nombreIdentitarioCabecera || caso.victimCaseVictimName) ? (nombreIdentitarioCabecera || caso.victimCaseVictimName).charAt(0).toUpperCase() : '?' }</div>
         <div>
-          <p class="cd-case-name">${ caso.victimCaseVictimName }</p>
+          <!-- Formato de nombre: si hay nombre identitario va como principal y el nombre completo debajo; si no, solo el nombre actual. Editar solo aquí. -->
+          <p class="cd-case-name">${ nombreIdentitarioCabecera || caso.victimCaseVictimName }</p>
+          <p v-if="nombreIdentitarioCabecera" class="cd-case-sub" style="margin-top:0!important">Nombre completo: ${ caso.victimCaseVictimName }</p>
           <p class="cd-case-sub">
             ${ form1 && form1.age ? form1.age + ' años' : '' }
             <span v-if="townName || deptName"> · </span>
@@ -1480,6 +1482,12 @@ var home = Vue.createApp({
       if (!this.editarSeg.fecha) return false;
       if (this.editarSeg.fecha < this.fechaHoy) return false;
       return true;
+    },
+    // Nombre identitario para la cabecera; '' si no hay (vacío, 'No registra' o 'Pendiente').
+    nombreIdentitarioCabecera() {
+      var n = (this.nombreIdentitario || '').trim();
+      var l = n.toLowerCase();
+      return (!n || l === 'no registra' || l === 'pendiente') ? '' : n;
     },
     puedeReasignar() {
       // Cualquier supervisor puede reasignar cualquier caso

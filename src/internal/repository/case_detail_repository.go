@@ -230,9 +230,14 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 		result.EdadCalculada = resumen.Edad
 		result.TipoAgresorResumen = resumen.RelAgresor
 
-		// Nombre identitario (solo form2)
+		// Nombre identitario: V2 guarda en victim_case_form2_identity_name y
+		// Registro V3 (CI_3) en victim_case_form2_victim_identity_name.
 		var identityName string
 		r.db.WithContext(ctx).Raw(`SELECT COALESCE(victim_case_form2_identity_name, '') FROM salvia.victim_case_form2 WHERE victim_case_form2_victim_case = ?`, vc.VictimCaseId).Scan(&identityName)
+		if strings.TrimSpace(identityName) == "" {
+			// Consulta separada: si la columna V3 no existe en algún entorno, no afecta la lectura V2.
+			r.db.WithContext(ctx).Raw(`SELECT COALESCE(victim_case_form2_victim_identity_name, '') FROM salvia.victim_case_form2 WHERE victim_case_form2_victim_case = ?`, vc.VictimCaseId).Scan(&identityName)
+		}
 		if identityName != "" {
 			result.NombreIdentitario = identityName
 		} else {
