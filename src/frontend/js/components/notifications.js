@@ -33,6 +33,11 @@
 
                 currentTab: 'todos',
                 gestionScope: 'todos',
+                suppressEstadoWatch: false,
+
+                countPorRevisar: 0,
+                countPorRadicar: 0,
+                countPorResponder: 0,
 
                 filters: {
                     estado:       '',
@@ -236,8 +241,11 @@
                         params.set('manageableOnly', 'true');
                     }
                 } else if (role === 'an') {
+                    const queueState = this.queueStateForTab(this.currentTab);
                     const gestionarMios = this.currentTab === 'gestionar' && this.gestionScope === 'mios';
-                    if (this.currentTab === 'mis_oficios' || gestionarMios) {
+                    if (queueState) {
+                        params.set('listAll', 'true');
+                    } else if (this.currentTab === 'mis_oficios' || gestionarMios) {
                         params.set('mineOnly', 'true');
                         if (userId) {
                             params.set('notificationAgentId', userId);
@@ -261,7 +269,10 @@
                         params.set('notificationUserIdResponse', this.filters.respuestaPor);
                     }
                 }
-                if (this.filters.estado) {
+                const queueState = role === 'an' ? this.queueStateForTab(this.currentTab) : '';
+                if (queueState) {
+                    params.set('state', queueState);
+                } else if (this.filters.estado) {
                     params.set('state', this.filters.estado);
                 }
                 if (this.filters.identidad.trim()) {
@@ -312,6 +323,15 @@
                         }
                         if (response && typeof response.pendingCount === 'number') {
                             this.pendingCount = response.pendingCount;
+                        }
+                        if (response && typeof response.countPorRevisar === 'number') {
+                            this.countPorRevisar = response.countPorRevisar;
+                        }
+                        if (response && typeof response.countPorRadicar === 'number') {
+                            this.countPorRadicar = response.countPorRadicar;
+                        }
+                        if (response && typeof response.countPorResponder === 'number') {
+                            this.countPorResponder = response.countPorResponder;
                         }
 
                         if (this.currentPage > 0 && this.currentPage >= this.numPages) {
@@ -420,11 +440,22 @@
                 return this.priorityLabels[priority] || priority;
             },
 
+            queueStateForTab(tab) {
+                if (tab === 'revisar') return 'para_revisar';
+                if (tab === 'radicar') return 'aprobacion_juridica';
+                if (tab === 'responder') return 'radicado';
+                return '';
+            },
+
             switchTab(tab) {
                 if (tab === 'todos') {
                     this.gestionScope = 'todos';
                 } else if (tab === 'mis_oficios') {
                     this.gestionScope = 'mios';
+                }
+                if (this.queueStateForTab(tab) && this.filters.estado) {
+                    this.suppressEstadoWatch = true;
+                    this.filters.estado = '';
                 }
                 this.currentTab  = tab;
                 this.currentPage = 0;
@@ -740,6 +771,13 @@
             filters: {
                 deep: true,
                 handler() {
+                    if (this.suppressEstadoWatch) {
+                        this.suppressEstadoWatch = false;
+                        return;
+                    }
+                    if (this.currentRole === 'an' && this.queueStateForTab(this.currentTab) && this.filters.estado) {
+                        this.currentTab = 'todos';
+                    }
                     this.currentPage = 0;
                     clearTimeout(this.filterDebounceTimer);
                     this.filterDebounceTimer = setTimeout(() => {

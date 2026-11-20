@@ -126,11 +126,14 @@ func (c *EntityLetterController) List(ctx *gin.Context) {
 				return
 			}
 			ctx.JSON(http.StatusOK, gin.H{
-				"items":        result.Items,
-				"total":        result.Total,
-				"page":         result.Page,
-				"pageSize":     result.PageSize,
-				"pendingCount": result.PendingCount,
+				"items":             result.Items,
+				"total":             result.Total,
+				"page":              result.Page,
+				"pageSize":          result.PageSize,
+				"pendingCount":      result.PendingCount,
+				"countPorRevisar":   result.CountPorRevisar,
+				"countPorRadicar":   result.CountPorRadicar,
+				"countPorResponder": result.CountPorResponder,
 			})
 			return
 		}

@@ -24,6 +24,7 @@
         <button class="nf-tab" :class="{ active: currentTab === 'todos' }" @click="switchTab('todos')">
             Todos
         </button>
+        <!-- Mis Oficios y Oficios por gestionar quedan fuera: cualquier agente ve todas las colas por estado.
         <button class="nf-tab" :class="{ active: currentTab === 'mis_oficios' }" @click="switchTab('mis_oficios')">
             Mis Oficios
         </button>
@@ -34,6 +35,19 @@
         <button v-else class="nf-tab" :class="{ active: currentTab === 'gestionar' }" @click="switchTab('gestionar')">
             Oficios por gestionar asignados a mí
             <span class="nf-tab-badge">${ pendingCount }</span>
+        </button>
+        -->
+        <button class="nf-tab" :class="{ active: currentTab === 'revisar' }" @click="switchTab('revisar')">
+            Por Revisar
+            <span class="nf-tab-badge">${ countPorRevisar }</span>
+        </button>
+        <button class="nf-tab" :class="{ active: currentTab === 'radicar' }" @click="switchTab('radicar')">
+            Por radicar
+            <span class="nf-tab-badge">${ countPorRadicar }</span>
+        </button>
+        <button class="nf-tab" :class="{ active: currentTab === 'responder' }" @click="switchTab('responder')">
+            Por responder
+            <span class="nf-tab-badge">${ countPorResponder }</span>
         </button>
     </div>
 
