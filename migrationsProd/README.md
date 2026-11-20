@@ -10,6 +10,26 @@ aplicación no los hace sola.
 > ⏳ PENDIENTE en la tabla de abajo**, en orden por nombre (la fecha va primero) y
 > **antes** de publicar el código que lo usa.
 
+## Se aplican solas al arrancar
+
+Desde ahora la aplicación aplica sola, al arrancar, las migraciones fechadas de
+`src/migrations/` (`seed.EnsureMigraciones`, llamada desde `main.go` **antes** de
+levantar el router). Por eso **cada migración nueva debe ser idempotente** y no
+puede traer `DROP`, `TRUNCATE` ni `DELETE FROM`: la que los traiga se rechaza y se
+corre a mano, con respaldo, como se explica abajo.
+
+- Cada archivo corre en **una sola transacción**: queda completo o no cambia nada.
+- Espera como máximo 5 s por un bloqueo de tabla y 2 min por sentencia; si la tabla
+  está ocupada falla, avisa en el log (`[WARN] migraciones automáticas`) y se
+  reintenta en el próximo arranque. La app arranca igual.
+- Lleva la cuenta en `salvia.data_load` (nombre + huella del archivo): no repite lo
+  ya aplicado y vuelve a aplicar el archivo si cambia.
+- Si el usuario de la aplicación no es dueño de la tabla, el `ALTER TABLE` falla y
+  no queda nada a medias: córrela a mano con un usuario dueño.
+- `SALVIA_SKIP_AUTO_MIGRATIONS=1` la apaga.
+
+Esta carpeta sigue siendo el registro de lo que se aplicó en producción.
+
 ## Estado
 
 | Archivo | Qué cambia | Develop (Supabase) | Producción |
