@@ -29,6 +29,11 @@ import (
 //go:embed config/*
 var configAssets embed.FS
 
+// Solo las migraciones fechadas (AAAAMMDD_tema.sql); las add_*/alter_* viejas no se tocan.
+//
+//go:embed migrations/2*.sql
+var migrationsAssets embed.FS
+
 //go:embed frontend/* frontend/*/* frontend/*/*/* frontend/*/*/*/* frontend/*/*/*/*/*
 var frontendAssets embed.FS
 
@@ -49,18 +54,28 @@ func main() {
 	utils.ConfigAssets = configAssets
 	utils.FrontendAssets = frontendAssets
 
+	// ── Nuevo patrón: GORM + Repository + Service + Controller ──────────────
+	gormDB, err := internaldb.NewGormDB(utils.LoadDBCLientConfig().AsGormConfig())
+	if err != nil {
+		log.Fatalf("Error conectando GORM: %v", err)
+	}
+
+	// Migraciones SQL de src/migrations: antes del router porque StartRouter carga
+	// el catálogo de opciones en memoria y no debe leerlo sin las opciones nuevas.
+	// Un fallo solo avisa: la app arranca y la migración se reintenta al reiniciar.
+	// SALVIA_SKIP_AUTO_MIGRATIONS=1 la apaga.
+	if os.Getenv("SALVIA_SKIP_AUTO_MIGRATIONS") == "1" {
+		log.Printf("[INFO] migraciones automáticas apagadas por SALVIA_SKIP_AUTO_MIGRATIONS")
+	} else if _, err := seed.EnsureMigraciones(gormDB, migrationsAssets, "migrations"); err != nil {
+		log.Printf("[WARN] migraciones automáticas: %v", err)
+	}
+
 	var taskFuncs map[string]func() = map[string]func(){"UpdateVictimCasesOwnersAndRoles": salvia_facades.UpdateVictimCasesOwnersAndRoles}
 	go utils.Load(taskFuncs)
 
 	var router *gin.Engine = common_routers.InitRouter()
 	salvia_facades.StartRouter(router)
 	security_routers.StartRouter(router)
-
-	// ── Nuevo patrón: GORM + Repository + Service + Controller ──────────────
-	gormDB, err := internaldb.NewGormDB(utils.LoadDBCLientConfig().AsGormConfig())
-	if err != nil {
-		log.Fatalf("Error conectando GORM: %v", err)
-	}
 
 	// Asegurar que usuarios sin town tengan Bogotá por defecto (evita error 500 en reasignación)
 	gormDB.Exec(`UPDATE security.general_user_profile SET general_user_profile_town = '11001000' WHERE (general_user_profile_town IS NULL OR general_user_profile_town = '') AND general_user_profile_id IN (
@@ -134,6 +149,8 @@ func main() {
 		&models.CaseArticulatingMechanism{},
 		&models.CaseArticulatingMechanismComment{},
 		&models.AppLog{},
+		&models.MapeoActor{},
+		&models.DataLoad{},
 	} {
 		if err := gormDB.AutoMigrate(m); err != nil {
 			log.Printf("[WARN] AutoMigrate %T: %v", m, err)
@@ -186,6 +203,12 @@ func main() {
 		log.Printf("[WARN] entidades genéricas por sector: %v", err)
 	} else if creadas > 0 {
 		log.Printf("[INFO] %d entidad(es) genérica(s) por sector creada(s)", creadas)
+	}
+
+	if escritas, err := seed.EnsureMapeoActores(gormDB); err != nil {
+		log.Printf("[WARN] carga del mapeo de actores: %v", err)
+	} else if escritas > 0 {
+		log.Printf("[INFO] mapeo de actores: %d fila(s) cargada(s)", escritas)
 	}
 
 	if aplicado, err := seed.EnsureSeguimientoV4Alcance(gormDB); err != nil {
