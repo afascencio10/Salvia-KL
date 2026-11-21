@@ -53,24 +53,44 @@ func TestEmptyCaseStatusBindsToActive(t *testing.T) {
 		t.Fatal("el bind debe cubrir el estado en blanco")
 	}
 
+	if strings.Contains(caseStatusSelect, "'bo'") || strings.Contains(caseStatusSelect, "'in'") || strings.Contains(caseStatusSelect, "'te'") {
+		t.Fatalf("el SELECT no reescribe bo, in ni te:\n%s", caseStatusSelect)
+	}
+
 	where, args := buildCasesListWhere(CasesListFilters{FilterEstadoCaso: "ra"})
 	if !strings.Contains(where, "btrim(vc.victim_case_status) = ''") {
 		t.Fatalf("filtrar Activo debe incluir el estado vacío:\n%s", where)
+	}
+	if strings.Contains(where, "'bo'") || strings.Contains(where, "'in'") || strings.Contains(where, "'te'") {
+		t.Fatalf("sin agrupar, Activo no debe arrastrar bo/in/te:\n%s", where)
 	}
 	if len(args) != 1 || args[0] != "ra" {
 		t.Fatalf("el filtro Activo debe comparar contra ra, obtuvo %#v", args)
 	}
 
-	where, args = buildCasesListWhere(CasesListFilters{FilterEstadoCaso: "in"})
-	if strings.Contains(where, "btrim(vc.victim_case_status)") {
-		t.Fatalf("Iniciado no debe arrastrar los vacíos:\n%s", where)
+	where, args = buildCasesListWhere(CasesListFilters{FilterEstadoCaso: "ra", GroupFormStatusesWithActive: true})
+	if !strings.Contains(where, "btrim(vc.victim_case_status) = ''") {
+		t.Fatalf("filtrar Activo agrupado debe incluir el estado vacío:\n%s", where)
+	}
+	for _, code := range []string{"'bo'", "'in'", "'te'"} {
+		if !strings.Contains(where, code) {
+			t.Fatalf("filtrar Activo agrupado debe incluir %s:\n%s", code, where)
+		}
+	}
+	if len(args) != 1 || args[0] != "ra" {
+		t.Fatalf("el filtro Activo agrupado debe comparar contra ra, obtuvo %#v", args)
+	}
+
+	where, args = buildCasesListWhere(CasesListFilters{FilterEstadoCaso: "in", GroupFormStatusesWithActive: true})
+	if strings.Contains(where, "btrim(vc.victim_case_status)") || strings.Contains(where, "'bo'") {
+		t.Fatalf("Iniciado no debe arrastrar vacíos ni otros estados de formulario:\n%s", where)
 	}
 	if !strings.Contains(where, "vc.victim_case_status = ?") || len(args) != 1 || args[0] != "in" {
 		t.Fatalf("Iniciado debe ser igualdad exacta, where=%s args=%#v", where, args)
 	}
 
-	where, args = buildCasesListWhere(CasesListFilters{FilterEstadoCaso: "cd"})
-	if strings.Contains(where, "btrim(vc.victim_case_status)") {
+	where, args = buildCasesListWhere(CasesListFilters{FilterEstadoCaso: "cd", GroupFormStatusesWithActive: true})
+	if strings.Contains(where, "btrim(vc.victim_case_status)") || strings.Contains(where, "'bo'") {
 		t.Fatalf("otro estado no debe arrastrar los vacíos:\n%s", where)
 	}
 	if !strings.Contains(where, "vc.victim_case_status = ?") || len(args) != 1 || args[0] != "cd" {

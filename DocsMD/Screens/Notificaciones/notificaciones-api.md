@@ -15,9 +15,9 @@ GET /api/v1/entity-letters
 | `op` / `ro` | Todos mis oficios | `agentId={userId}` |
 | `op` / `ro` | Oficios por gestionar | `agentId={userId}&manageableOnly=true` |
 | `an` | Todos | `listAll=true` |
-| `an` | Mis Oficios | `mineOnly=true&notificationAgentId={userId}` |
-| `an` | Oficios por gestionar (desde Todos) | `listAll=true&manageableOnly=true` |
-| `an` | Oficios por gestionar asignados a mí (desde Mis Oficios) | `mineOnly=true&notificationAgentId={userId}&manageableOnly=true` |
+| `an` | Por Revisar | `listAll=true&state=para_revisar` |
+| `an` | Por radicar | `listAll=true&state=aprobacion_juridica` |
+| `an` | Por responder | `listAll=true&state=radicado` |
 
 ## Paginación
 
@@ -52,9 +52,14 @@ GET /api/v1/entity-letters
   "total": 42,
   "page": 0,
   "pageSize": 5,
-  "pendingCount": 7
+  "pendingCount": 7,
+  "countPorRevisar": 3,
+  "countPorRadicar": 1,
+  "countPorResponder": 4
 }
 ```
+
+`countPorRevisar`, `countPorRadicar` y `countPorResponder` cuentan oficios no borrados en `para_revisar`, `aprobacion_juridica` y `radicado`. No dependen de la pestaña ni de los filtros de texto. `pendingCount` sigue siendo el total gestionable del alcance de la consulta (`op`/`ro` o `an`).
 
 ## Catálogo de agentes `an`
 

@@ -42,14 +42,13 @@ Pantalla: Notificaciones
 │   └── Tab "Oficios por gestionar"
 │       └── Badge con pendingCount del API
 │
-├── Tabs [rol an — v2]
+├── Tabs [rol an]
 │   ├── Tab "Todos"
-│   ├── Tab "Mis Oficios"
-│   ├── [si se llegó desde Todos] Tab "Oficios por gestionar"
-│   │   └── Badge: total gestionables del sistema
-│   └── [si se llegó desde Mis Oficios] Tab "Oficios por gestionar asignados a mí"
-│       └── Badge: gestionables del agente en sesión
-│           (review, radicado o respuesta)
+│   ├── Tab "Por Revisar" — estado `para_revisar`, badge `countPorRevisar`
+│   ├── Tab "Por radicar" — estado `aprobacion_juridica`, badge `countPorRadicar`
+│   └── Tab "Por responder" — estado `radicado`, badge `countPorResponder`
+│       Los badges cuentan todos los oficios del sistema en ese estado y no cambian con la pestaña ni con los filtros de texto.
+│       Mis Oficios y Oficios por gestionar quedan comentados en el template.
 │
 ├── [v-if: isLoading] Estado de carga
 │   ├── Spinner

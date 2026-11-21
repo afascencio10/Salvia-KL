@@ -9,9 +9,11 @@ Disparado por: cambio de valor en el DropdownFilter **"Estado del caso"**
                Handler: `setDropdownFilter('estado_caso', value)`
 
 > **Definición de negocio:** Filtra casos cuyo `salvia.victim_case.victim_case_status`
-> coincide exactamente con el código seleccionado. Las etiquetas visibles en el
-> dropdown son legibles; el `value` enviado al backend es el **código** de 1–2
-> caracteres (misma convención que `get_case_detail_sv.html` → `labelEstado`).
+> coincide con el código seleccionado. Las etiquetas visibles en el dropdown son
+> legibles; el `value` enviado al backend es el **código** de 1–2 caracteres.
+> Activo (`ra`) agrupa el estado vacío y los códigos de formulario `bo`, `in` y `te`,
+> que la tabla muestra como Activo. Esos tres no aparecen en el dropdown. El código
+> guardado no se reescribe. El detalle del caso y Registro V3 siguen con sus etiquetas.
 
 INPUT: {
   filterValue:   código seleccionado en el `<select>`
@@ -33,13 +35,10 @@ INPUT: {
 | `ex`                    | Vencido            | victim_case_status          |
 | `r`                     | Por aprobar        | victim_case_status          |
 | `fc`                    | Recontacto         | victim_case_status          |
-| `bo`                    | Borrador           | victim_case_status          |
-| `in`                    | Iniciado           | victim_case_status          |
-| `te`                    | Terminado          | victim_case_status          |
 | `c`                     | Completado         | victim_case_status          |
 | `iv`                    | Inválido           | victim_case_status          |
 
-Catálogo en `salvia/config/Enums.go` (`VICTIM_CASE_STATUS`). `bo` → `in` → `te` es el flujo de Registro V3 (borrador, tríada completa, formulario terminado). `c` e `iv` son códigos previos (completado, inválido). El filtro Activo (`ra`) sigue incluyendo el estado vacío; el resto es igualdad exacta.
+En la columna, `bo`, `in` y `te` se muestran como Activo (badge de `ra`). No están en el dropdown. Catálogo en `salvia/config/Enums.go` (`VICTIM_CASE_STATUS`). `bo` → `in` → `te` sigue siendo el flujo de Registro V3. `c` e `iv` son códigos previos. El filtro Activo (`ra`) incluye el estado vacío y, en Lista de casos, Mis casos y el Excel, también `bo`, `in` y `te`. El resto es igualdad exacta. El Reporte por agentes no agrupa esos tres códigos.
 
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -121,7 +120,10 @@ PASO 5 — Agregar cláusula WHERE
     WHERE vc.victim_case_status = {código}
 
   // Comparación exacta al código de 1–2 caracteres.
-  // Excepción: ra (Activo) también incluye el estado vacío o en blanco.
+  // Excepción: ra (Activo) incluye el estado vacío o en blanco.
+  // En Lista de casos, Mis casos y el Excel, ra también incluye bo, in y te.
+  // El Reporte por agentes deja Activo en ra más vacío.
+  // Una llamada directa con bo, in o te sigue siendo igualdad exacta.
   // Se combina con AND al resto de filtros aditivos.
 
 
@@ -149,9 +151,6 @@ Registrar en `availableFilters`:
     { value: 'ex', label: 'Vencido' },
     { value: 'r',  label: 'Por aprobar' },
     { value: 'fc', label: 'Recontacto' },
-    { value: 'bo', label: 'Borrador' },
-    { value: 'in', label: 'Iniciado' },
-    { value: 'te', label: 'Terminado' },
     { value: 'c',  label: 'Completado' },
     { value: 'iv', label: 'Inválido' },
   ]
@@ -171,10 +170,10 @@ caseStatusLabel: function(code) {
   var map = {
     ra: 'Activo', is: 'Con novedad', cd: 'Cerrado',
     ex: 'Vencido', r: 'Por aprobar', fc: 'Recontacto',
-    bo: 'Borrador', in: 'Iniciado', te: 'Terminado',
+    bo: 'Activo', in: 'Activo', te: 'Activo',
     c: 'Completado', iv: 'Inválido'
   };
-  return map[code] || '—';
+  return map[code] || 'Desconocido';
 }
 ```
 
@@ -186,9 +185,9 @@ caseStatusLabel: function(code) {
 | Variable / decisión | Propuesta |
 |---------------------|-----------|
 | ¿Badge CSS por estado (badgeEstado en detalle SV)? | Solo texto en v1 |
-| Código desconocido en columna | Mostrar "—" |
+| Código desconocido en columna | Mostrar "Desconocido" |
 | filter_value inválido en backend | Ignorar cláusula o 400 |
-| ¿Estados adicionales en BD no listados en labelEstado? | Resuelto: bo, in, te, c, iv están en el mapa |
+| ¿Estados adicionales en BD no listados en labelEstado? | Resuelto: bo, in y te se muestran como Activo; c e iv tienen etiqueta propia |
 
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

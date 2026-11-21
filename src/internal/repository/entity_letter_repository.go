@@ -11,17 +11,17 @@ import (
 
 // EntityLetterListFilter agrupa los criterios de consulta paginada con relaciones.
 type EntityLetterListFilter struct {
-	AgentID            string
-	NotificationUserID string // legacy v1
-	ListAll            bool   // rol an — tab Todos / gestionar global
-	MineOnly           bool   // rol an — tab Mis Oficios
-	NotificationAgentID string
-	State              string
-	Identidad          string
-	Entidad            string
-	NumeroRadicado     string
-	ManageableOnly     bool
-	ManageableStates   []string
+	AgentID                    string
+	NotificationUserID         string // legacy v1
+	ListAll                    bool   // rol an — tab Todos / gestionar global
+	MineOnly                   bool   // rol an — tab Mis Oficios
+	NotificationAgentID        string
+	State                      string
+	Identidad                  string
+	Entidad                    string
+	NumeroRadicado             string
+	ManageableOnly             bool
+	ManageableStates           []string
 	NotificationUserIDReview   string
 	NotificationUserIDRadicado string
 	NotificationUserIDResponse string
@@ -30,7 +30,10 @@ type EntityLetterListFilter struct {
 // EntityLetterListResult extiende PageResult con el conteo de oficios pendientes de gestionar.
 type EntityLetterListResult struct {
 	PageResult[models.EntityLetterWithRelations]
-	PendingCount int64
+	PendingCount      int64
+	CountPorRevisar   int64
+	CountPorRadicar   int64
+	CountPorResponder int64
 }
 
 // EntityLetterRepository extiende el contrato CRUD genérico con consultas
@@ -326,6 +329,11 @@ func (r *entityLetterRepository) FindWithRelationsFilteredPaginated(
 		return EntityLetterListResult{}, err
 	}
 
+	porRevisar, porRadicar, porResponder, err := r.countNotificationQueues(ctx)
+	if err != nil {
+		return EntityLetterListResult{}, err
+	}
+
 	return EntityLetterListResult{
 		PageResult: PageResult[models.EntityLetterWithRelations]{
 			Items:    items,
@@ -333,7 +341,10 @@ func (r *entityLetterRepository) FindWithRelationsFilteredPaginated(
 			Page:     page,
 			PageSize: pageSize,
 		},
-		PendingCount: pendingCount,
+		PendingCount:      pendingCount,
+		CountPorRevisar:   porRevisar,
+		CountPorRadicar:   porRadicar,
+		CountPorResponder: porResponder,
 	}, nil
 }
 
@@ -366,6 +377,28 @@ func (r *entityLetterRepository) countManageableWithRelations(ctx context.Contex
 		Raw(withRelationsCountSQL+whereExtra, args...).
 		Scan(&count).Error
 	return count, err
+}
+
+// countNotificationQueues cuenta oficios no borrados en las tres colas del agente de notificaciones.
+// No aplica la pestaña ni los filtros de texto: los badges permanecen estables.
+func (r *entityLetterRepository) countNotificationQueues(ctx context.Context) (int64, int64, int64, error) {
+	var row struct {
+		PorRevisar   int64 `gorm:"column:count_por_revisar"`
+		PorRadicar   int64 `gorm:"column:count_por_radicar"`
+		PorResponder int64 `gorm:"column:count_por_responder"`
+	}
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT
+			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_revisar,
+			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_radicar,
+			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_responder
+		FROM salvia.entity_letter el
+		WHERE el.deleted_at IS NULL
+	`, models.EntityLetterStateParaRevisar, models.EntityLetterStateAprobacionJuridica, models.EntityLetterStateRadicado).Scan(&row).Error
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	return row.PorRevisar, row.PorRadicar, row.PorResponder, nil
 }
 
 func (r *entityLetterRepository) UpdateState(ctx context.Context, id, state string) error {

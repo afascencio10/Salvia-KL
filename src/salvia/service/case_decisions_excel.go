@@ -186,12 +186,8 @@ func DecisionStatusLabel(code string) string {
 		return "Completado"
 	case "iv":
 		return "Inválido"
-	case "bo":
-		return "Borrador"
-	case "in":
-		return "Iniciado"
-	case "te":
-		return "Terminado"
+	case "bo", "in", "te":
+		return "Activo"
 	default:
 		code = strings.TrimSpace(code)
 		if code == "" {
@@ -584,7 +580,7 @@ func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current m
 	}
 	origin := normalizeStoredStatus(cur.Status)
 	if isWorkflowStatus(origin) {
-		return nil, false, "El caso está en Borrador, Iniciado o Terminado. Esos estados los cambia el formulario y no esta importación."
+		return nil, false, "Este caso se muestra como Activo, pero su estado lo cambia el formulario y no esta importación."
 	}
 	if statusRaw == "" {
 		return nil, false, "Falta el estado."

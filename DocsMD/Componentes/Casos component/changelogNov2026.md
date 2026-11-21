@@ -1,3 +1,7 @@
+## 2026-11-20 — Lista de casos: Borrador, Iniciado y Terminado se ven como Activo
+
+En la tabla de Lista de casos y de Mis casos, `bo`, `in` y `te` muestran la etiqueta y el badge de Activo. El filtro ya no ofrece esas tres opciones. Elegir Activo sigue trayendo `ra` y el estado vacío, y ahora también esos tres códigos. El valor guardado no se reescribe: Registro V3 sigue usándolos. El Excel de decisiones escribe Activo en la columna Estado; si el caso guardado es uno de esos tres, la importación rechaza la fila y no lo cambia. El Reporte por agentes conserva las tres columnas.
+
 ## 2026-11-11 — Lista de casos: inactivos y dos filtros de asignación
 
 Persona asignada también encuentra agentes inactivos y los marca con la etiqueta Inactivo. Los activos siguen primero. Casos sin asignar y Agente inactivo son dos desplegables: el primero deja los casos sin agente y el segundo los de un agente de seguimiento inactivo. Si los dos están activos, el listado une los grupos.

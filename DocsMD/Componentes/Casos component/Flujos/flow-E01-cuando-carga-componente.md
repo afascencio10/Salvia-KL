@@ -109,7 +109,7 @@ PASO 4 — Renderizar tabla y controles de paginación
           // Mapeo de códigos → etiquetas (misma tabla que get_case_detail_sv labelEstado):
           //   ra → Activo   | is → Con novedad | cd → Cerrado
           //   ex → Vencido  | r  → Por aprobar | fc → Recontacto
-          //   bo → Borrador | in → Iniciado    | te → Terminado
+          //   bo, in, te → Activo (el código guardado no cambia)
           //   c  → Completado | iv → Inválido
           SI código sin mapear: mostrar "Desconocido"
       'barriers' →

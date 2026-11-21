@@ -140,40 +140,24 @@ GET /api/v1/users?role=an&active=true
 | Todos mis oficios | `agentId={userId}` |
 | Oficios por gestionar | `agentId={userId}&manageableOnly=true` |
 
-### Rol `an` — nuevo
+### Rol `an`
 
 | Tab | Valor `currentTab` | Query API |
 |---|---|---|
-| **Todos** | `todos` | Sin filtro de usuario — todos los oficios paginados. Muestra el botón «Oficios por gestionar» |
-| **Mis Oficios** | `mis_oficios` | `mineOnly=true&notificationAgentId={userId}`. Muestra el botón «Oficios por gestionar asignados a mí» |
-| **Oficios por gestionar** | `gestionar` + alcance `todos` | `listAll=true&manageableOnly=true` — todos los gestionables del sistema |
-| **Oficios por gestionar asignados a mí** | `gestionar` + alcance `mios` | `mineOnly=true&notificationAgentId={userId}&manageableOnly=true` |
+| **Todos** | `todos` | Sin filtro de estado — todos los oficios paginados |
+| **Por Revisar** | `revisar` | `listAll=true&state=para_revisar` |
+| **Por radicar** | `radicar` | `listAll=true&state=aprobacion_juridica` |
+| **Por responder** | `responder` | `listAll=true&state=radicado` |
 
-#### Tab "Mis Oficios" — criterio en BD
+Mis Oficios y Oficios por gestionar quedan comentados en el template. `para_radicar` no entra en Por radicar: la acción `radicar` solo sale de `aprobacion_juridica`. Esos oficios siguen en Todos.
 
-Oficio incluido si el usuario logueado aparece en **cualquiera** de los 3 campos nuevos:
+Al entrar a una cola se limpia el select Estado del oficio. Si luego se elige un estado en ese select, la pantalla vuelve a Todos y manda ese estado.
 
-```sql
-(
-  el.notification_user_id_review   = :userId OR
-  el.notification_user_id_radicado = :userId OR
-  el.notification_user_id_response = :userId
-)
-```
+#### Badge de las colas
 
-#### Tab "Oficios por gestionar"
+`countPorRevisar`, `countPorRadicar` y `countPorResponder` cuentan todos los oficios no borrados de ese estado. No cambian al cambiar de pestaña ni al aplicar filtros de texto.
 
-Desde **Todos**: sin filtro por agente. Desde **Mis Oficios**: el mismo criterio de "Mis Oficios" (el agente aparece en alguno de los 3 campos) y solo estados gestionables.
-
-Estados gestionables de `an`:
-
-`para_revisar`, `aprobacion_juridica`, `para_radicar`, `radicado`
-
-`canManage` para rol `an` depende **solo del estado**, no de asignación. La etiqueta del botón no cambia mientras esa pestaña sigue activa.
-
-#### Badge `pendingCount`
-
-Para `an` en Todos y en «Oficios por gestionar»: contar **todos** los oficios gestionables del sistema. En Mis Oficios y en «Oficios por gestionar asignados a mí»: contar solo los gestionables de ese agente.
+`canManage` para rol `an` depende del estado. En `aprobacion_juridica` y `para_radicar` además exige `general_user_can_radicar`.
 
 ---
 
