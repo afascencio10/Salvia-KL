@@ -143,6 +143,8 @@ func (c *CaseTaskController) RegisterRoutes(rg *gin.RouterGroup) {
 	group.POST("/gestion-mecanismo", c.SaveGestionMecanismo)
 	group.POST("/comentario-equipo-tecnico", c.SaveComentarioEquipoTecnico)
 	group.POST("/abrir-mesa-tecnica", c.AbrirMesaTecnica)
+	// Solo lectura: derivados de las mesas técnicas del caso (Análisis del caso).
+	rg.GET("/casos/:id/mesa-tecnica-derivados", c.MesaTecnicaDerivados)
 }
 
 // ListByAssignedUser devuelve las tareas con barrierId asignadas al usuario,

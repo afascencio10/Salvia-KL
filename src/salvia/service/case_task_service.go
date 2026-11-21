@@ -2669,9 +2669,14 @@ func (s *caseTaskService) CompleteWithFormData(ctx context.Context, id string, u
 		// de efectos (enlace, oficio, recomendaciones, timeline genérico) siguen
 		// siendo best-effort en la goroutine, y sideEffectsComiteCaso ya no vuelve
 		// a crear el mecanismo (evitamos duplicar el registro y su timeline).
+		var comiteMecanismoID string
 		if comiteDecisiones(fd)["mecanismo_articulador"] {
-			if _, err := s.createMecanismoFromComite(ctx, task, fd, userId); err != nil {
+			mech, err := s.createMecanismoFromComite(ctx, task, fd, userId)
+			if err != nil {
 				return nil, err
+			}
+			if mech != nil {
+				comiteMecanismoID = mech.ID
 			}
 		}
 
@@ -2701,6 +2706,8 @@ func (s *caseTaskService) CompleteWithFormData(ctx context.Context, id string, u
 		if err := s.repo.UpdateFields(ctx, id, comiteUpdates); err != nil {
 			return nil, fmt.Errorf("CompleteWithFormData: marcar Done: %w", err)
 		}
+		// Vínculo exacto comité → mecanismo (lectura "mesa técnica → derivados").
+		s.mergeComiteDerivados(ctx, id, map[string]string{"mecanismoId": comiteMecanismoID})
 		go s.sideEffectsComiteCaso(context.Background(), task, fd, userId, now)
 
 	case "justificar_remision":
@@ -3952,6 +3959,39 @@ func (s *caseTaskService) activarEnlaceSinBarreraTarea(ctx context.Context, task
 	return nil
 }
 
+// mergeComiteDerivados guarda en case_task.form_data.derivados de la tarea
+// comite_caso los ids de lo que derivó (mecanismoId, entityLetterId,
+// articulacionTaskId), para que el bloque de solo lectura "mesas técnicas" del
+// detalle del caso enlace cada derivado con su mesa de forma exacta. Es un merge
+// no destructivo (el resto de form_data no se toca; las claves vacías se omiten)
+// y solo registra WARN si falla: nunca afecta el flujo de la comité.
+func (s *caseTaskService) mergeComiteDerivados(ctx context.Context, taskID string, ids map[string]string) {
+	clean := map[string]string{}
+	for k, v := range ids {
+		if strings.TrimSpace(v) != "" {
+			clean[k] = v
+		}
+	}
+	if len(clean) == 0 || s.db == nil {
+		return
+	}
+	b, err := json.Marshal(clean)
+	if err != nil {
+		return
+	}
+	if err := s.db.WithContext(ctx).Exec(`
+		UPDATE salvia.case_task
+		SET form_data = jsonb_set(
+			COALESCE(form_data, '{}'::jsonb),
+			'{derivados}',
+			COALESCE(form_data->'derivados', '{}'::jsonb) || ?::jsonb,
+			true)
+		WHERE id = ?
+	`, string(b), taskID).Error; err != nil {
+		log.Printf("[CaseTaskService] WARN: comite_caso no pudo guardar derivados en form_data de %s: %v", taskID, err)
+	}
+}
+
 // sideEffectsComiteCaso ejecuta los efectos de lado de una tarea comite_caso
 // de forma asíncrona (fire-and-forget). Los errores se loguean pero no abortan.
 // NOTA: la decisión "mecanismo_articulador" NO se procesa aquí: se crea de forma
@@ -3960,6 +4000,9 @@ func (s *caseTaskService) activarEnlaceSinBarreraTarea(ctx context.Context, task
 // que ya fue atendido para no perderla en silencio.
 func (s *caseTaskService) sideEffectsComiteCaso(ctx context.Context, task *models.CaseTask, fd map[string]interface{}, userId string, now time.Time) {
 	decisiones, _ := fd["decisiones"].([]interface{})
+	// Ids de lo derivado, para guardarlos en form_data.derivados de la comité.
+	derivados := map[string]string{}
+	defer func() { s.mergeComiteDerivados(ctx, task.ID, derivados) }()
 
 	for _, d := range decisiones {
 		decision, _ := d.(string)
@@ -4010,6 +4053,8 @@ func (s *caseTaskService) sideEffectsComiteCaso(ctx context.Context, task *model
 					}
 					if err := s.repo.Create(ctx, artTask); err != nil {
 						log.Printf("[CaseTaskService] WARN: comite_caso no pudo crear articulacion_territorial para enlace %s: %v", enlaceID, err)
+					} else {
+						derivados["articulacionTaskId"] = artTask.ID
 					}
 				}
 			}
@@ -4043,6 +4088,7 @@ func (s *caseTaskService) sideEffectsComiteCaso(ctx context.Context, task *model
 				log.Printf("[CaseTaskService] WARN: comite_caso no pudo crear entity_letter para tarea %s: %v", task.ID, err)
 				continue
 			}
+			derivados["entityLetterId"] = letter.ID
 			newTask := &models.CaseTask{
 				Category:       "Barreras",
 				Type:           "proyectar_oficio",

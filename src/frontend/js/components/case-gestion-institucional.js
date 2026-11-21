@@ -52,7 +52,7 @@
         .cgi-badge-oficio-radicado { background:#f0fdfa;color:#0f766e;border-color:#99f6e4 }
         .cgi-badge-oficio-respondido { background:#f0fdf4;color:#15803d;border-color:#bbf7d0 }
 
-        .cgi-modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px }
+        .cgi-modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9000;padding:16px }
         .cgi-modal { background:#fff;border-radius:14px;width:100%;max-width:720px;max-height:85vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.2) }
         .cgi-modal-header { display:flex;align-items:flex-start;justify-content:space-between;padding:18px 22px;border-bottom:1px solid #f3f4f6 }
         .cgi-modal-header h3 { margin:0;font-size:.95rem;font-weight:700;color:#111827 }
@@ -139,6 +139,11 @@ app.component('case-gestion-institucional', {
                 'Radicado': this.oficios.filter(function(o) { return o.state === 'radicado'; }).length,
                 'Respondido': this.oficios.filter(function(o) { return o.state === 'respondido'; }).length,
             };
+        },
+        resumenVisible: function() {
+            if (this.cargando || this.error) return false;
+            return this.entidades.length > 0 || this.oficios.length > 0 || this.barriers.length > 0 ||
+                this.resumenObligaciones.global.total > 0;
         },
         estadosBarrera: function() { return CGI_ESTADOS_BARRERA; },
         bucketsOficio: function() { return CGI_BUCKETS_OFICIO; },
@@ -289,7 +294,7 @@ app.component('case-gestion-institucional', {
         },
     },
     template: `
-        <div class="cgi-card">
+        <div v-if="resumenVisible" class="cgi-card">
             <div class="cgi-header">
                 <span>📊</span>
                 <h3>Resumen de Gestión Institucional</h3>
@@ -304,7 +309,7 @@ app.component('case-gestion-institucional', {
 
             <div v-else>
                 <div class="cgi-kpis">
-                    <button type="button" class="cgi-tile cgi-tone-violet" @click="abrirModalEntidades">
+                    <button type="button" class="cgi-tile cgi-tone-violet" @click="abrirModalEntidades()">
                         <p class="cgi-tile-label"><span>🏛️</span>Entidades agregadas</p>
                         <p class="cgi-tile-value">\${ entidades.length }</p>
                     </button>
@@ -364,7 +369,7 @@ app.component('case-gestion-institucional', {
                 </div>
             </div>
 
-            <div v-if="modal" class="cgi-modal-overlay" @click.self="cerrarModal">
+            <teleport to="body"><div v-if="modal" class="cgi-modal-overlay" @click.self="cerrarModal">
                 <div class="cgi-modal">
                     <div class="cgi-modal-header">
                         <div>
@@ -434,7 +439,7 @@ app.component('case-gestion-institucional', {
                         <button class="cgi-btn-cerrar" @click="cerrarModal">Cerrar</button>
                     </div>
                 </div>
-            </div>
+            </div></teleport>
         </div>
     `,
 });

@@ -103,6 +103,11 @@
       </div>
     </div>
 
+    <!-- ── RESUMEN GESTIÓN INSTITUCIONAL (bug 165) ──
+         Única instancia del componente: resumen completo y funcional (clic en anillos/KPIs/badges abre modales de detalle).
+         Se oculta mientras carga, si falla o si el caso no tiene gestión institucional. -->
+    <case-gestion-institucional :case-id="caseICode" :barriers="barriers"></case-gestion-institucional>
+
     <!-- ── BANNER PRÓXIMO SEGUIMIENTO ── -->
     <div v-if="proximoSeguimiento" style="display:flex;align-items:center;gap:10px;padding:12px 20px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;margin-bottom:16px">
       <span style="font-size:1.2rem">📅</span>
@@ -452,18 +457,57 @@
                 Mesa técnica
                 <span style="color:#7c3aed">· ${ analisisMesaTecnica.length } sesión${ analisisMesaTecnica.length !== 1 ? 'es' : '' }</span>
               </p>
-              <div v-for="t in analisisMesaTecnica" :key="t.id" class="cd-deriv-item" style="flex-direction:column;align-items:stretch">
-                <p v-if="t.formData.analisisMesaTecnica" style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ t.formData.analisisMesaTecnica }</p>
-                <div v-if="decisionesMesaTecnica(t).length > 0" style="margin-top:6px">
-                  <div style="font-size:.72rem;color:#6b7280;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">Decisiones tomadas</div>
-                  <div style="display:flex;flex-wrap:wrap;gap:4px">
-                    <span v-for="d in decisionesMesaTecnica(t)" :key="d" style="font-size:.75rem;background:#f3f4f6;color:#374151;padding:2px 8px;border-radius:4px;border:1px solid #e5e7eb">${ d }</span>
+              <!-- Bug 125 (intento 3): cada sesión es una tarjeta. Orden: la más reciente primero
+                   (sesionesMesaTecnicaRecientes); N = analisisMesaTecnica.length - índice, N=1 la más antigua.
+                   Paleta morada del sistema: borde #c4b5fd, encabezado #ede9fe/#5106A7, sombra rgba(81,6,167,.10). -->
+              <div v-for="(t, idx) in sesionesMesaTecnicaRecientes" :key="t.id" style="margin:0 16px 14px;background:#fff;border:1px solid #c4b5fd;border-radius:10px;box-shadow:0 1px 4px rgba(81,6,167,.10);overflow:hidden;box-sizing:border-box;max-width:100%">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:8px 14px;background:#ede9fe;border-bottom:1px solid #c4b5fd;font-size:.8rem;font-weight:700;color:#5106A7">
+                  <span>Sesión ${ analisisMesaTecnica.length - idx } de ${ analisisMesaTecnica.length }</span>
+                  <span style="font-weight:500;color:#6b7280">· 📅 ${ formatFecha(t.completedAt) } · ${ t.assignedUserName || 'Mesa técnica' }</span>
+                </div>
+                <div style="padding:12px 14px;font-size:.83rem;color:#374151">
+                  <p v-if="t.formData.analisisMesaTecnica" style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap;word-break:break-word">${ t.formData.analisisMesaTecnica }</p>
+                  <div v-if="decisionesMesaTecnica(t).length > 0" style="margin-top:10px">
+                    <div style="font-size:.72rem;color:#6b7280;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">Decisiones tomadas</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:4px">
+                      <span v-for="d in decisionesMesaTecnica(t)" :key="d" style="font-size:.75rem;background:#f3f4f6;color:#374151;padding:2px 8px;border-radius:4px;border:1px solid #e5e7eb">${ d }</span>
+                    </div>
+                  </div>
+                  <div v-if="t.formData.gestionaOficioTexto" style="margin-top:10px;font-size:.78rem;color:#374151">
+                    <i class="fa fa-file-lines" style="color:#7c3aed;margin-right:5px"></i><strong>Gestión del oficio:</strong> ${ t.formData.gestionaOficioTexto }
+                  </div>
+                  <!-- Estado de lo derivado por ESTA sesión (solo lectura), emparejado por id de la tarea
+                       comite_caso. Fondo lila #faf5ff, borde izq. #7c3aed. Pastillas: clases existentes
+                       badge-estado + badge-bajo (verde suave) / badge-por-aprobar (ámbar suave) /
+                       badge-seguimiento (lila) de case_detail.css. -->
+                  <div v-if="derivadosDeMesa(t).length > 0" style="margin-top:12px;padding:8px 12px;background:#faf5ff;border-left:4px solid #7c3aed;border-radius:6px;box-sizing:border-box;max-width:100%">
+                    <div style="font-size:.7rem;font-weight:700;color:#5106A7;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Estado de lo derivado</div>
+                    <div v-for="d in derivadosDeMesa(t)" :key="t.id + '-' + d.tipo" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.78rem;color:#374151;padding:5px 0;border-top:1px solid #ede9fe">
+                      <span style="flex:0 0 auto;font-size:.68rem;font-weight:700;color:#5106A7;background:#ede9fe;border-radius:4px;padding:1px 6px;text-transform:uppercase">${ derivadoTipoLabel(d) }</span>
+                      <span style="flex:1 1 140px;min-width:0;font-weight:600;word-break:break-word">${ derivadoLinea(d) }</span>
+                      <span :class="derivadoBadgeClass(d)" style="margin-left:auto;max-width:100%;white-space:normal;word-break:break-word">${ derivadoEstadoTexto(d) }</span>
+                    </div>
+                  </div>
+                  <!-- Bug 125 (intento 4): comentarios del enlace asignados a ESTA sesión
+                       (computed asignacionComentariosEnlace). Mismo contenido que el bloque
+                       "Otros comentarios del enlace territorial"; misma paleta lila de la tarjeta. -->
+                  <div v-if="comentariosEnlaceDeSesion(t).length > 0" style="margin-top:12px;padding:8px 12px;background:#faf5ff;border-left:4px solid #7c3aed;border-radius:6px;box-sizing:border-box;max-width:100%">
+                    <div style="font-size:.7rem;font-weight:700;color:#5106A7;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Comentarios del enlace <span style="color:#7c3aed">· ${ comentariosEnlaceDeSesion(t).length }</span></div>
+                    <div v-for="g in comentariosEnlaceDeSesion(t)" :key="'ce-' + g.id" style="padding:6px 0;border-top:1px solid #ede9fe;word-break:break-word;min-width:0">
+                      <div v-if="barreraLabelParaTarea(g)" style="font-size:.72rem;color:#7c3aed;font-weight:600;margin-bottom:4px">
+                        🔗 ${ barreraLabelParaTarea(g) }
+                      </div>
+                      <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ g.formData.compromiso }</p>
+                      <div v-if="g.formData.requiereSeguimiento" style="margin-top:6px;font-size:.78rem;color:#374151">
+                        <i class="fa fa-calendar-check" style="color:#7c3aed;margin-right:5px"></i><strong>Requiere seguimiento</strong><span v-if="g.formData.fechaSeguimiento"> · ${ formatFecha(g.formData.fechaSeguimiento) }</span>
+                      </div>
+                      <div v-if="g.formData.sugerenciasRemision" style="margin-top:6px;font-size:.78rem;color:#374151">
+                        <i class="fa fa-share" style="color:#7c3aed;margin-right:5px"></i><strong>Sugerencia de remisión:</strong> ${ g.formData.sugerenciasRemision }
+                      </div>
+                      <div class="cd-deriv-date">${ g.assignedUserName || 'Enlace territorial' } · 📅 ${ formatFecha(g.formData.fechaContacto || g.completedAt) }</div>
+                    </div>
                   </div>
                 </div>
-                <div v-if="t.formData.gestionaOficioTexto" style="margin-top:6px;font-size:.78rem;color:#374151">
-                  <i class="fa fa-file-lines" style="color:#7c3aed;margin-right:5px"></i><strong>Gestión del oficio:</strong> ${ t.formData.gestionaOficioTexto }
-                </div>
-                <div class="cd-deriv-date">${ t.assignedUserName || 'Mesa técnica' } · 📅 ${ formatFecha(t.completedAt) }</div>
               </div>
             </template>
 
@@ -496,13 +540,14 @@
               </div>
             </template>
 
-            <!-- Gestiones del enlace territorial (modal "Gestionar barrera" en Mis Barreras) -->
-            <template v-if="gestionesEnlaceTerritorial.length > 0">
+            <!-- Gestiones del enlace territorial (modal "Gestionar barrera" en Mis Barreras)
+                 que NO se pudieron asignar a una sesión de mesa técnica (las asignadas van en su tarjeta). -->
+            <template v-if="asignacionComentariosEnlace.otros.length > 0">
               <p style="font-size:.72rem;color:#6b7280;font-weight:700;margin:12px 16px 6px;text-transform:uppercase;letter-spacing:.04em">
-                Comentarios del enlace territorial
-                <span style="color:#7c3aed">· ${ gestionesEnlaceTerritorial.length }</span>
+                Otros comentarios del enlace territorial
+                <span style="color:#7c3aed">· ${ asignacionComentariosEnlace.otros.length }</span>
               </p>
-              <div v-for="t in gestionesEnlaceTerritorial" :key="t.id" class="cd-deriv-item" style="flex-direction:column;align-items:stretch">
+              <div v-for="t in asignacionComentariosEnlace.otros" :key="t.id" class="cd-deriv-item" style="flex-direction:column;align-items:stretch">
                 <div v-if="barreraLabelParaTarea(t)" style="font-size:.72rem;color:#7c3aed;font-weight:600;margin-bottom:4px">
                   🔗 ${ barreraLabelParaTarea(t) }
                 </div>
@@ -536,9 +581,6 @@
 
         <!-- ══ TAB: BARRERAS (Gestión institucional) ══ -->
         <template v-if="tabActiva === 'barreras'">
-          <!-- Resumen de gestión institucional (componente reutilizable) -->
-          <case-gestion-institucional :case-id="caseICode" :barriers="barriers"></case-gestion-institucional>
-
           <!-- Entidades relacionadas con el caso (componente reutilizable) -->
           <div style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid #e5e7eb">
             <p style="font-size:.72rem;color:#6b7280;font-weight:700;margin:0 0 12px;text-transform:uppercase;letter-spacing:.04em">🏛️ Entidades</p>
@@ -1257,6 +1299,7 @@ var home = Vue.createApp({
       justificacionMesaTecnica: '',
       barriers: [],
       caseTasks: [],
+      mesasTecnicasDerivados: [],
       tipoViolencia: [],
       subtipoViolencia: [],
       ambitoViolencia: [],
@@ -1411,6 +1454,10 @@ var home = Vue.createApp({
         .slice()
         .sort(function(a, b) { return String(a.completedAt || '').localeCompare(String(b.completedAt || '')); });
     },
+    // Sesiones de mesa técnica para mostrar: la más reciente primero (la numeración usa analisisMesaTecnica).
+    sesionesMesaTecnicaRecientes() {
+      return this.analisisMesaTecnica.slice().reverse();
+    },
     // Concepto técnico de las revisiones ya cerradas. review_concept de la
     // remisión solo guarda el último texto; cada tarea Done conserva el suyo.
     conceptosTecnicos() {
@@ -1443,6 +1490,46 @@ var home = Vue.createApp({
         .filter(function(t) { return t.type === 'articulacion_territorial' && t.status === 'Done' && t.formData; })
         .slice()
         .sort(function(a, b) { return String(a.completedAt || '').localeCompare(String(b.completedAt || '')); });
+    },
+    // Bug 125 (intento 4): reparte las gestiones del enlace entre las sesiones de mesa técnica.
+    // (a) Exacta: la gestión es la respuesta de la articulacion_territorial sin barrera creada por
+    //     la comité (form_data.comiteTaskId === id de la sesión).
+    // (b) Con barrera: el enlace puede gestionar varias veces la misma barrera, y cada gestión es una
+    //     tarea Done nueva con barrierId. Se asigna a la última sesión que activó el enlace sobre esa
+    //     barrera y terminó antes de la gestión (= después de esa sesión y antes de la siguiente
+    //     que active el enlace sobre la misma barrera).
+    // (c) Sin coincidencia fiable: va a "otros" (ninguna se pierde ni se repite).
+    asignacionComentariosEnlace() {
+      var sesiones = this.analisisMesaTecnica;
+      var porSesion = {};
+      var otros = [];
+      var barreraDeSesion = function(s) {
+        var f = s.formData || {};
+        return s.barrierId || String(f.barrierId || '').trim() || '';
+      };
+      var activaEnlace = function(s) {
+        var d = (s.formData || {}).decisiones;
+        return Array.isArray(d) && d.indexOf('activar_enlace') !== -1;
+      };
+      this.gestionesEnlaceTerritorial.forEach(function(g) {
+        var sid = '';
+        var cid = g.formData && g.formData.comiteTaskId;
+        if (cid && sesiones.some(function(s) { return s.id === cid; })) {
+          sid = cid;
+        } else if (g.barrierId) {
+          var fecha = String(g.completedAt || '');
+          sesiones.forEach(function(s) {
+            if (activaEnlace(s) && barreraDeSesion(s) === g.barrierId && String(s.completedAt || '') < fecha) sid = s.id;
+          });
+        }
+        if (sid) {
+          if (!porSesion[sid]) porSesion[sid] = [];
+          porSesion[sid].push(g);
+        } else {
+          otros.push(g);
+        }
+      });
+      return { porSesion: porSesion, otros: otros };
     },
     remisionMuestraMedidas() { return this.remisionForm.equipos.indexOf('medidas_emergencia') !== -1; },
     remisionMuestraPsico() { return this.remisionForm.equipos.indexOf('atencion_psico') !== -1; },
@@ -1823,6 +1910,48 @@ var home = Vue.createApp({
           self.caseTasks = Array.isArray(data) ? data : [];
         })
         .catch(function() { self.caseTasks = []; });
+      this.cargarMesasTecnicasDerivados();
+    },
+    // Estado de lo derivado por cada sesión de mesa técnica (solo lectura), emparejado
+    // por id de la tarea comite_caso. Endpoint con el control de acceso del detalle del caso.
+    comentariosEnlaceDeSesion(t) {
+      return this.asignacionComentariosEnlace.porSesion[t.id] || [];
+    },
+    derivadosDeMesa(t) {
+      var m = this.mesasTecnicasDerivados.find(function(x) { return x.id === t.id; });
+      return m && Array.isArray(m.derivados) ? m.derivados : [];
+    },
+    derivadoTipoLabel(d) {
+      if (d.tipo === 'activar_enlace') return 'Enlace';
+      if (d.tipo === 'mecanismo_articulador') return 'Mecanismo';
+      return 'Oficio';
+    },
+    derivadoLinea(d) {
+      if (d.tipo === 'activar_enlace') {
+        return (d.destino ? d.destino + ' · ' : '') + (d.barrera || 'Sin barrera');
+      }
+      if (d.tipo === 'mecanismo_articulador') {
+        return (d.destino || 'Mecanismo articulador') + (d.nivel ? ' · ' + d.nivel : '');
+      }
+      return 'Oficio de la mesa técnica';
+    },
+    derivadoEstadoTexto(d) {
+      if (!d.encontrado) return d.nota || 'Sin registro';
+      var txt = d.estadoLabel || 'Sin registro';
+      if (d.tipo === 'oficio' && d.resumen) txt += ' · ' + d.resumen;
+      return txt;
+    },
+    derivadoBadgeClass(d) {
+      if (!d.encontrado) return 'badge-estado badge-seguimiento';
+      var e = d.estado;
+      if (e === 'respondida' || e === 'radicado' || e === 'respondido' || e === 'con_gestion' || e === 'activo') return 'badge-estado badge-bajo';
+      return 'badge-estado badge-por-aprobar';
+    },    cargarMesasTecnicasDerivados() {
+      var self = this;
+      fetch('/api/v1/casos/' + encodeURIComponent(CASE_ICODE) + '/mesa-tecnica-derivados')
+        .then(function(res) { return res.ok ? res.json() : []; })
+        .then(function(data) { self.mesasTecnicasDerivados = Array.isArray(data) ? data : []; })
+        .catch(function() { self.mesasTecnicasDerivados = []; });
     },
     tareasPendientesPorBarrera(barrierId) {
       return this.caseTasks.filter(function(t) { return t.barrierId === barrierId && t.status === 'ToDo'; });
