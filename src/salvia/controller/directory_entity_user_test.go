@@ -203,6 +203,31 @@ func TestAltaSoloAccesoCompletaElPerfil(t *testing.T) {
 	}
 }
 
+// phone_number_data mide 16 en la base: el relleno debe caber aunque el login sea largo.
+func TestSoloAccesoRellenoCabeEnLasColumnas(t *testing.T) {
+	vistos := map[string]bool{}
+	for _, login := range []string{"ab", "entidad.fiscalia.seccional.armenia.quindio", "Entidad.Fiscalia.Seccional.Armenia.Quindio.2"} {
+		u := usuarioEntidadInput{Login: login, SoloAcceso: true}.conPerfilDeSede()
+		if n := len([]rune(u.PhoneNumberStr)); n > 16 || n < 6 {
+			t.Errorf("teléfono de relleno de %q mide %d, debe ir entre 6 y 16", login, n)
+		}
+		if n := len([]rune(u.DocNumber)); n > 32 || n < 5 {
+			t.Errorf("documento de relleno de %q mide %d, debe ir entre 5 y 32", login, n)
+		}
+		if vistos[u.PhoneNumberStr] {
+			t.Errorf("teléfono de relleno repetido: %s", u.PhoneNumberStr)
+		}
+		vistos[u.PhoneNumberStr] = true
+	}
+
+	largo := usuarioValido()
+	largo.PhoneNumberStr = "30000000000000000"
+	f := &altaFalsa{}
+	if status, _ := altaUsuarioEntidad(context.Background(), f.deps(), "dir-1", nil, largo); status != http.StatusBadRequest || len(f.pasos) != 0 {
+		t.Errorf("teléfono de 17 caracteres → %d, pasos=%v; esperaba 400 sin tocar la base", status, f.pasos)
+	}
+}
+
 func TestPayloadUsuarioEntidad(t *testing.T) {
 	raw, err := payloadUsuarioEntidad(usuarioValido(), "rol-et", "91001000", "sede-1")
 	if err != nil {

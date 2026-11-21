@@ -2,6 +2,8 @@ package controller
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -42,7 +44,9 @@ func (u usuarioEntidadInput) conPerfilDeSede() usuarioEntidadInput {
 	u.Gender = "ot"
 	u.DocType = "sn"
 	u.DocNumber = recortaTexto("SN-"+login, 32)
-	u.PhoneNumberStr = recortaTexto("SIN-"+login, 128)
+	// phone_number_data mide 16 en la base (el DAO dice 128): "SIN-" + 10 hex de la huella del login.
+	huella := sha256.Sum256([]byte(strings.ToLower(login)))
+	u.PhoneNumberStr = "SIN-" + hex.EncodeToString(huella[:])[:10]
 	return u
 }
 
@@ -119,6 +123,14 @@ func altaUsuarioEntidad(ctx context.Context, d altaDeps, directoryID string, nue
 	}
 	if u.Pass != u.Pass2 {
 		return http.StatusBadRequest, errorJSON("Las contraseñas no coinciden.")
+	}
+	// La columna mide 16: sin esto el usuario recibe un error de base de datos sin sentido.
+	if !u.SoloAcceso {
+		for _, tel := range strings.Split(u.PhoneNumberStr, ",") {
+			if len([]rune(strings.TrimSpace(tel))) > 16 {
+				return http.StatusBadRequest, errorJSON("Cada teléfono admite máximo 16 caracteres.")
+			}
+		}
 	}
 	rol := d.rolEntidad(ctx)
 	if rol == "" {
