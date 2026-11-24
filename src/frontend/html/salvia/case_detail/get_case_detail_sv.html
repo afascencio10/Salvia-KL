@@ -1071,7 +1071,7 @@
         </label>
         <div>
           <button type="button" v-for="opt in remisionOpcionesEquipos" :key="opt.value"
-            @click="toggleRemisionValor(remisionForm.equipos, opt.value)"
+            @click="toggleRemisionEquipo(opt.value)"
             :style="{padding:'6px 12px',borderRadius:'20px',fontSize:'.78rem',border: remisionForm.equipos.indexOf(opt.value) !== -1 ? '1px solid #5106A7' : '1px solid #d1d5db',background: remisionForm.equipos.indexOf(opt.value) !== -1 ? '#5106A7' : '#fff',color: remisionForm.equipos.indexOf(opt.value) !== -1 ? '#fff' : '#374151',cursor:'pointer',marginRight:'6px',marginBottom:'6px'}">
             ${ opt.label }
           </button>
@@ -1090,6 +1090,21 @@
             :style="{padding:'6px 12px',borderRadius:'20px',fontSize:'.78rem',border: remisionForm.medidas.indexOf(opt.value) !== -1 ? '1px solid #dc2626' : '1px solid #d1d5db',background: remisionForm.medidas.indexOf(opt.value) !== -1 ? '#dc2626' : '#fff',color: remisionForm.medidas.indexOf(opt.value) !== -1 ? '#fff' : '#374151',cursor:'pointer',marginRight:'6px',marginBottom:'6px'}">
             ${ opt.label }
           </button>
+        </div>
+        <div style="margin-top:14px">
+          <label style="font-size:.82rem;font-weight:600;color:#374151;display:block;margin-bottom:6px">
+            ¿La remisión a medidas de emergencia es de riesgo inminente? <span style="color:#dc2626">*</span>
+          </label>
+          <div>
+            <button type="button" @click="remisionForm.riesgoInminente = 'true'"
+              :style="{padding:'6px 12px',borderRadius:'20px',fontSize:'.78rem',border: remisionForm.riesgoInminente === 'true' ? '1px solid #dc2626' : '1px solid #d1d5db',background: remisionForm.riesgoInminente === 'true' ? '#dc2626' : '#fff',color: remisionForm.riesgoInminente === 'true' ? '#fff' : '#374151',cursor:'pointer',marginRight:'6px',marginBottom:'6px'}">
+              Sí
+            </button>
+            <button type="button" @click="remisionForm.riesgoInminente = 'false'"
+              :style="{padding:'6px 12px',borderRadius:'20px',fontSize:'.78rem',border: remisionForm.riesgoInminente === 'false' ? '1px solid #5106A7' : '1px solid #d1d5db',background: remisionForm.riesgoInminente === 'false' ? '#5106A7' : '#fff',color: remisionForm.riesgoInminente === 'false' ? '#fff' : '#374151',cursor:'pointer',marginRight:'6px',marginBottom:'6px'}">
+              No
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1336,7 +1351,8 @@ var home = Vue.createApp({
       guardandoRemision: false,
       remisionForm: {
         equipos: [], medidas: [], criteriosPsico: [], criteriosHombres: [],
-        serviciosDiscapacidad: [], criteriosEstabilizacion: [], evidencia: ''
+        serviciosDiscapacidad: [], criteriosEstabilizacion: [], evidencia: '',
+        riesgoInminente: ''
       },
       remisionOpcionesEquipos: [
         { value: 'medidas_emergencia', label: 'Medidas de Emergencia' },
@@ -1553,6 +1569,8 @@ var home = Vue.createApp({
     remisionValida() {
       var f = this.remisionForm;
       if (f.equipos.length === 0) return false;
+      if (this.remisionMuestraMedidas && f.medidas.length === 0) return false;
+      if (this.remisionMuestraMedidas && f.riesgoInminente !== 'true' && f.riesgoInminente !== 'false') return false;
       if (this.remisionMuestraHombres && f.criteriosHombres.length === 0) return false;
       if (this.remisionMuestraDiscapacidad && f.serviciosDiscapacidad.length === 0) return false;
       if (this.remisionMuestraEstabilizacion && f.criteriosEstabilizacion.length === 0) return false;
@@ -2437,10 +2455,18 @@ var home = Vue.createApp({
       var idx = arr.indexOf(val);
       if (idx === -1) arr.push(val); else arr.splice(idx, 1);
     },
+    toggleRemisionEquipo(val) {
+      this.toggleRemisionValor(this.remisionForm.equipos, val);
+      if (val === 'medidas_emergencia' && this.remisionForm.equipos.indexOf('medidas_emergencia') === -1) {
+        this.remisionForm.riesgoInminente = '';
+        this.remisionForm.medidas = [];
+      }
+    },
     abrirModalRemisionEquipos() {
       this.remisionForm = {
         equipos: [], medidas: [], criteriosPsico: [], criteriosHombres: [],
-        serviciosDiscapacidad: [], criteriosEstabilizacion: [], evidencia: ''
+        serviciosDiscapacidad: [], criteriosEstabilizacion: [], evidencia: '',
+        riesgoInminente: ''
       };
       this.modalRemisionEquipos = true;
     },
@@ -2451,7 +2477,10 @@ var home = Vue.createApp({
       var f = this.remisionForm;
       var answers = {};
       answers['e0d38cf5-fe3f-45cb-9fd3-f5b8f7b2f7dc'] = f.equipos.join(',');
-      if (f.medidas.length) answers['1a36260c-33a4-4ebd-bffb-e387d7964b96'] = f.medidas.join(',');
+      if (self.remisionMuestraMedidas) {
+        answers['1a36260c-33a4-4ebd-bffb-e387d7964b96'] = f.medidas.join(',');
+        answers['b7e4c2a1-9f30-4c58-8d16-5a2e7b3c0d48'] = f.riesgoInminente;
+      }
       if (f.criteriosPsico.length) answers['71c42c4a-f640-47ad-b2c1-5d4c18480449'] = f.criteriosPsico.join(',');
       if (f.criteriosHombres.length) answers['f7edf4fc-d1cd-4591-a358-31566c806365'] = f.criteriosHombres.join(',');
       if (f.serviciosDiscapacidad.length) answers['47b122b1-0151-4b58-a007-d4afb722c1b9'] = f.serviciosDiscapacidad.join(',');

@@ -2899,7 +2899,7 @@ func (s *formService) processPsicosocialDerivacionEquipos(ctx context.Context, f
 				break
 			}
 			medidas := splitCSVValues(medidasVal)
-			if err := s.createEmergencyMeasureReferral(ctx, caseID, nil, actorID, medidas, false); err != nil {
+			if err := s.createEmergencyMeasureReferral(ctx, caseID, nil, actorID, medidas, false, false); err != nil {
 				return err
 			}
 			log.Printf("[processPsicosocialDerivacionEquipos] ✅ remisión a medidas creada tipos=%s psicosocialId=%s", medidasVal, ps.ID)
@@ -3855,7 +3855,7 @@ func (s *formService) processFollowUpSubmission(ctx context.Context, submissionI
 	}
 
 	// 4-5. Crear registros de derivación por equipo y medidas de emergencia
-	rc, err := s.processEquiposYMedidas(ctx, fu.CaseID, &fu.ID, actorID, answerMap)
+	rc, err := s.processEquiposYMedidas(ctx, fu.CaseID, &fu.ID, actorID, answerMap, false)
 	if err != nil {
 		return fmt.Errorf("processFollowUpSubmission: %w", err)
 	}
@@ -3991,7 +3991,10 @@ func (s *formService) processFollowUpSubmission(ctx context.Context, submissionI
 // modal de remisión manual del Equipo Técnico (Detalle del Caso → Derivaciones),
 // que no pasa por un seguimiento — de ahí que followUpID sea *string: nil en
 // ese caso, &fu.ID cuando sí viene de un seguimiento real.
-func (s *formService) processEquiposYMedidas(ctx context.Context, caseID string, followUpID *string, actorID string, answerMap map[string]string) (int, error) {
+// revisarMedidasSinSeguimiento solo lo activa la remisión manual: si la
+// respuesta de riesgo inminente es no, abre la revisión del Equipo Técnico
+// aunque no exista seguimiento.
+func (s *formService) processEquiposYMedidas(ctx context.Context, caseID string, followUpID *string, actorID string, answerMap map[string]string, revisarMedidasSinSeguimiento bool) (int, error) {
 	const (
 		qEquipos                 = "e0d38cf5-fe3f-45cb-9fd3-f5b8f7b2f7dc" // Derivaciones a equipos (multi-select)
 		qMedidasEmergencia       = "1a36260c-33a4-4ebd-bffb-e387d7964b96" // Medidas de emergencia (multi-select)
@@ -4200,7 +4203,7 @@ func (s *formService) processEquiposYMedidas(ctx context.Context, caseID string,
 		log.Printf("[processEquiposYMedidas] medidas de emergencia: %s", medidasVal)
 		medidas := splitValues(medidasVal)
 		riesgoInminente := answerMap[qRiesgoInminenteMedidas] == "true"
-		if err := s.createEmergencyMeasureReferral(ctx, caseID, followUpID, actorID, medidas, riesgoInminente); err != nil {
+		if err := s.createEmergencyMeasureReferral(ctx, caseID, followUpID, actorID, medidas, riesgoInminente, revisarMedidasSinSeguimiento); err != nil {
 			return remisionCount, fmt.Errorf("crear remisión a medidas: %w", err)
 		}
 		remisionCount += len(medidas)
@@ -4215,7 +4218,9 @@ func (s *formService) processEquiposYMedidas(ctx context.Context, caseID string,
 // Si riesgoInminente, la cabecera nace por decidir vía, cada medida queda
 // marcada y se crea la tarea del Supervisor de Medidas.
 // Si no lo es y viene de un seguimiento, se crea la revisión del Equipo Técnico.
-func (s *formService) createEmergencyMeasureReferral(ctx context.Context, caseID string, followUpID *string, actorID string, measureTypes []string, riesgoInminente bool) error {
+// revisarSinSeguimiento abre esa misma revisión en la remisión manual, que no
+// tiene seguimiento. El formulario psicosocial lo deja en false.
+func (s *formService) createEmergencyMeasureReferral(ctx context.Context, caseID string, followUpID *string, actorID string, measureTypes []string, riesgoInminente bool, revisarSinSeguimiento bool) error {
 	if len(measureTypes) == 0 {
 		return nil
 	}
@@ -4251,7 +4256,7 @@ func (s *formService) createEmergencyMeasureReferral(ctx context.Context, caseID
 		if taskID, ok := s.crearTareaDecidirVia(ctx, caseID, followUpID, referral.ID); ok {
 			s.registrarTimelineRemisionRiesgoInminente(ctx, caseID, followUpID, actorID, taskID)
 		}
-	} else if followUpID != nil && strings.TrimSpace(*followUpID) != "" {
+	} else if revisarSinSeguimiento || (followUpID != nil && strings.TrimSpace(*followUpID) != "") {
 		if taskID, ok := s.crearTareaRevisionEquipoTecnico(ctx, caseID, followUpID, referral.ID); ok {
 			s.registrarTimelineMedidasEnRevision(ctx, caseID, followUpID, actorID, taskID, measureTypes)
 		}

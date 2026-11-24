@@ -14,10 +14,17 @@ import (
 // actorId, o ningún equipo seleccionado.
 var ErrRemisionManualInvalid = errors.New("form_service: remisión manual inválida")
 
-// qEquiposRemisionManual es la misma pregunta "¿Cuáles equipos?" (Sección 5,
-// Seguimiento de Caso) que usa processEquiposYMedidas — repetida acá solo para
-// validar que el modal mandó al menos un equipo antes de procesar nada.
-const qEquiposRemisionManual = "e0d38cf5-fe3f-45cb-9fd3-f5b8f7b2f7dc"
+// ErrRemisionManualRiesgoRequerido indica que hay medidas de emergencia y la
+// respuesta de riesgo inminente no es true ni false.
+var ErrRemisionManualRiesgoRequerido = errors.New("form_service: falta si la remisión a medidas es de riesgo inminente")
+
+// Preguntas de la Sección 5 (Seguimiento de Caso) que usa processEquiposYMedidas.
+// Se repiten acá solo para validar el modal antes de procesar nada.
+const (
+	qEquiposRemisionManual = "e0d38cf5-fe3f-45cb-9fd3-f5b8f7b2f7dc"
+	qMedidasRemisionManual = "1a36260c-33a4-4ebd-bffb-e387d7964b96"
+	qRiesgoRemisionManual  = "b7e4c2a1-9f30-4c58-8d16-5a2e7b3c0d48"
+)
 
 // ProcessManualRemision crea derivaciones a equipos SALVIA (y medidas de
 // emergencia) directamente para un caso, sin pasar por el formulario de
@@ -33,6 +40,12 @@ func (s *formService) ProcessManualRemision(ctx context.Context, caseID, actorID
 	if caseID == "" || actorID == "" || strings.TrimSpace(answerMap[qEquiposRemisionManual]) == "" {
 		return 0, ErrRemisionManualInvalid
 	}
+	if strings.TrimSpace(answerMap[qMedidasRemisionManual]) != "" {
+		riesgo := strings.TrimSpace(answerMap[qRiesgoRemisionManual])
+		if riesgo != "true" && riesgo != "false" {
+			return 0, ErrRemisionManualRiesgoRequerido
+		}
+	}
 
 	if s.caseRepo != nil {
 		if _, err := s.caseRepo.FindByICode(ctx, caseID); err != nil {
@@ -40,7 +53,7 @@ func (s *formService) ProcessManualRemision(ctx context.Context, caseID, actorID
 		}
 	}
 
-	remisionCount, err := s.processEquiposYMedidas(ctx, caseID, nil, actorID, answerMap)
+	remisionCount, err := s.processEquiposYMedidas(ctx, caseID, nil, actorID, answerMap, true)
 	if err != nil {
 		return remisionCount, fmt.Errorf("ProcessManualRemision: %w", err)
 	}

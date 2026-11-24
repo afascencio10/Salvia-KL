@@ -988,3 +988,67 @@ func TestCompleteFollowUpV4SinSeleccionNoProcesa(t *testing.T) {
 	assert.Empty(t, desconocida.entFollows.rows)
 	assert.Empty(t, desconocida.entities.actions)
 }
+
+func TestRemisionManualRiesgoInminente(t *testing.T) {
+	answers := func(riesgo string) map[string]string {
+		return map[string]string{
+			qEquiposRemisionManual: "medidas_emergencia",
+			qMedidasRemisionManual: "alojamiento,transporte",
+			qRiesgoRemisionManual:  riesgo,
+		}
+	}
+
+	si := newV4World(1)
+	n, err := si.svc.ProcessManualRemision(context.Background(), "case-1", "agent-1", answers("true"))
+	assert.NoError(t, err)
+	assert.Equal(t, 2, n)
+	if assert.Len(t, si.referrals.referrals, 1) {
+		assert.Equal(t, models.EmergencyReferralStatusRiesgoPorDecidirVia, si.referrals.referrals[0].Status)
+		assert.Equal(t, models.EmergencyReferralUrgencyRiesgoInminente, si.referrals.referrals[0].Urgency)
+		assert.Nil(t, si.referrals.referrals[0].FollowUpID)
+		assert.True(t, si.referrals.riesgos[0])
+	}
+	assert.Equal(t, []string{models.CaseTaskTypeDecidirViaRiesgoInminente}, taskTypes(si.tasks.rows))
+	if assert.NotNil(t, si.tasks.rows[0].AssignedRole) {
+		assert.Equal(t, models.CaseTaskRoleSupervisorMedidas, *si.tasks.rows[0].AssignedRole)
+	}
+	assert.Equal(t, models.TimelineTypeRemisionRiesgoInminente, si.timeline.events[0].Type)
+
+	no := newV4World(1)
+	n, err = no.svc.ProcessManualRemision(context.Background(), "case-1", "agent-1", answers("false"))
+	assert.NoError(t, err)
+	assert.Equal(t, 2, n)
+	if assert.Len(t, no.referrals.referrals, 1) {
+		assert.Equal(t, models.EmergencyReferralStatusPendienteDeRevision, no.referrals.referrals[0].Status)
+		assert.Equal(t, models.EmergencyReferralUrgencyNormal, no.referrals.referrals[0].Urgency)
+		assert.False(t, no.referrals.riesgos[0])
+	}
+	assert.Equal(t, []string{models.CaseTaskTypeRevisionEquipoTecnico}, taskTypes(no.tasks.rows))
+	if assert.NotNil(t, no.tasks.rows[0].AssignedRole) {
+		assert.Equal(t, models.CaseTaskRoleEquipoTecnicoMedidas, *no.tasks.rows[0].AssignedRole)
+	}
+	assert.Equal(t, models.TimelineTypeMedidasEnRevision, no.timeline.events[0].Type)
+
+	falta := newV4World(1)
+	_, err = falta.svc.ProcessManualRemision(context.Background(), "case-1", "agent-1", map[string]string{
+		qEquiposRemisionManual: "medidas_emergencia",
+		qMedidasRemisionManual: "alojamiento",
+	})
+	assert.ErrorIs(t, err, ErrRemisionManualRiesgoRequerido)
+	assert.Empty(t, falta.referrals.referrals)
+
+	otro := newV4World(1)
+	_, err = otro.svc.ProcessManualRemision(context.Background(), "case-1", "agent-1", map[string]string{
+		qEquiposRemisionManual: "salvia_dignidad",
+	})
+	assert.NoError(t, err)
+	assert.Empty(t, otro.referrals.referrals)
+	assert.Empty(t, otro.tasks.rows)
+
+	psico := newV4World(1)
+	err = psico.svc.createEmergencyMeasureReferral(context.Background(), "case-1", nil, "agent-1", []string{"alojamiento"}, false, false)
+	assert.NoError(t, err)
+	assert.Len(t, psico.referrals.referrals, 1)
+	assert.Empty(t, psico.tasks.rows)
+	assert.Empty(t, psico.timeline.events)
+}

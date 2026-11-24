@@ -58,6 +58,8 @@ func (c *RemisionManualController) SaveRemisionManual(ctx *gin.Context) {
 		switch {
 		case errors.Is(err, service.ErrRemisionManualInvalid):
 			ctx.JSON(http.StatusBadRequest, gin.H{"error": "selecciona al menos un equipo"})
+		case errors.Is(err, service.ErrRemisionManualRiesgoRequerido):
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "indica si la remisión a medidas de emergencia es de riesgo inminente"})
 		case errors.Is(err, service.ErrCaseNotFound):
 			ctx.JSON(http.StatusNotFound, gin.H{"error": "caso no encontrado"})
 		default:
