@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"sort"
 	"strings"
 	"time"
 )
@@ -246,7 +247,7 @@ func (s *emergencyMeasureReferralService) Agents(ctx context.Context) (*Emergenc
 }
 
 func (s *emergencyMeasureReferralService) Reviewers(ctx context.Context) (*EmergencyReferralCatalogResponse, error) {
-	return s.catalog(ctx, "em")
+	return s.catalogRoles(ctx, models.CaseTaskRoleEquipoTecnicoMedidas, "te")
 }
 
 func (s *emergencyMeasureReferralService) catalog(ctx context.Context, role string) (*EmergencyReferralCatalogResponse, error) {
@@ -262,6 +263,46 @@ func (s *emergencyMeasureReferralService) catalog(ctx context.Context, role stri
 		})
 	}
 	return &EmergencyReferralCatalogResponse{Items: items}, nil
+}
+
+// catalogRoles junta usuarios activos de varios roles y deja uno por icode.
+func (s *emergencyMeasureReferralService) catalogRoles(ctx context.Context, roles ...string) (*EmergencyReferralCatalogResponse, error) {
+	seen := map[string]struct{}{}
+	items := make([]EmergencyReferralCatalogItem, 0)
+	for _, role := range roles {
+		people, err := s.agents.FindAllByRole(ctx, role)
+		if err != nil {
+			return nil, err
+		}
+		for _, person := range people {
+			if _, ok := seen[person.ICode]; ok {
+				continue
+			}
+			seen[person.ICode] = struct{}{}
+			items = append(items, EmergencyReferralCatalogItem{
+				ID:     person.ICode,
+				Nombre: strings.TrimSpace(person.Names + " " + person.LastNames),
+			})
+		}
+	}
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].Nombre < items[j].Nombre
+	})
+	return &EmergencyReferralCatalogResponse{Items: items}, nil
+}
+
+// userHasReviewerRole acepta Equipo Técnico de Medidas (em) y Equipo Técnico (te).
+func (s *emergencyMeasureReferralService) userHasReviewerRole(ctx context.Context, professionalID string) (bool, error) {
+	for _, role := range []string{models.CaseTaskRoleEquipoTecnicoMedidas, "te"} {
+		active, err := s.repo.UserHasActiveRole(ctx, professionalID, role)
+		if err != nil {
+			return false, err
+		}
+		if active {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (s *emergencyMeasureReferralService) Reassign(ctx context.Context, ids []string, agentID, actorID string, comments map[string]string) (*EmergencyReferralReassignResult, error) {
@@ -291,7 +332,7 @@ func (s *emergencyMeasureReferralService) Review(ctx context.Context, id, profes
 	if strings.TrimSpace(id) == "" || strings.TrimSpace(professionalID) == "" || concept == "" || !ok {
 		return nil, ErrReferralInvalidReview
 	}
-	active, err := s.repo.UserHasActiveRole(ctx, professionalID, "em")
+	active, err := s.userHasReviewerRole(ctx, professionalID)
 	if err != nil {
 		return nil, err
 	}

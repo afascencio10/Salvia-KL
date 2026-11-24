@@ -109,10 +109,10 @@ app.component('case-tasks', {
                 tasks = tasks.filter(function(t) {
                     return String(t.assignedUserId || '') === String(self.userId || '');
                 });
-            } else if (this.userRole === 'te') {
-                // Equipo Técnico ('te'): ve las tareas asignadas a sí mismo y, además, las
-                // tareas "comite_caso" del pool (sin dueño), disponibles para que cualquier
-                // integrante del equipo técnico las tome y gestione.
+            } else if (this.userRole === 'te' && !this.referralId) {
+                // Equipo Técnico ('te') en el caso: ve las tareas asignadas a sí mismo y,
+                // además, las "comite_caso" del pool (sin dueño). En el detalle de una
+                // remisión no aplica este recorte: ahí comparte el pool de em.
                 tasks = tasks.filter(function(t) {
                     if (String(t.assignedUserId || '') === String(self.userId || '')) return true;
                     if (t.type === 'comite_caso' && !t.assignedUserId) return true;
@@ -121,7 +121,7 @@ app.component('case-tasks', {
             }
             return tasks.filter(function(t) {
                 if (!t.assignedRole) return true;
-                return self.userRole === t.assignedRole || self.userRole === 'sv';
+                return self.rolVeTareaRemision(t);
             });
         },
         pendingTasks: function() {
@@ -347,6 +347,14 @@ app.component('case-tasks', {
         esSoloAsignado: function(task) {
             return task && (task.type === 'articulacion_territorial' || task.type === 'validar_remision');
         },
+        // rolVeTareaRemision: la sesión ve la tarea por su assignedRole.
+        // En el detalle de la remisión, te gestiona el mismo pool que em
+        // (las tareas siguen guardadas con assignedRole em).
+        rolVeTareaRemision: function(task) {
+            if (!task || !task.assignedRole) return false;
+            if (this.userRole === task.assignedRole || this.userRole === 'sv') return true;
+            return !!(this.referralId && this.userRole === 'te' && task.assignedRole === 'em');
+        },
         puedeCompletar: function(task) {
             if ((this.userRole === 'ps' || this.userRole === 'ts') && !this.allowPsicoManage) return false;
             if (task && task.type === 'aprobar_solicitud_entidad') {
@@ -361,7 +369,7 @@ app.component('case-tasks', {
                 return String(task.assignedUserId || '') === String(this.userId || '');
             }
             if (task.assignedRole) {
-                return this.userRole === task.assignedRole || this.userRole === 'sv';
+                return this.rolVeTareaRemision(task);
             }
             if (this.userRole === 'sv') return true;
             // El Equipo Técnico puede gestionar las comite_caso del pool.
@@ -375,7 +383,7 @@ app.component('case-tasks', {
                 return String(task.assignedUserId || '') === String(this.userId || '');
             }
             if (task.assignedRole) {
-                return this.userRole === task.assignedRole || this.userRole === 'sv';
+                return this.rolVeTareaRemision(task);
             }
             // Para las demás tareas: sv siempre puede, o ser el asignado
             if (this.userRole === 'sv') return true;

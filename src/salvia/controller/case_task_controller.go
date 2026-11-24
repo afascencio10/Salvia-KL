@@ -112,9 +112,10 @@ var equipoTecnicoRoles = map[string]bool{"te": true}
 // medidasTaskRoles puede pedir las tareas de una remisión. No abre la bandeja
 // completa del caso: el listado va filtrado por referralId.
 // 'en' (Enlace Territorial) se incluye para que pueda ver y gestionar su tarea
-// de la cadena de medidas (gestionar_territorio); el recorte real por rol lo
-// aplica filterTasksByAssignedRole, que ya es genérico por role_code.
-var medidasTaskRoles = map[string]bool{"sm": true, "em": true, "sc": true, "cr": true, "am": true, "en": true, "sv": true, "ro": true}
+// de la cadena de medidas (gestionar_territorio). 'te' comparte el pool de 'em':
+// ve las tareas guardadas con assigned_role = em. El recorte lo aplica
+// filterTasksByAssignedRole.
+var medidasTaskRoles = map[string]bool{"sm": true, "em": true, "te": true, "sc": true, "cr": true, "am": true, "en": true, "sv": true, "ro": true}
 
 // misTareasRolesExcludingEntidadMecanismo — mismos roles que misTareasRoles salvo
 // entidad y mecanismo. Gatea las tareas de un caso completo (caseId sin barrierId ni
@@ -231,13 +232,23 @@ func puedeVerChatRemision(s *utils.CommonSession, task *models.CaseTask) bool {
 	if s == nil || task == nil {
 		return false
 	}
-	if s.CurrentRole == "sv" || s.CurrentRole == "em" || s.CurrentRole == "sm" {
+	if s.CurrentRole == "sv" || s.CurrentRole == "em" || s.CurrentRole == "te" || s.CurrentRole == "sm" {
 		return true
 	}
 	if strings.TrimSpace(task.AssignedUserID) != "" && task.AssignedUserID == s.UserICode {
 		return true
 	}
-	return task.AssignedRole != nil && *task.AssignedRole == s.CurrentRole
+	return task.AssignedRole != nil && rolComparteTareaMedidas(s.CurrentRole, *task.AssignedRole)
+}
+
+// rolComparteTareaMedidas dice si la sesión ve una tarea de remisión guardada
+// con assignedRole. te comparte el pool de em: esas tareas siguen creadas con
+// assigned_role = em.
+func rolComparteTareaMedidas(sessionRole, assignedRole string) bool {
+	if sessionRole == assignedRole {
+		return true
+	}
+	return sessionRole == "te" && assignedRole == models.CaseTaskRoleEquipoTecnicoMedidas
 }
 
 // ListByAssignedUser devuelve las tareas asignadas a un usuario o las de un caso.
@@ -329,14 +340,14 @@ func optionalSession(ctx *gin.Context) *utils.CommonSession {
 
 // filterTasksByAssignedRole deja, para un rol distinto de sv, las tareas cuyo
 // assigned_role coincide con la sesión y las asignadas al usuario de la sesión.
-// sv ve todas las de la remisión.
+// te también ve las de em. sv ve todas las de la remisión.
 func filterTasksByAssignedRole(items []models.CaseTask, role, userID string) []models.CaseTask {
 	if role == "sv" {
 		return items
 	}
 	out := make([]models.CaseTask, 0, len(items))
 	for _, t := range items {
-		if t.AssignedRole != nil && *t.AssignedRole == role {
+		if t.AssignedRole != nil && rolComparteTareaMedidas(role, *t.AssignedRole) {
 			out = append(out, t)
 			continue
 		}

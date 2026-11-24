@@ -101,7 +101,8 @@ func main() {
 		SELECT gen_random_uuid()::text, 'te', 'Equipo Técnico', 'Equipo técnico que gestiona las decisiones del comité sobre barreras', NOW(), NOW()
 		WHERE NOT EXISTS (SELECT 1 FROM security.role WHERE role_code = 'te')`)
 
-	// Roles de Medidas de Emergencia. te sigue siendo el equipo técnico del comité.
+	// Roles de Medidas de Emergencia. te sigue en el comité y, además, comparte
+	// la bandeja de remisiones con em (misma vista y las mismas tareas).
 	for _, role := range []struct{ code, name, description string }{
 		{"sm", "Supervisor de Medidas", "Supervisa las remisiones de medidas de emergencia: asigna agente y ve el listado completo"},
 		{"em", "Equipo Técnico de Medidas", "Emite el concepto técnico de las remisiones pendientes de revisión"},

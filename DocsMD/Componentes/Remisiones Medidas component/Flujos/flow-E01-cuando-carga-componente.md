@@ -47,7 +47,7 @@ PASO 2 — Pedir el listado del recorte
   Remisiones lo envía porque el padre ya lo leyó de la sesión. El backend
   de la vista agente usa el icode de la sesión y rechaza un agent_id distinto.
 
-  La vista de la UI la elige el padre según el rol: sm y sv = supervisor, em =
+  La vista de la UI la elige el padre según el rol: sm y sv = supervisor, em y te =
   equipo-tecnico, sc = supervision-convenio, cr = cruz-roja, am y ro = agente.
   El API no lee esa prop: la vista sale del rol de la sesión. ro usa la vista
   remitente (submitted_by de la sesión, cualquier estado).

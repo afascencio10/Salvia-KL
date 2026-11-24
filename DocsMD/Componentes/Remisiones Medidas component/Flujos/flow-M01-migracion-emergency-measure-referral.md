@@ -201,7 +201,7 @@ E-04 y E-08 leen agentes. E-11 lee profesionales de revisión. Los dos endpoints
 | Catálogo | Filtro | Uso |
 |---|---|---|
 | `GET .../agentes` | `role_code = 'am'` y usuario activo | Select de filtro (supervisor) y modal de reasignar (`sm` y `sv`) |
-| `GET .../profesionales-revision` | `role_code = 'em'` y usuario activo | Modal de revisión (`sm`, `em`, `sv`) |
+| `GET .../profesionales-revision` | `role_code` `em` o `te`, usuario activo | Modal de revisión (`sm`, `em`, `te`, `sv`) |
 
 Roles de la bandeja, insertados al arrancar junto al de `te` (`src/main.go`):
 
@@ -213,15 +213,15 @@ Roles de la bandeja, insertados al arrancar junto al de `te` (`src/main.go`):
 | `cr` | Cruz Roja | `cruz-roja` |
 | `am` | Agente de Medidas | `agente` |
 
-`sv` (Supervisor) no es un rol nuevo. Entra a la vista `supervisor`, puede reasignar y puede guardar la revisión. `te` no se reutiliza: sigue siendo el equipo técnico del comité.
+`sv` (Supervisor) no es un rol nuevo. Entra a la vista `supervisor`, puede reasignar y puede guardar la revisión. `te` (Equipo Técnico) sigue en el comité y, además, comparte con `em` la vista `equipo-tecnico` y las tareas de revisión. Esas tareas se siguen creando con `assigned_role = em`.
 
 Permisos en `PermissionsByRole`:
 
 | Permiso | Roles |
 |---|---|
-| `get_remisiones_medidas` | `sm`, `em`, `sc`, `cr`, `sv` |
+| `get_remisiones_medidas` | `sm`, `em`, `te`, `sc`, `cr`, `sv` |
 | `get_mis_remisiones_medidas` | `am` |
 | `reassign_remisiones_medidas` | `sm`, `sv` |
-| `review_remisiones_medidas` | `sm`, `em`, `sv` |
+| `review_remisiones_medidas` | `sm`, `em`, `te`, `sv` |
 
   → FIN DE LA MIGRACIÓN PROPUESTA ✓

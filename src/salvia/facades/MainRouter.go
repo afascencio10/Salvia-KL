@@ -267,7 +267,8 @@ func StartRouter(router *gin.Engine) {
 
 		/*
 			Remisiones Medidas de Emergencia.
-			sm, em, sc, cr y sv entran a /remisiones-medidas (la vista sale del rol).
+			sm, em, te, sc, cr y sv entran a /remisiones-medidas (la vista sale del rol).
+			te comparte la vista equipo-tecnico con em.
 			am y ro entran a /mis-remisiones-medidas.
 		*/
 		secRouter.GET("/remisiones-medidas", RemisionesMedidasGET)

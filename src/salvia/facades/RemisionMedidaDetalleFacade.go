@@ -22,7 +22,7 @@ func remisionMedidaBackFallbackPath(role string) string {
 
 // RemisionMedidaDetalleGET renderiza el detalle de una remisión de medidas.
 // Ruta: GET /salvia/remision-medida/:id
-// Acceso: get_remision_medida_detalle (sm, em, sc, cr, sv, am, ro, en). El
+// Acceso: get_remision_medida_detalle (sm, em, te, sc, cr, sv, am, ro, en). El
 // alcance por rol (en: solo remisiones con gestionar_territorio de su
 // departamento) lo aplica el repositorio en FindDetail.
 func RemisionMedidaDetalleGET(c *gin.Context) {

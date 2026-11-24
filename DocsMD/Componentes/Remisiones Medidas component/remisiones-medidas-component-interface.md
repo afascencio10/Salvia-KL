@@ -41,13 +41,14 @@ El padre fija `vista` según el rol. Estas son las cinco vistas del componente y
 |---|---|---|---|
 | `sm` | Supervisor de Medidas | `supervisor` | `/salvia/remisiones-medidas`, con `puedeReasignar` |
 | `em` | Equipo Técnico de Medidas | `equipo-tecnico` | `/salvia/remisiones-medidas` |
+| `te` | Equipo Técnico | `equipo-tecnico` | `/salvia/remisiones-medidas`. Sigue en el comité y hace lo mismo que `em` en esta bandeja |
 | `sc` | Supervisión del Convenio | `supervision-convenio` | `/salvia/remisiones-medidas` |
 | `cr` | Cruz Roja | `cruz-roja` | `/salvia/remisiones-medidas` |
 | `am` | Agente de Medidas | `agente` | `/salvia/mis-remisiones-medidas`, `agenteId` de la sesión |
 | `ro` | Agente de Seguimiento | `agente` | `/salvia/mis-remisiones-medidas`. El API usa la vista `remitente`: `submitted_by` de la sesión, cualquier estado |
 | `sv` | Supervisor | `supervisor` | `/salvia/remisiones-medidas`, con `puedeReasignar`. Puede revisar |
 
-`te` sigue siendo el Equipo Técnico de las decisiones del comité. No entra a esta bandeja.
+`te` sigue siendo el Equipo Técnico de las decisiones del comité. En esta bandeja hace lo mismo que `em`: entra a `/salvia/remisiones-medidas` con vista `equipo-tecnico` y gestiona las tareas de revisión, que siguen guardadas con `assigned_role = em`.
 
 ```html
 <!-- sm -->
@@ -237,7 +238,7 @@ Una fila tiene como máximo un botón. La regla está en `accionDe` y queda part
 | `cruz-roja` | `por_cotizar` | Cargar cotizaciones |
 | `agente` | `riesgo_inminente_por_confirmar_seguridad` | Confirmar seguridad |
 
-"Revisar (Equipo Técnico)" aparece en `supervisor` y `equipo-tecnico` cuando el estado es `pendiente_de_revision`. En `equipo-tecnico` abre el modal de la tarea `revision_equipo_tecnico`. En `supervisor` abre la revisión de la bandeja. Lo usan `sm`, `em` y `sv` (`review_remisiones_medidas`). "Asignar agente" aparece con `puedeReasignar` (`sm` y `sv`, `reassign_remisiones_medidas`) cuando el estado es `por_asignar` y abre la tarea `asignar_agente_medidas`.
+"Revisar (Equipo Técnico)" aparece en `supervisor` y `equipo-tecnico` cuando el estado es `pendiente_de_revision`. En `equipo-tecnico` abre el modal de la tarea `revision_equipo_tecnico`. En `supervisor` abre la revisión de la bandeja. Lo usan `sm`, `em`, `te` y `sv` (`review_remisiones_medidas`). "Asignar agente" aparece con `puedeReasignar` (`sm` y `sv`, `reassign_remisiones_medidas`) cuando el estado es `por_asignar` y abre la tarea `asignar_agente_medidas`.
 
 ---
 
@@ -283,4 +284,4 @@ Riesgo inminente primero (`urgency = riesgo_inminente`). Empate: `referred_at` d
 
 La fila de la tabla es una remisión, no una medida. M-01 crea `salvia.emergency_measure_referral` y agrega `referral_id` a `salvia.emergency_measure`. El `status` de la medida sigue siendo el de hoy (`ACTIVE` al crearla) y no alimenta esta bandeja.
 
-Estados de la remisión, urgencia y el mapa de la revisión están en [M-01](./Flujos/flow-M01-migracion-emergency-measure-referral.md). El catálogo de agentes filtra `role_code = 'am'`. El de profesionales de revisión filtra `role_code = 'em'`.
+Estados de la remisión, urgencia y el mapa de la revisión están en [M-01](./Flujos/flow-M01-migracion-emergency-measure-referral.md). El catálogo de agentes filtra `role_code = 'am'`. El de profesionales de revisión incluye usuarios activos con `role_code` `em` o `te`.

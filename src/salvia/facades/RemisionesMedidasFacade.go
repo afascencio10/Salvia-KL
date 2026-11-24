@@ -1,5 +1,6 @@
 // Package salvia_facades — RemisionesMedidasFacade: pantalla Remisiones Medidas de Emergencia.
-// sm, em, sc, cr y sv comparten esta ruta. La vista sale de currentRole.
+// sm, em, te, sc, cr y sv comparten esta ruta. La vista sale de currentRole.
+// te entra con la misma vista que em (equipo-tecnico).
 package salvia_facades
 
 import (
