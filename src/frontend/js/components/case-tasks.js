@@ -460,21 +460,54 @@ app.component('case-tasks', {
             };
             return labels[type] || type || task.category || 'Tarea';
         },
+        // etiquetaRol: nombre legible de un rol (sm, sc, cr, en, ...).
+        etiquetaRol: function(role) {
+            var nombres = {
+                sm: 'Supervisor de Medidas',
+                sv: 'Supervisor',
+                em: 'Equipo Técnico de Medidas',
+                sc: 'Supervisión del Convenio',
+                cr: 'Cruz Roja',
+                am: 'Agente de Medidas',
+                en: 'Enlace Territorial',
+                an: 'Agente de notificaciones',
+            };
+            return nombres[role] || role || '';
+        },
         nombreAsignado: function(task) {
             if (task.assignedRole) {
-                var nombres = {
-                    sm: 'Supervisor de Medidas',
-                    sv: 'Supervisor',
-                    em: 'Equipo Técnico de Medidas',
-                    sc: 'Supervisión del Convenio',
-                    cr: 'Cruz Roja',
-                    am: 'Agente de Medidas',
-                    en: 'Enlace Territorial',
-                    an: 'Agente de notificaciones',
-                };
-                return nombres[task.assignedRole] || task.assignedRole;
+                var etiqueta = this.etiquetaRol(task.assignedRole);
+                // Tarea pendiente por rol y sin persona concreta: se aclara que la
+                // puede tomar cualquier usuario del rol.
+                if (task.status !== 'Done' && !task.assignedUserId && !task.assignedUserName) {
+                    return 'Rol: ' + etiqueta + ' (cualquier usuario del rol)';
+                }
+                return etiqueta;
             }
             return task.assignedUserName || 'Sin asignar';
+        },
+        // devolucionAnterior: motivo de la última devolución que trae la tarea
+        // recreada (formData.devolucionAnterior). null si no hay.
+        devolucionAnterior: function(task) {
+            var d = this.parseFormData(task).devolucionAnterior;
+            if (!d || typeof d !== 'object' || !String(d.observaciones || '').trim()) return null;
+            return d;
+        },
+        // textoDevolucion: "↩ Devuelto por <rol> (<nombre>) el <fecha>: <observaciones>".
+        // Con max > 0 resume las observaciones largas.
+        textoDevolucion: function(task, max) {
+            var d = this.devolucionAnterior(task);
+            if (!d) return '';
+            var obs = String(d.observaciones || '').trim();
+            if (max && obs.length > max) obs = obs.substring(0, max).trim() + '…';
+            var rol = this.etiquetaRol(d.rol) || 'el revisor';
+            var por = d.por ? ' (' + d.por + ')' : '';
+            var fecha = '';
+            if (d.fecha) {
+                var f = new Date(d.fecha);
+                if (!isNaN(f.getTime())) fecha = ' el ' + f.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+            }
+            return '↩ Devuelto por ' + rol + por + fecha + ': ' + obs;
         },
         tituloTarea: function(task) {
             if (task.type === 'solicitud_entidad') {
@@ -575,6 +608,8 @@ app.component('case-tasks', {
                             <span class="ct-badge ct-badge-todo">Pendiente</span>
                         </div>
                         <div style="font-size:.84rem;font-weight:700;color:#1f2937">\${ tituloTarea(task) }</div>
+                        <!-- Motivo de la última devolución (tarea recreada tras devolver) -->
+                        <div v-if="devolucionAnterior(task)" :title="textoDevolucion(task)" style="margin-top:4px;font-size:.74rem;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:4px 8px">\${ textoDevolucion(task, 140) }</div>
                         <!-- Entidad y solicitud: guían al enlace territorial sobre cómo gestionar -->
                         <div v-if="esTareaEnlace(task)" style="margin-top:4px;display:flex;flex-direction:column;gap:2px">
                             <div v-if="entidadTarea(task)" style="font-size:.74rem;color:#374151"><i class="fa fa-building" style="color:#2563eb;margin-right:5px"></i><strong>Entidad:</strong> \${ entidadTarea(task) }</div>

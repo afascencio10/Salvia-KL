@@ -97,6 +97,7 @@
                     <p v-if="medidasError" class="rmd-error-inline">${ medidasError }</p>
                     <p v-if="!medidasCargando && !medidasError && !medidas.length" class="rmd-muted">Esta remisión no tiene medidas registradas.</p>
                     <article v-if="cotizacion.abierta" class="rmd-panel rmd-cot-aviso">
+                        <p v-if="cotizacion.devolucion && cotizacion.devolucion.observaciones" class="rmd-cot-devuelta" style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;color:#92400e;padding:8px 12px;margin-bottom:8px"><strong>↩ Cotizaciones devueltas por Supervisión del Convenio<span v-if="cotizacion.devolucion.por"> (${ cotizacion.devolucion.por })</span><span v-if="cotizacion.devolucion.fecha"> el ${ formatearFecha(cotizacion.devolucion.fecha) }</span>:</strong> ${ cotizacion.devolucion.observaciones }</p>
                         <p><strong>Cotización de medidas.</strong> Las cotizaciones se cargan medida por medida, en la sección «Cotización» de cada tarjeta, y luego se envían a aprobación de Supervisión del Convenio.</p>
                         <p v-if="!medidasPermisos.cotizar">Solo Cruz Roja y Supervisión pueden cargar y enviar las cotizaciones. Aquí puedes consultarlas.</p>
                         <template v-else>

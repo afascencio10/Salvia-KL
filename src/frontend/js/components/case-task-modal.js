@@ -397,6 +397,9 @@
         .ctm-obs { background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 12px; margin-bottom: 14px; color: #b91c1c; }
         .ctm-obs strong { display: block; margin-bottom: 4px; }
         .ctm-obs p { margin: 0; }
+        .ctm-devuelto { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px; margin-bottom: 14px; color: #92400e; font-size: .88rem; line-height: 1.45; }
+        .ctm-devuelto strong { display: block; margin-bottom: 4px; }
+        .ctm-devuelto p { margin: 0; white-space: pre-wrap; }
         .ctm-check-descartar { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; color: #b91c1c; font-size: .9rem; }
         .ctm-modal.ctm-articulacion .ctm-btn-confirm {
             background: #5106A7;
@@ -822,6 +825,24 @@ app.component('case-task-modal', {
             var resultado = this.ultimoMensajeEquipo && this.ultimoMensajeEquipo.resultado;
             var motivo = resultado === 'devuelto_para_acompanamiento' ? 'para acompañamiento' : 'para ajuste';
             return 'El Equipo Técnico revisó esta remisión a Medidas de Emergencia y la devolvió ' + motivo + '. Corrige o complementa la información señalada y reenvíala para una nueva revisión, o descarta la remisión si ya no aplica.';
+        },
+        // devolucionAnteriorInfo: motivo de la última devolución (la copia el backend a
+        // la tarea recreada en formData.devolucionAnterior). null si no hay.
+        devolucionAnteriorInfo() {
+            var d = this.tareaFormData && this.tareaFormData.devolucionAnterior;
+            if (!d || typeof d !== 'object' || !String(d.observaciones || '').trim()) return null;
+            var roles = { sm: 'Supervisor de Medidas', sc: 'Supervisión del Convenio', cr: 'Cruz Roja', en: 'Enlace Territorial', em: 'Equipo Técnico de Medidas', am: 'Agente de Medidas' };
+            var fecha = '';
+            if (d.fecha) {
+                var f = new Date(d.fecha);
+                if (!isNaN(f.getTime())) fecha = f.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+            }
+            return {
+                rol: roles[d.rol] || d.rol || 'el revisor',
+                por: d.por || '',
+                fecha: fecha,
+                observaciones: String(d.observaciones).trim(),
+            };
         },
         tareaFormData() {
             var fd = this.tarea && this.tarea.formData;
@@ -1577,7 +1598,15 @@ app.component('case-task-modal', {
                     // resultado: '' | 'aprobado' | 'devuelto'; observaciones solo
                     // aplica cuando se devuelve. El resumen (medidas reales +
                     // placeholders) se arma en computeds a partir de this.tarea.
-                    this.form = { resultado: '', observaciones: '' };
+                    // Si la tarea se recreó tras una devolución de trazabilidad, el
+                    // backend la trae con el form_data de la revisión anterior: se
+                    // precargan las observaciones/concepto previos y el resultado
+                    // queda por elegir (no se preselecciona aprobar ni devolver).
+                    var prevRev = this.tareaFormData || {};
+                    this.form = {
+                        resultado: '',
+                        observaciones: String(prevRev.observaciones || prevRev.concepto || ''),
+                    };
                     break;
                 case 'revisar_trazabilidad':
                     // resultado: '' | 'preaprobado' | 'devuelto'; observaciones solo
@@ -3525,6 +3554,8 @@ app.component('case-task-modal', {
         </template>
 
         <template v-else-if="tarea && tarea.type === 'entrevista_caracterizacion'">
+            <!-- Motivo de la última devolución (si la hay) -->
+            <div v-if="devolucionAnteriorInfo" class="ctm-devuelto"><strong>↩ Devuelto por \${ devolucionAnteriorInfo.rol }<span v-if="devolucionAnteriorInfo.por"> (\${ devolucionAnteriorInfo.por })</span><span v-if="devolucionAnteriorInfo.fecha"> el \${ devolucionAnteriorInfo.fecha }</span>:</strong><p>\${ devolucionAnteriorInfo.observaciones }</p></div>
 
             <!-- Cabecera: caso + código + contacto efectivo (degrada si falta dato) -->
             <p class="ctm-car-caso">Caso \${ caracterizacionNombre }<span v-if="caracterizacionCodigo"> · \${ caracterizacionCodigo }</span></p>
@@ -3721,6 +3752,8 @@ app.component('case-task-modal', {
         </template>
 
         <template v-else-if="tarea && tarea.type === 'revisar_caracterizacion'">
+            <!-- Motivo de la última devolución (si la hay) -->
+            <div v-if="devolucionAnteriorInfo" class="ctm-devuelto"><strong>↩ Devuelto por \${ devolucionAnteriorInfo.rol }<span v-if="devolucionAnteriorInfo.por"> (\${ devolucionAnteriorInfo.por })</span><span v-if="devolucionAnteriorInfo.fecha"> el \${ devolucionAnteriorInfo.fecha }</span>:</strong><p>\${ devolucionAnteriorInfo.observaciones }</p></div>
             <!-- Resumen de la caracterización (solo lectura). "Medidas requeridas"
                  es dato real de la remisión; el resto son placeholders por ahora. -->
             <div class="ctm-context-box">
@@ -3739,6 +3772,8 @@ app.component('case-task-modal', {
         </template>
 
         <template v-else-if="tarea && tarea.type === 'revisar_trazabilidad'">
+            <!-- Motivo de la última devolución (si la hay) -->
+            <div v-if="devolucionAnteriorInfo" class="ctm-devuelto"><strong>↩ Devuelto por \${ devolucionAnteriorInfo.rol }<span v-if="devolucionAnteriorInfo.por"> (\${ devolucionAnteriorInfo.por })</span><span v-if="devolucionAnteriorInfo.fecha"> el \${ devolucionAnteriorInfo.fecha }</span>:</strong><p>\${ devolucionAnteriorInfo.observaciones }</p></div>
             <!-- Resumen del caso (solo lectura). "Medidas requeridas" es dato real
                  de la remisión; "Plan de acción" es placeholder por ahora. -->
             <div class="ctm-context-box">

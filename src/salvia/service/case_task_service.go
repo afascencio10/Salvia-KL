@@ -1746,7 +1746,7 @@ func (s *caseTaskService) completeRevisarCaracterizacion(ctx context.Context, ta
 		}
 		// Precarga: form_data de la última entrevista_caracterizacion en Done de esta
 		// remisión (lo que el agente había puesto). Vacío si no existe ninguna.
-		prevFormData := s.ultimoFormDataPorTipo(ctx, refID, models.CaseTaskTypeEntrevistaCaracterizacion)
+		prevFormData := s.formDataConDevolucion(ctx, s.ultimoFormDataPorTipo(ctx, refID, models.CaseTaskTypeEntrevistaCaracterizacion), observaciones, userID, models.CaseTaskRoleSupervisorMedidas, now)
 		next := &models.CaseTask{
 			Category:                   models.CaseTaskCategoryMedidas,
 			Type:                       models.CaseTaskTypeEntrevistaCaracterizacion,
@@ -1776,11 +1776,7 @@ func (s *caseTaskService) completeRevisarCaracterizacion(ctx context.Context, ta
 			}
 			res = tx.Model(&models.CaseTask{}).
 				Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-				Updates(map[string]interface{}{
-					"form_data":    formData,
-					"status":       models.CaseTaskStatusDone,
-					"completed_at": now,
-				})
+				Updates(cierreTareaUpdates(formData, now, userID))
 			if res.Error != nil {
 				return fmt.Errorf("CompleteWithFormData: cerrar la revisión de caracterización (devuelta): %w", res.Error)
 			}
@@ -1831,11 +1827,7 @@ func (s *caseTaskService) completeRevisarCaracterizacion(ctx context.Context, ta
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la revisión de caracterización: %w", res.Error)
 		}
@@ -1893,7 +1885,7 @@ func (s *caseTaskService) completeRevisarTrazabilidad(ctx context.Context, task 
 		}
 		// Precarga: form_data de la última revisar_caracterizacion en Done de esta
 		// remisión (la revisión previa del sm). Vacío si no existe ninguna.
-		prevFormData := s.ultimoFormDataPorTipo(ctx, refID, models.CaseTaskTypeRevisarCaracterizacion)
+		prevFormData := s.formDataConDevolucion(ctx, s.ultimoFormDataPorTipo(ctx, refID, models.CaseTaskTypeRevisarCaracterizacion), observaciones, userID, models.CaseTaskRoleSupervisionConvenio, now)
 		role := models.CaseTaskRoleSupervisorMedidas
 		next := &models.CaseTask{
 			Category:                   models.CaseTaskCategoryMedidas,
@@ -1924,11 +1916,7 @@ func (s *caseTaskService) completeRevisarTrazabilidad(ctx context.Context, task 
 			}
 			res = tx.Model(&models.CaseTask{}).
 				Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-				Updates(map[string]interface{}{
-					"form_data":    formData,
-					"status":       models.CaseTaskStatusDone,
-					"completed_at": now,
-				})
+				Updates(cierreTareaUpdates(formData, now, userID))
 			if res.Error != nil {
 				return fmt.Errorf("CompleteWithFormData: cerrar la revisión de trazabilidad (devuelta): %w", res.Error)
 			}
@@ -1979,11 +1967,7 @@ func (s *caseTaskService) completeRevisarTrazabilidad(ctx context.Context, task 
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la revisión de trazabilidad: %w", res.Error)
 		}
@@ -2027,7 +2011,7 @@ func (s *caseTaskService) ultimoFormDataPorTipo(ctx context.Context, referralID,
 	if len(raw) == 0 {
 		return nil
 	}
-	return datatypes.JSON(raw)
+	return quitarDevolucionAnterior(datatypes.JSON(raw))
 }
 
 // agenteDeRemision devuelve el icode del Agente de Medidas asignado a la
@@ -2159,11 +2143,7 @@ func (s *caseTaskService) completeCargarCotizacionesConExtra(ctx context.Context
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la carga de cotizaciones: %w", res.Error)
 		}
@@ -2221,7 +2201,7 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 		}
 		// Precarga: form_data de la última cargar_cotizaciones en Done de esta
 		// remisión (lo que Cruz Roja había cotizado). Vacío si no existe ninguna.
-		prevFormData := s.ultimoFormDataPorTipo(ctx, refID, models.CaseTaskTypeCargarCotizaciones)
+		prevFormData := s.formDataConDevolucion(ctx, s.ultimoFormDataPorTipo(ctx, refID, models.CaseTaskTypeCargarCotizaciones), observaciones, userID, models.CaseTaskRoleSupervisionConvenio, now)
 		role := models.CaseTaskRoleCruzRoja
 		next := &models.CaseTask{
 			Category:                   models.CaseTaskCategoryMedidas,
@@ -2252,11 +2232,7 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 			}
 			res = tx.Model(&models.CaseTask{}).
 				Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-				Updates(map[string]interface{}{
-					"form_data":    formData,
-					"status":       models.CaseTaskStatusDone,
-					"completed_at": now,
-				})
+				Updates(cierreTareaUpdates(formData, now, userID))
 			if res.Error != nil {
 				return fmt.Errorf("CompleteWithFormData: cerrar la aprobación de cotizaciones (devuelta): %w", res.Error)
 			}
@@ -2308,11 +2284,7 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la aprobación de cotizaciones: %w", res.Error)
 		}
@@ -2378,11 +2350,7 @@ func (s *caseTaskService) completeGestionarTerritorio(ctx context.Context, task 
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la gestión de territorio: %w", res.Error)
 		}
@@ -2449,11 +2417,7 @@ func (s *caseTaskService) completeMarcarOtorgadas(ctx context.Context, task *mod
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar el marcado de otorgadas: %w", res.Error)
 		}
@@ -2466,6 +2430,76 @@ func (s *caseTaskService) completeMarcarOtorgadas(ctx context.Context, task *mod
 	}
 	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineMarcarOtorgadas", models.TimelineEventEntregaMedidaConfirmada, models.TimelineTypeEntregaMedidaConfirmada, "Cruz Roja registró el otorgamiento de las medidas a la víctima. Fin de la cadena normal de medidas.")
 	return nil
+}
+
+// cierreTareaUpdates arma el mapa Updates con el que las tareas de la cadena por
+// rol se pasan a Done. Si se conoce qui├®n complet├│, lo registra en
+// assigned_user_id (assigned_role se conserva para no cambiar la visibilidad por
+// rol), igual que comite_caso y revision_equipo_tecnico.
+func cierreTareaUpdates(formData datatypes.JSON, now time.Time, userID string) map[string]interface{} {
+	updates := map[string]interface{}{
+		"form_data":    formData,
+		"status":       models.CaseTaskStatusDone,
+		"completed_at": now,
+	}
+	if strings.TrimSpace(userID) != "" {
+		updates["assigned_user_id"] = userID
+	}
+	return updates
+}
+
+// quitarDevolucionAnterior devuelve el form_data sin la clave devolucionAnterior.
+// Evita que el motivo de una devoluci├│n se arrastre a recreaciones posteriores a
+// trav├®s de ultimoFormDataPorTipo. Si no hay clave o el JSON no es un objeto,
+// devuelve el original.
+func quitarDevolucionAnterior(raw datatypes.JSON) datatypes.JSON {
+	if len(raw) == 0 {
+		return raw
+	}
+	var m map[string]interface{}
+	if err := json.Unmarshal(raw, &m); err != nil || m == nil {
+		return raw
+	}
+	if _, ok := m["devolucionAnterior"]; !ok {
+		return raw
+	}
+	delete(m, "devolucionAnterior")
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return datatypes.JSON(out)
+}
+
+// formDataConDevolucion arma el form_data de la tarea recreada en una devoluci├│n:
+// la precarga (prev) m├ís devolucionAnterior = { observaciones, por, rol, fecha }.
+// Solo conserva la ├ÜLTIMA devoluci├│n: antes de poner la nueva quita cualquier
+// devolucionAnterior que trajera la precarga. rolDevuelve es el rol que devolvi├│.
+func (s *caseTaskService) formDataConDevolucion(ctx context.Context, prev datatypes.JSON, observaciones, userID, rolDevuelve string, now time.Time) datatypes.JSON {
+	m := map[string]interface{}{}
+	if len(prev) > 0 {
+		if err := json.Unmarshal(prev, &m); err != nil || m == nil {
+			m = map[string]interface{}{}
+		}
+	}
+	delete(m, "devolucionAnterior")
+	por := strings.TrimSpace(userID)
+	if s.mechanismRepo != nil && por != "" {
+		if name, err := s.mechanismRepo.UserFullName(ctx, por); err == nil && strings.TrimSpace(name) != "" {
+			por = strings.TrimSpace(name)
+		}
+	}
+	m["devolucionAnterior"] = map[string]interface{}{
+		"observaciones": observaciones,
+		"por":           por,
+		"rol":           rolDevuelve,
+		"fecha":         now.Format(time.RFC3339),
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return prev
+	}
+	return datatypes.JSON(out)
 }
 
 func (s *caseTaskService) registrarTimelineMedidas(ctx context.Context, task *models.CaseTask, userID string, now time.Time, logName, eventType, timelineType, description string) {

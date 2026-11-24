@@ -97,6 +97,16 @@ type CotizacionEstado struct {
 	Abierta    bool     `json:"abierta"`
 	Enviable   bool     `json:"enviable"`
 	Pendientes []string `json:"pendientes"`
+	// Devolucion: motivo de la última devolución de Supervisión del Convenio. Solo
+	// viene cuando la carga está abierta tras un "No cumple"; es solo un aviso.
+	Devolucion *CotizacionDevolucion `json:"devolucion,omitempty"`
+}
+
+// CotizacionDevolucion es el motivo de la última devolución de las cotizaciones.
+type CotizacionDevolucion struct {
+	Observaciones string `json:"observaciones"`
+	Por           string `json:"por"`
+	Fecha         string `json:"fecha"`
 }
 
 // MedidasEmergenciaResult es la respuesta de List.
@@ -213,7 +223,56 @@ func (s *emergencyMeasureTrackingService) List(ctx context.Context, vista, scope
 		}
 	}
 	out.Cotizacion.Enviable = abierta && cotizables > 0 && len(out.Cotizacion.Pendientes) == 0
+	if abierta {
+		out.Cotizacion.Devolucion = devolucionCotizaciones(tasks)
+	}
 	return out, nil
+}
+
+// devolucionCotizaciones arma el aviso de la última devolución de cotizaciones.
+// Primero lee formData.devolucionAnterior de la tarea cargar_cotizaciones ToDo (la
+// más reciente). Si no existe (devoluciones anteriores a este cambio), cae a la
+// última aprobar_cotizaciones Done si su resultado fue devuelto. Devuelve nil si no
+// hay devolución. tasks viene ordenado del más viejo al más nuevo.
+func devolucionCotizaciones(tasks []models.CaseTask) *CotizacionDevolucion {
+	var abierta, ultimaAprobar *models.CaseTask
+	for i := range tasks {
+		switch {
+		case tasks[i].Type == models.CaseTaskTypeCargarCotizaciones && tasks[i].Status == models.CaseTaskStatusToDo:
+			abierta = &tasks[i]
+		case tasks[i].Type == models.CaseTaskTypeAprobarCotizaciones && tasks[i].Status == models.CaseTaskStatusDone:
+			ultimaAprobar = &tasks[i]
+		}
+	}
+	if abierta != nil && len(abierta.FormData) > 0 {
+		var fd map[string]interface{}
+		if err := json.Unmarshal(abierta.FormData, &fd); err == nil && fd != nil {
+			if d, ok := fd["devolucionAnterior"].(map[string]interface{}); ok {
+				if obs := fdString(d, "observaciones"); obs != "" {
+					return &CotizacionDevolucion{Observaciones: obs, Por: fdString(d, "por"), Fecha: fdString(d, "fecha")}
+				}
+			}
+		}
+	}
+	if ultimaAprobar == nil || len(ultimaAprobar.FormData) == 0 {
+		return nil
+	}
+	var fd map[string]interface{}
+	if err := json.Unmarshal(ultimaAprobar.FormData, &fd); err != nil || fd == nil {
+		return nil
+	}
+	if fdString(fd, "resultado") == "aprobado" {
+		return nil
+	}
+	obs := fdString(fd, "observaciones")
+	if obs == "" {
+		return nil
+	}
+	fecha := ultimaAprobar.CreatedAt
+	if ultimaAprobar.CompletedAt != nil {
+		fecha = *ultimaAprobar.CompletedAt
+	}
+	return &CotizacionDevolucion{Observaciones: obs, Fecha: fecha.Format(time.RFC3339)}
 }
 
 // validarCotizacion normaliza y valida valor (obligatorio, finito, 0 permitido),
