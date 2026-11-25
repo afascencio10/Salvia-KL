@@ -454,11 +454,7 @@ func (s *caseTaskService) completeDecidirVia(ctx context.Context, task *models.C
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la decisión: %w", res.Error)
 		}
@@ -559,11 +555,7 @@ func (s *caseTaskService) completeEscalarCruzRoja(ctx context.Context, task *mod
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar el escalamiento: %w", res.Error)
 		}
@@ -708,11 +700,7 @@ func (s *caseTaskService) completeEntregarMedidaInmediata(ctx context.Context, t
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la entrega: %w", res.Error)
 		}
@@ -871,11 +859,7 @@ func (s *caseTaskService) completeConfirmarLugarSeguro(ctx context.Context, task
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la confirmación: %w", res.Error)
 		}
@@ -1239,11 +1223,7 @@ func (s *caseTaskService) completeIntentarContacto3x3(ctx context.Context, task 
 		}
 		res := tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar el intento: %w", res.Error)
 		}
@@ -1352,11 +1332,7 @@ func (s *caseTaskService) completeAsignarAgenteMedidas(ctx context.Context, task
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la asignación: %w", res.Error)
 		}
@@ -1447,11 +1423,7 @@ func (s *caseTaskService) completeAjustarRemision(ctx context.Context, task *mod
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    formData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar el ajuste: %w", res.Error)
 		}
@@ -1543,11 +1515,7 @@ func (s *caseTaskService) completeEntrevistaCaracterizacion(ctx context.Context,
 			// Cierra la tarea con el form_data entrante (resultado + motivo/observacion).
 			res = tx.Model(&models.CaseTask{}).
 				Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-				Updates(map[string]interface{}{
-					"form_data":    formData,
-					"status":       models.CaseTaskStatusDone,
-					"completed_at": now,
-				})
+				Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 			if res.Error != nil {
 				return fmt.Errorf("CompleteWithFormData: cerrar la entrevista (cierre sin ME): %w", res.Error)
 			}
@@ -1674,11 +1642,7 @@ func (s *caseTaskService) completeEntrevistaCaracterizacion(ctx context.Context,
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(map[string]interface{}{
-				"form_data":    finalFormData,
-				"status":       models.CaseTaskStatusDone,
-				"completed_at": now,
-			})
+			Updates(cierreTareaUpdates(finalFormData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la caracterización: %w", res.Error)
 		}
@@ -1776,7 +1740,7 @@ func (s *caseTaskService) completeRevisarCaracterizacion(ctx context.Context, ta
 			}
 			res = tx.Model(&models.CaseTask{}).
 				Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-				Updates(cierreTareaUpdates(formData, now, userID))
+				Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 			if res.Error != nil {
 				return fmt.Errorf("CompleteWithFormData: cerrar la revisión de caracterización (devuelta): %w", res.Error)
 			}
@@ -1827,7 +1791,7 @@ func (s *caseTaskService) completeRevisarCaracterizacion(ctx context.Context, ta
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(cierreTareaUpdates(formData, now, userID))
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la revisión de caracterización: %w", res.Error)
 		}
@@ -1916,7 +1880,7 @@ func (s *caseTaskService) completeRevisarTrazabilidad(ctx context.Context, task 
 			}
 			res = tx.Model(&models.CaseTask{}).
 				Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-				Updates(cierreTareaUpdates(formData, now, userID))
+				Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 			if res.Error != nil {
 				return fmt.Errorf("CompleteWithFormData: cerrar la revisión de trazabilidad (devuelta): %w", res.Error)
 			}
@@ -1967,7 +1931,7 @@ func (s *caseTaskService) completeRevisarTrazabilidad(ctx context.Context, task 
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(cierreTareaUpdates(formData, now, userID))
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la revisión de trazabilidad: %w", res.Error)
 		}
@@ -2143,7 +2107,7 @@ func (s *caseTaskService) completeCargarCotizacionesConExtra(ctx context.Context
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(cierreTareaUpdates(formData, now, userID))
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la carga de cotizaciones: %w", res.Error)
 		}
@@ -2232,7 +2196,7 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 			}
 			res = tx.Model(&models.CaseTask{}).
 				Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-				Updates(cierreTareaUpdates(formData, now, userID))
+				Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 			if res.Error != nil {
 				return fmt.Errorf("CompleteWithFormData: cerrar la aprobación de cotizaciones (devuelta): %w", res.Error)
 			}
@@ -2284,7 +2248,7 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(cierreTareaUpdates(formData, now, userID))
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la aprobación de cotizaciones: %w", res.Error)
 		}
@@ -2350,7 +2314,7 @@ func (s *caseTaskService) completeGestionarTerritorio(ctx context.Context, task 
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(cierreTareaUpdates(formData, now, userID))
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar la gestión de territorio: %w", res.Error)
 		}
@@ -2417,7 +2381,7 @@ func (s *caseTaskService) completeMarcarOtorgadas(ctx context.Context, task *mod
 		}
 		res = tx.Model(&models.CaseTask{}).
 			Where("id = ? AND status = ?", task.ID, models.CaseTaskStatusToDo).
-			Updates(cierreTareaUpdates(formData, now, userID))
+			Updates(cierreTareaUpdates(formData, now, userID, task.AssignedUserID))
 		if res.Error != nil {
 			return fmt.Errorf("CompleteWithFormData: cerrar el marcado de otorgadas: %w", res.Error)
 		}
@@ -2432,18 +2396,18 @@ func (s *caseTaskService) completeMarcarOtorgadas(ctx context.Context, task *mod
 	return nil
 }
 
-// cierreTareaUpdates arma el mapa Updates con el que las tareas de la cadena por
-// rol se pasan a Done. Si se conoce qui├®n complet├│, lo registra en
-// assigned_user_id (assigned_role se conserva para no cambiar la visibilidad por
-// rol), igual que comite_caso y revision_equipo_tecnico.
-func cierreTareaUpdates(formData datatypes.JSON, now time.Time, userID string) map[string]interface{} {
+// cierreTareaUpdates arma el mapa con el que una tarea de medidas pasa a Done.
+// Si la tarea no tiene persona y se conoce quién la completó, guarda ese icode
+// en assigned_user_id. No incluye assigned_role: el pool sigue viendo la tarea.
+// Si ya hay una persona (Intentar contacto, entrevista), no la reemplaza.
+func cierreTareaUpdates(formData datatypes.JSON, now time.Time, userID, assignedUserID string) map[string]interface{} {
 	updates := map[string]interface{}{
 		"form_data":    formData,
 		"status":       models.CaseTaskStatusDone,
 		"completed_at": now,
 	}
-	if strings.TrimSpace(userID) != "" {
-		updates["assigned_user_id"] = userID
+	if strings.TrimSpace(assignedUserID) == "" && strings.TrimSpace(userID) != "" {
+		updates["assigned_user_id"] = strings.TrimSpace(userID)
 	}
 	return updates
 }

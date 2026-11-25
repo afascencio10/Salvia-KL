@@ -305,6 +305,28 @@ app.component('case-task-history', {
 
         /* ── Utilidades ──────────────────────────────────────────────────── */
 
+        etiquetaRol(role) {
+            const nombres = {
+                sm: 'Supervisor de Medidas',
+                sv: 'Supervisor',
+                em: 'Equipo Técnico de Medidas',
+                sc: 'Supervisión del Convenio',
+                cr: 'Cruz Roja',
+                am: 'Agente de Medidas',
+                en: 'Enlace Territorial',
+                an: 'Agente de notificaciones',
+            };
+            return nombres[role] || role || '';
+        },
+
+        textoCompletadaPor(tarea) {
+            const nombre = tarea && String(tarea.assignedUserName || '').trim();
+            const rol = tarea && tarea.assignedRole ? this.etiquetaRol(tarea.assignedRole) : '';
+            const quien = nombre || '—';
+            if (rol) return 'Completada por: ' + quien + ' · ' + rol;
+            return 'Completada por: ' + quien;
+        },
+
         formatearFecha(fecha) {
             if (!fecha) return '';
             const d = new Date(fecha);
@@ -354,7 +376,7 @@ app.component('case-task-history', {
         <template v-else-if="tarea">
 
             <div class="cth-meta-row">
-                <p class="cth-completado-por">Completado por: \${ tarea.assignedUserName || 'Sin asignar' }</p>
+                <p class="cth-completado-por">\${ textoCompletadaPor(tarea) }</p>
                 <p class="cth-fecha">Completado el \${ formatearFecha(tarea.completedAt) }</p>
             </div>
 

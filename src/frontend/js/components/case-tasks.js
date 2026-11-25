@@ -482,6 +482,15 @@ app.component('case-tasks', {
             };
             return nombres[role] || role || '';
         },
+        // textoCompletadaPor: nombre de quien cerró la tarea y, si la tarea
+        // tiene assignedRole, la etiqueta de ese rol. Sin rol, solo el nombre.
+        textoCompletadaPor: function(task) {
+            var nombre = task && String(task.assignedUserName || '').trim();
+            var rol = task && task.assignedRole ? this.etiquetaRol(task.assignedRole) : '';
+            var quien = nombre || '—';
+            if (rol) return 'Completada por: ' + quien + ' · ' + rol;
+            return 'Completada por: ' + quien;
+        },
         nombreAsignado: function(task) {
             if (task.assignedRole) {
                 var etiqueta = this.etiquetaRol(task.assignedRole);
@@ -668,7 +677,7 @@ app.component('case-tasks', {
                             <div v-if="entidadTarea(task)" style="font-size:.74rem;color:#374151"><i class="fa fa-building" style="color:#2563eb;margin-right:5px"></i><strong>Entidad:</strong> \${ entidadTarea(task) }</div>
                             <div v-if="solicitudTarea(task)" style="font-size:.74rem;color:#374151"><i class="fa fa-file-lines" style="color:#7c3aed;margin-right:5px"></i><strong>Solicitud:</strong> \${ solicitudTarea(task) }</div>
                         </div>
-                        <div style="font-size:.73rem;color:#9ca3af;margin-top:2px">Completada por: \${ task.assignedUserName || '—' }</div>
+                        <div style="font-size:.73rem;color:#9ca3af;margin-top:2px">\${ textoCompletadaPor(task) }</div>
                     </div>
                     <div style="display:flex;gap:6px;flex-shrink:0">
                         <button class="ct-btn-complete" style="background:#16a34a" @click="$refs.taskHistory.open(task.id)">Ver detalle</button>
