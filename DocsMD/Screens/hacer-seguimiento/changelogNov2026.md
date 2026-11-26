@@ -1,5 +1,11 @@
 # Changelog — hacer seguimiento — noviembre 2026
 
+## 2026-11-26 — Sin aviso al remitir a medidas de emergencia
+
+En Seguimiento al plan de acción, marcar Medidas de Emergencia ya no muestra el aviso «Remitió a medidas de emergencia. Atención psicosocial y psicosocial OSIGNH quedan deshabilitadas.» La regla al completar sigue igual: si Equipos incluye medidas, no se crean las remisiones de psicosocial ni de OSIGNH. Los avisos de EPS y de Atención Hombres no cambian.
+
+En una base que ya tiene el formulario, el aviso se oculta al arrancar. No se reescribe el resto de la definición ni se borran envíos.
+
 ## 2026-11-17 — Mi Salvia pasa por aprobación de notificaciones
 
 En el seguimiento V.4, el canal Mi Salvia sigue creando la tarea `solicitud_entidad` para el agente que cerró el formulario. Esa tarea queda marcada para aprobación. Al gestionarla, el agente no remite a la entidad: abre una tarea del rol `an`. Notificaciones aprueba o devuelve. Si devuelve, el agente corrige el checklist y reenvía; el historial guarda cada comentario. Si aprueba, la tarea vuelve al mismo agente y, al confirmar, se crean las obligaciones pendientes y las `respuesta_entidad`. El formulario vigente y el registro no llevan esa marca.

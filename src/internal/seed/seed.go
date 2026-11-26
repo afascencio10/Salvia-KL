@@ -43,6 +43,9 @@ var seguimientoV4AlcanceSQL string
 //go:embed seguimiento_v4_entidades_sel.sql
 var seguimientoV4EntidadesSelSQL string
 
+//go:embed seguimiento_v4_sin_info_exclusion.sql
+var seguimientoV4SinInfoExclusionSQL string
+
 //go:embed validation_tasks.sql
 var validationTasksSQL string
 
@@ -369,6 +372,40 @@ func EnsureSeguimientoV4EntidadesSel(db *gorm.DB) (bool, error) {
 	}
 	if path != "entidadesEnSeguimiento" {
 		return false, fmt.Errorf("el repetidor de entidades del caso no quedó en entidadesEnSeguimiento")
+	}
+	return true, nil
+}
+
+// EnsureSeguimientoV4SinInfoExclusion oculta el aviso que decía que, al remitir
+// a medidas de emergencia, psicosocial y OSIGNH quedan deshabilitadas. La regla
+// al completar no cambia. Si el formulario no existe, o la pregunta ya está
+// borrada, no escribe nada. Devuelve true cuando la pregunta estaba activa.
+func EnsureSeguimientoV4SinInfoExclusion(db *gorm.DB) (bool, error) {
+	const questionID = "9678bc5f-c9a2-4efd-8c9b-7d816a6c2047"
+	var activa int64
+	err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		questionID,
+	).Scan(&activa).Error
+	if err != nil {
+		return false, fmt.Errorf("verificando el aviso de exclusión del seguimiento V.4: %w", err)
+	}
+	if activa == 0 {
+		return false, nil
+	}
+
+	if err := db.Exec(seguimientoV4SinInfoExclusionSQL).Error; err != nil {
+		return false, fmt.Errorf("quitando el aviso de exclusión del seguimiento V.4: %w", err)
+	}
+
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		questionID,
+	).Scan(&activa).Error; err != nil {
+		return false, fmt.Errorf("verificando el aviso de exclusión del seguimiento V.4 tras quitarlo: %w", err)
+	}
+	if activa > 0 {
+		return false, fmt.Errorf("el aviso de exclusión del seguimiento V.4 sigue activo")
 	}
 	return true, nil
 }

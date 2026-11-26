@@ -1021,7 +1021,6 @@ var SeguimientoV4App = {
                     required: true, options: opts(EQUIPOS), disabledValues: disabled,
                     hint: 'Si remite a medidas de emergencia no puede remitir a atención psicosocial ni a psicosocial OSIGNH.',
                 }));
-                if (disabled.length) b.push(this.info('p-ex', 'Remitió a medidas de emergencia. Atención psicosocial y psicosocial OSIGNH quedan deshabilitadas.'));
                 if ((this.a.plan.equipos || []).indexOf('medidas') !== -1) {
                     b.push(this.field('plan.medidasTipos', 'multi', 'Medidas de emergencia a las que remite', { required: true, options: opts(MEDIDAS_TIPO) }));
                     b.push(this.field('plan.riesgoInminente', 'bool', '¿La remisión a medidas de emergencia es de riesgo inminente?', { required: true }));

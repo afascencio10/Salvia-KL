@@ -295,9 +295,6 @@ const plan = section('plan', 'Seguimiento al plan de acción', 'Remisiones, acom
 question(plan, { key: 'plan.remision', type: 'boolean', label: 'Durante la atención se han generado necesidades que requieran remisión a los equipos SALVIA', required: true });
 question(plan, { key: 'plan.equipos', type: 'multiple', label: 'Equipos', required: true, options: ctx.EQUIPOS });
 when('plan.equipos', 'plan.remision', 'true');
-question(plan, { key: 'plan.infoExclusion', type: 'info', label: 'Remitió a medidas de emergencia. Atención psicosocial y psicosocial OSIGNH quedan deshabilitadas.' });
-when('plan.infoExclusion', 'plan.remision', 'true');
-when('plan.infoExclusion', 'plan.equipos', 'medidas', 'INCLUDES');
 question(plan, { key: 'plan.medidasTipos', type: 'multiple', label: 'Medidas de emergencia a las que remite', required: true, options: ctx.MEDIDAS_TIPO });
 when('plan.medidasTipos', 'plan.remision', 'true');
 when('plan.medidasTipos', 'plan.equipos', 'medidas', 'INCLUDES');
