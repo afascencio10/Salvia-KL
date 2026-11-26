@@ -34,6 +34,7 @@ func NewFormController(svc service.FormService, victimCaseFormSvc service.Victim
 //	PUT    /api/v1/forms/:id
 //	DELETE /api/v1/forms/:id
 //	GET    /api/v1/forms/:id/load?submissionId=<optional>
+//	POST   /api/v1/forms/:id/load   { submissionId, formState }
 //	GET    /api/v1/competences?sector=<q1>&institutions=<q3|q6|q9>
 func (c *FormController) RegisterRoutes(rg *gin.RouterGroup) {
 	forms := rg.Group("/forms")
@@ -43,6 +44,7 @@ func (c *FormController) RegisterRoutes(rg *gin.RouterGroup) {
 	forms.PUT("/:id", c.Update)
 	forms.DELETE("/:id", c.Delete)
 	forms.GET("/:id/load", c.LoadForm)
+	forms.POST("/:id/load", c.LoadForm)
 	forms.POST("/saveSection", c.SaveSection)
 
 	rg.GET("/testEndpoint", c.TestEndpoint)
@@ -52,12 +54,13 @@ func (c *FormController) RegisterRoutes(rg *gin.RouterGroup) {
 }
 
 // TestEndpoint es un sandbox de pruebas.
-//   ?fn=getFormStructure&id=<formId>
-//   ?fn=getFormSubmission&id=<submissionId>
-//   ?fn=listSubmissions&id=<formId>
-//   ?fn=validateAnswers&submissionId=<submissionId>
-//   ?fn=checkVisibility&id=<formId>&submissionId=<submissionId>
-//   (sin fn) → default de TestFunction
+//
+//	?fn=getFormStructure&id=<formId>
+//	?fn=getFormSubmission&id=<submissionId>
+//	?fn=listSubmissions&id=<formId>
+//	?fn=validateAnswers&submissionId=<submissionId>
+//	?fn=checkVisibility&id=<formId>&submissionId=<submissionId>
+//	(sin fn) → default de TestFunction
 func (c *FormController) TestEndpoint(ctx *gin.Context) {
 	fn := ctx.Query("fn")
 	id := ctx.Query("id")
@@ -175,16 +178,32 @@ func (c *FormController) Delete(ctx *gin.Context) {
 }
 
 // LoadForm carga la estructura del form, la submission si existe, y la sección actual.
-// GET /api/v1/forms/:id/load?submissionId=<optional>&formState=<optional JSON>
+// GET  /api/v1/forms/:id/load?submissionId=<optional>&formState=<optional JSON>
+// POST /api/v1/forms/:id/load  { "submissionId": "...", "formState": { ... } }
+//
+// El POST existe porque formState (departamentos, entidades y obligaciones) alarga
+// la URL por encima del límite del proxy de pruebas y ese responde 414.
 func (c *FormController) LoadForm(ctx *gin.Context) {
+	submissionID := ctx.Query("submissionId")
 	var formState map[string]interface{}
-	if raw := ctx.Query("formState"); raw != "" {
+	if ctx.Request.Method == http.MethodPost {
+		var body struct {
+			SubmissionID string                 `json:"submissionId"`
+			FormState    map[string]interface{} `json:"formState"`
+		}
+		if err := ctx.ShouldBindJSON(&body); err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "cuerpo inválido: " + err.Error()})
+			return
+		}
+		submissionID = body.SubmissionID
+		formState = body.FormState
+	} else if raw := ctx.Query("formState"); raw != "" {
 		if err := json.Unmarshal([]byte(raw), &formState); err != nil {
 			ctx.JSON(http.StatusBadRequest, gin.H{"error": "formState inválido: " + err.Error()})
 			return
 		}
 	}
-	result, err := c.svc.LoadForm(ctx.Request.Context(), ctx.Param("id"), ctx.Query("submissionId"), formState)
+	result, err := c.svc.LoadForm(ctx.Request.Context(), ctx.Param("id"), submissionID, formState)
 	if err != nil {
 		if errors.Is(err, service.ErrFormNotFound) {
 			ctx.JSON(http.StatusNotFound, gin.H{"error": "formulario no encontrado"})

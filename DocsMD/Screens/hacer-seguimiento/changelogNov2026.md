@@ -1,5 +1,9 @@
 # Changelog — hacer seguimiento — noviembre 2026
 
+## 2026-11-26 — El formulario deja de cargar por una URL demasiado larga
+
+Al abrir un seguimiento V.4, el navegador pedía la estructura con un GET y metía el `formState` (departamentos, entidades y obligaciones) en la query. En el caso de Georgina Andrea esa URL medía 10.423 caracteres. El proxy de pruebas corta cerca de 8 KB y responde 414; en local el servidor de Go la acepta, por eso el mismo caso sí abría. La carga ahora es un POST con ese estado en el cuerpo. El GET se conserva para quien solo envía el id del envío.
+
 ## 2026-11-26 — Sin aviso al remitir a medidas de emergencia
 
 En Seguimiento al plan de acción, marcar Medidas de Emergencia ya no muestra el aviso «Remitió a medidas de emergencia. Atención psicosocial y psicosocial OSIGNH quedan deshabilitadas.» La regla al completar sigue igual: si Equipos incluye medidas, no se crean las remisiones de psicosocial ni de OSIGNH. Los avisos de EPS y de Atención Hombres no cambian.

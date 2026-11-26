@@ -1311,14 +1311,19 @@ app.component('dinamic-form', {
             this.error   = null;
             console.log('[dinamic-form] mounted — formId:', this.formId, '| submissionId:', this.submissionId);
             try {
-                const params = new URLSearchParams();
-                if (this.submissionId) params.set('submissionId', this.submissionId);
-                const fsJson = JSON.stringify(this.formState);
-                if (fsJson && fsJson !== '{}') params.set('formState', fsJson);
-                const url = `/api/v1/forms/${this.formId}/load` + (params.toString() ? '?' + params.toString() : '');
-
-                console.log('[dinamic-form] GET', url);
-                const res = await fetch(url);
+                // formState va en el cuerpo: en la query la URL pasa de 8 KB y el
+                // proxy de pruebas responde 414. El GET sigue existiendo para quien
+                // solo manda submissionId.
+                const url = `/api/v1/forms/${this.formId}/load`;
+                console.log('[dinamic-form] POST', url);
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        submissionId: this.submissionId || '',
+                        formState: this.formState || {},
+                    }),
+                });
                 console.log('[dinamic-form] response status:', res.status);
 
                 if (!res.ok) throw new Error(`Error ${res.status} al cargar el formulario`);
