@@ -34,7 +34,7 @@ cd SOG_SALVIA/src && PORT=9090 go run . >> /tmp/salvia_server.log 2>&1 &
 
 > `pkill -f "go run"` solo mata el proceso `go run`, **no el binario `bitsflow`** que éste lanza. Usar siempre `kill $(lsof -ti :9090)` para matar el proceso que realmente ocupa el puerto.
 
-**Roles:** Supervisor (`sv`), Operador (`op`), Operador de Riesgo (`ro`), Administrador (`ad`), Operador de Feminicidio (`fo`), Operadores Territoriales (`no`, `do`), Entidad (`et`), Usuario externo (`us`).
+**Roles:** Supervisor (`sv`), Operador (`op`), Operador de Riesgo (`ro`), Administrador (`ad`), Operador de Feminicidio (`fo`), Operadores Territoriales (`no`, `do`), Entidad (`et`), Usuario externo (`us`). Qué puede hacer cada rol está en [Roles y capacidades](roles-y-capacidades.md). Qué pantalla abre cada uno está en [Roles y pantallas](roles-pantallas.md).
 
 ---
 
