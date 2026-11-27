@@ -112,6 +112,9 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 			Status:                     "ra",
 			AgentEmail:                 "ana@salvia.co",
 			AgentName:                  "Ana Ruiz",
+			ActiveBarrierSectors:       "salud, justicia, proteccion, otras_instituciones, barrera_transversal",
+			ActiveMeasureTypes:         "alojamiento, transporte",
+			AgentTeam:                  "Riesgo bajo",
 		},
 		{
 			ICode:            "caso-2",
@@ -119,12 +122,16 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 			Status:           "ra",
 			AgentEmail:       "",
 			FactsDescription: "",
+			AgentTeam:        "Equipo especial",
 		},
 		{
-			ICode:      "caso-3",
-			Status:     "bo",
-			AgentEmail: "ana@salvia.co",
-			AgentName:  "Ana Ruiz",
+			ICode:                "caso-3",
+			Status:               "bo",
+			AgentEmail:           "ana@salvia.co",
+			AgentName:            "Ana Ruiz",
+			ActiveBarrierSectors: "Abierta",
+			ActiveMeasureTypes:   "otras",
+			AgentTeam:            "Hombres",
 		},
 	}, []repository.CaseDecisionAgentRow{
 		{Email: "ana@salvia.co", FullName: "Ana Ruiz", Team: "Riesgo bajo"},
@@ -166,18 +173,36 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 	completed, _ := opened.GetCellValue(decisionSheetCases, "F2")
 	last, _ := opened.GetCellValue(decisionSheetCases, "G2")
 	facts, _ := opened.GetCellValue(decisionSheetCases, "H2")
+	barriers, _ := opened.GetCellValue(decisionSheetCases, "J2")
+	measures, _ := opened.GetCellValue(decisionSheetCases, "K2")
+	team, _ := opened.GetCellValue(decisionSheetCases, "L2")
 	blankRisk, _ := opened.GetCellValue(decisionSheetCases, "E3")
+	blankBarriers, _ := opened.GetCellValue(decisionSheetCases, "J3")
+	blankMeasures, _ := opened.GetCellValue(decisionSheetCases, "K3")
+	customTeam, _ := opened.GetCellValue(decisionSheetCases, "L3")
+	openWithoutSector, _ := opened.GetCellValue(decisionSheetCases, "J4")
+	otherMeasures, _ := opened.GetCellValue(decisionSheetCases, "K4")
+	hombres, _ := opened.GetCellValue(decisionSheetCases, "L4")
 	if victim != "María López" || registered != "01/03/2026" || risk != "Alto" || completed != "3" || last != "15/04/2026" || facts != "Hechos de prueba" {
 		t.Fatalf("contexto = %q %q %q %q %q %q", victim, registered, risk, completed, last, facts)
 	}
-	if blankRisk != "" {
-		t.Fatalf("riesgo desconocido = %q", blankRisk)
+	if barriers != "Salud, Justicia, Protección, Otras instituciones, Barrera Transversal" || measures != "Alojamiento, Transporte" || team != "Equipo de seguimiento general" {
+		t.Fatalf("columnas nuevas = %q %q %q", barriers, measures, team)
+	}
+	if blankRisk != "" || blankBarriers != "" || blankMeasures != "" {
+		t.Fatalf("vacíos = riesgo %q barreras %q medidas %q", blankRisk, blankBarriers, blankMeasures)
+	}
+	if customTeam != "Equipo especial" || openWithoutSector != "Abierta" || otherMeasures != "Otras medidas de emergencia" || hombres != "Hombres" {
+		t.Fatalf("equipo y barreras sin sector = %q %q %q %q", customTeam, openWithoutSector, otherMeasures, hombres)
+	}
+	if decisionAgentTeamLabel("riesgo alto") != "Equipo de seguimiento de riesgo" || decisionAgentTeamLabel("  ") != "" {
+		t.Fatal("etiqueta de equipo de riesgo o vacío")
 	}
 	catalog, _ := opened.GetCellValue(decisionSheetAgents, "A2")
 	if catalog != "ana@salvia.co" {
 		t.Fatalf("catálogo = %q", catalog)
 	}
-	formStatus, _ := opened.GetCellValue(decisionSheetCases, "J4")
+	formStatus, _ := opened.GetCellValue(decisionSheetCases, "M4")
 	if formStatus != "Activo" || rows[2].CaseID != "caso-3" || rows[2].Status != "Activo" {
 		t.Fatalf("borrador exportado = celda %q fila %+v", formStatus, rows[2])
 	}

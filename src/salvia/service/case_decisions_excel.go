@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"bitsflow/internal/models"
 	"bitsflow/internal/repository"
 
 	"github.com/xuri/excelize/v2"
@@ -27,6 +28,9 @@ const (
 	decisionColLastFollow  = "Último seguimiento ejecutado"
 	decisionColFacts       = "Hechos del caso"
 	decisionColAgentName   = "Nombre agente"
+	decisionColBarriers    = "Barreras activas"
+	decisionColMeasures    = "Medidas de emergencia"
+	decisionColAgentTeam   = "Equipo del agente"
 	decisionColStatus      = "Estado"
 	decisionColAgentEmail  = "Correo agente"
 	decisionColEmailAlias  = "Correo"
@@ -128,6 +132,9 @@ var decisionCaseHeaders = []string{
 	decisionColLastFollow,
 	decisionColFacts,
 	decisionColAgentName,
+	decisionColBarriers,
+	decisionColMeasures,
+	decisionColAgentTeam,
 	decisionColStatus,
 	decisionColAgentEmail,
 }
@@ -259,6 +266,62 @@ func decisionRiskLabel(slug string) string {
 	}
 }
 
+func decisionBarrierSectorsLabel(raw string) string {
+	return decisionJoinedLabels(raw, decisionBarrierSectorLabel)
+}
+
+func decisionBarrierSectorLabel(code string) string {
+	switch strings.ToLower(strings.TrimSpace(code)) {
+	case "salud":
+		return "Salud"
+	case "justicia":
+		return "Justicia"
+	case "proteccion":
+		return "Protección"
+	case "otras_instituciones":
+		return "Otras instituciones"
+	case "barrera_transversal":
+		return "Barrera Transversal"
+	default:
+		return strings.TrimSpace(code)
+	}
+}
+
+func decisionMeasureTypesLabel(raw string) string {
+	return decisionJoinedLabels(raw, models.EmergencyMeasureTypeLabel)
+}
+
+func decisionJoinedLabels(raw string, label func(string) string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	parts := strings.Split(raw, ", ")
+	labels := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		labels = append(labels, label(part))
+	}
+	return strings.Join(labels, ", ")
+}
+
+func decisionAgentTeamLabel(team string) string {
+	team = strings.TrimSpace(team)
+	switch strings.ToLower(team) {
+	case "":
+		return ""
+	case "riesgo bajo":
+		return "Equipo de seguimiento general"
+	case "riesgo alto":
+		return "Equipo de seguimiento de riesgo"
+	default:
+		return team
+	}
+}
+
 func normalizeDecisionEmail(value string) string {
 	return strings.ToLower(strings.TrimSpace(value))
 }
@@ -344,6 +407,9 @@ func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repos
 			formatDecisionDate(row.LastExecutedFollowUpDateCO),
 			strings.TrimSpace(row.FactsDescription),
 			strings.TrimSpace(row.AgentName),
+			decisionBarrierSectorsLabel(row.ActiveBarrierSectors),
+			decisionMeasureTypesLabel(row.ActiveMeasureTypes),
+			decisionAgentTeamLabel(row.AgentTeam),
 			DecisionStatusLabel(row.Status),
 			strings.TrimSpace(row.AgentEmail),
 		}
@@ -386,7 +452,7 @@ func BuildDecisionExcel(cases []repository.CaseDecisionExportRow, agents []repos
 		}
 	}
 
-	widths := []float64{38, 32, 18, 20, 16, 24, 30, 48, 32, 18, 36}
+	widths := []float64{38, 32, 18, 20, 16, 24, 30, 48, 32, 36, 40, 36, 18, 36}
 	for i, width := range widths {
 		col, _ := excelize.ColumnNumberToName(i + 1)
 		if err := f.SetColWidth(decisionSheetCases, col, col, width); err != nil {

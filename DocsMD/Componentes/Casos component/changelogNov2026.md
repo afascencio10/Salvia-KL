@@ -1,3 +1,7 @@
+## 2026-11-27 — Excel de decisiones: barreras, medidas y equipo del agente
+
+La descarga del supervisor suma tres columnas de solo lectura, antes de Estado y Correo agente. Barreras activas lista los sectores distintos de las barreras `OPEN`. Si hay barreras abiertas sin sector, la celda dice Abierta. Medidas de emergencia lista los tipos distintos de las medidas `ACTIVE`. Equipo del agente es el equipo de la persona asignada, con el mismo nombre que usa la lista. La importación no las escribe.
+
 ## 2026-11-20 — Lista de casos: Borrador, Iniciado y Terminado se ven como Activo
 
 En la tabla de Lista de casos y de Mis casos, `bo`, `in` y `te` muestran la etiqueta y el badge de Activo. El filtro ya no ofrece esas tres opciones. Elegir Activo sigue trayendo `ra` y el estado vacío, y ahora también esos tres códigos. El valor guardado no se reescribe: Registro V3 sigue usándolos. El Excel de decisiones escribe Activo en la columna Estado; si el caso guardado es uno de esos tres, la importación rechaza la fila y no lo cambia. El Reporte por agentes conserva las tres columnas.

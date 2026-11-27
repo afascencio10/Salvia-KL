@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"bitsflow/internal/models"
+
 	"gorm.io/gorm"
 )
 
@@ -21,6 +23,9 @@ type CaseDecisionExportRow struct {
 	FactsDescription           string `gorm:"column:facts_description"`
 	AgentEmail                 string `gorm:"column:agent_email"`
 	AgentName                  string `gorm:"column:agent_name"`
+	ActiveBarrierSectors       string `gorm:"column:active_barrier_sectors"`
+	ActiveMeasureTypes         string `gorm:"column:active_measure_types"`
+	AgentTeam                  string `gorm:"column:agent_team"`
 }
 
 // CaseDecisionAgentRow es una fila de la hoja Agentes (catálogo, no se importa).
@@ -91,7 +96,50 @@ const decisionExportSelect = `
         ORDER BY em.e_mail_id ASC
         LIMIT 1
     ), '') AS agent_email,
-    TRIM(COALESCE(gup.general_user_profile_names, '') || ' ' || COALESCE(gup.general_user_profile_last_names, '')) AS agent_name
+    TRIM(COALESCE(gup.general_user_profile_names, '') || ' ' || COALESCE(gup.general_user_profile_last_names, '')) AS agent_name,
+    (` + decisionOpenBarrierSectorsSelect + `) AS active_barrier_sectors,
+    (` + decisionActiveMeasureTypesSelect + `) AS active_measure_types,
+    COALESCE(gu.general_user_team, '') AS agent_team
+`
+
+// decisionOpenBarrierSectorsSelect lista los sectores distintos de las barreras
+// OPEN del caso, del más antiguo al más reciente. Si hay barreras abiertas y
+// ninguna tiene sector, devuelve Abierta. Sin barreras, queda vacío.
+const decisionOpenBarrierSectorsSelect = `
+COALESCE((
+    SELECT CASE
+        WHEN COUNT(*) = 0 THEN ''
+        WHEN bool_or(sector IS NOT NULL) THEN string_agg(sector, ', ' ORDER BY first_seen, sector)
+        ELSE 'Abierta'
+    END
+    FROM (
+        SELECT NULLIF(TRIM(b.sector), '') AS sector,
+               MIN(b.created_at) AS first_seen
+        FROM salvia.barrier_v2 b
+        WHERE b.case_id = vc.victim_case_i_code
+          AND b.status = '` + models.BarrierV2StatusOpen + `'
+          AND b.deleted_at IS NULL
+        GROUP BY NULLIF(TRIM(b.sector), '')
+    ) sectores
+), '')
+`
+
+// decisionActiveMeasureTypesSelect lista los tipos distintos de las medidas
+// ACTIVE del caso, del más antiguo al más reciente. Entregadas y cerradas no entran.
+const decisionActiveMeasureTypesSelect = `
+COALESCE((
+    SELECT string_agg(tipo, ', ' ORDER BY first_seen, tipo)
+    FROM (
+        SELECT NULLIF(TRIM(m.type), '') AS tipo,
+               MIN(m.created_at) AS first_seen
+        FROM salvia.emergency_measure m
+        WHERE m.case_id = vc.victim_case_i_code
+          AND m.status = '` + models.EmergencyMeasureStatusActive + `'
+          AND m.deleted_at IS NULL
+          AND NULLIF(TRIM(m.type), '') IS NOT NULL
+        GROUP BY NULLIF(TRIM(m.type), '')
+    ) tipos
+), '')
 `
 
 // decisionNextFollowUpExpr es el mismo próximo seguimiento que ordena el listado
