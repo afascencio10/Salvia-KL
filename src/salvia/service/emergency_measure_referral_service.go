@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 var (
@@ -76,6 +78,54 @@ type EmergencyReferralDetail struct {
 	// existe pero no se pudo leer, sin tumbar el resto del detalle.
 	Caracterizacion      *CaracterizacionDetalle `json:"caracterizacion"`
 	CaracterizacionError string                  `json:"caracterizacionError,omitempty"`
+	// ObservacionSeguimiento es lo que escribió el agente en el seguimiento desde
+	// el que se remitió (solo lectura); null si la remisión no viene de un
+	// seguimiento o la pregunta no tiene respuesta.
+	ObservacionSeguimiento *ObservacionSeguimientoRemision `json:"observacionSeguimiento"`
+}
+
+// ObservacionSeguimientoRemision es la observación del seguimiento que originó
+// la remisión, con la fecha en que se realizó el seguimiento.
+type ObservacionSeguimientoRemision struct {
+	Texto string `json:"texto"`
+	Fecha string `json:"fecha"`
+}
+
+// qSeguimientoV4AccionesRealizadas es "Describa las acciones realizadas en el
+// seguimiento" (sección "Seguimiento al plan de acción" del Seguimiento V.4,
+// donde se marca la remisión a medidas de emergencia).
+const qSeguimientoV4AccionesRealizadas = "7c4d6706-c01f-41ba-b7cf-0f88b92063b7"
+
+// leerObservacionSeguimiento lee, sin escribir nada, la observación del
+// seguimiento de la remisión: remisión.follow_up_id -> follow_up_v2 ->
+// form_submission_id -> answer de qSeguimientoV4AccionesRealizadas.
+func leerObservacionSeguimiento(ctx context.Context, db *gorm.DB, referralID string) (*ObservacionSeguimientoRemision, error) {
+	type row struct {
+		Texto string `gorm:"column:texto"`
+		Fecha string `gorm:"column:fecha"`
+	}
+	var r row
+	err := db.WithContext(ctx).Raw(`
+		SELECT COALESCE(a.value, '') AS texto,
+		       COALESCE(TO_CHAR(COALESCE(f.completed_at, f.scheduled_date), 'YYYY-MM-DD'), '') AS fecha
+		  FROM salvia.emergency_measure_referral r
+		  JOIN salvia.follow_up_v2 f ON f.id::text = r.follow_up_id::text AND f.deleted_at IS NULL
+		  JOIN salvia.answer a ON a.form_submission_id::text = f.form_submission_id::text
+		                      AND a.question_id::text = ?
+		                      AND a.repeater_entry_id IS NULL
+		                      AND a.deleted_at IS NULL
+		 WHERE r.id::text = ?
+		   AND r.deleted_at IS NULL
+		 ORDER BY a.created_at DESC
+		 LIMIT 1
+	`, qSeguimientoV4AccionesRealizadas, referralID).Scan(&r).Error
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(r.Texto) == "" {
+		return nil, nil
+	}
+	return &ObservacionSeguimientoRemision{Texto: strings.TrimSpace(r.Texto), Fecha: r.Fecha}, nil
 }
 
 // EmergencyReferralItem es una fila del listado.
@@ -140,6 +190,14 @@ type emergencyMeasureReferralService struct {
 	repo            repository.EmergencyMeasureReferralRepository
 	agents          repository.AgentLightRepository
 	caracterizacion CaracterizacionReader
+	// db habilita la lectura de la observación del seguimiento en el detalle.
+	db *gorm.DB
+}
+
+// WithObservacionSeguimiento habilita, en el detalle de la remisión, la
+// observación del seguimiento desde el que se remitió (solo lectura).
+func WithObservacionSeguimiento(db *gorm.DB) EmergencyReferralOption {
+	return func(s *emergencyMeasureReferralService) { s.db = db }
 }
 
 // EmergencyReferralOption ajusta dependencias opcionales del servicio.
@@ -237,6 +295,14 @@ func (s *emergencyMeasureReferralService) Detail(ctx context.Context, vista, ses
 			detail.CaracterizacionError = "No se pudo cargar la entrevista de caracterización."
 		} else {
 			detail.Caracterizacion = c
+		}
+	}
+	if s.db != nil {
+		obs, err := leerObservacionSeguimiento(ctx, s.db, row.ID)
+		if err != nil {
+			log.Printf("[EmergencyReferral.Detail] WARN: no se pudo leer la observación del seguimiento de %s: %v", row.ID, err)
+		} else {
+			detail.ObservacionSeguimiento = obs
 		}
 	}
 	return detail, nil

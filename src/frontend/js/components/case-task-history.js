@@ -303,6 +303,59 @@ app.component('case-task-history', {
             this.error    = null;
         },
 
+        /* ── Cadena de medidas de emergencia ────────────────────────────── */
+
+        // fd: form_data de la tarea como objeto (llega como objeto o como texto JSON).
+        fd(tarea) {
+            var f = tarea && tarea.formData;
+            if (typeof f === 'string') {
+                try { f = JSON.parse(f); } catch (e) { f = null; }
+            }
+            return (f && typeof f === 'object') ? f : {};
+        },
+        esDevuelto(f) {
+            var r = String((f && f.resultado) || '').toLowerCase();
+            return r === 'devuelto' || r === 'no_cumple' || r === 'recotizar';
+        },
+        textoResultadoRevision(tipo, f) {
+            if (this.esDevuelto(f)) {
+                return tipo === 'aprobar_cotizaciones' ? 'No cumple — devuelta a Cruz Roja' : 'Devuelta';
+            }
+            if (tipo === 'revisar_trazabilidad') return 'Preaprobada';
+            return 'Aprobada';
+        },
+        textoResultadoEntrevista(f) {
+            switch (f && f.resultado) {
+                case 'concluido_sin_me': return 'Gestión concluida sin medidas de emergencia';
+                case 'sin_consentimiento': return 'La víctima no otorgó el consentimiento informado';
+                default: return 'Caracterizado (consentimiento informado otorgado)';
+            }
+        },
+        textoMotivoConclusion(m) {
+            if (m === 'desistimiento') return 'Desistimiento de la ciudadana';
+            if (m === 'sin_riesgo') return 'No hay riesgo de feminicidio y tiene rutas de atención activas';
+            return m || '—';
+        },
+        // filasCotizacion: una fila por medida con valor, comentario y link
+        // (form_data.cotizacionesDetalle; si no existe, form_data.cotizaciones).
+        filasCotizacion(f) {
+            var detalle = (f && f.cotizacionesDetalle) || {};
+            var valores = (f && f.cotizaciones) || {};
+            var medidas = Object.keys(Object.keys(detalle).length ? detalle : valores);
+            return medidas.map(function(medida) {
+                var d = detalle[medida] || {};
+                var valor = d.valor != null ? d.valor : valores[medida];
+                return { medida: medida, valor: Number(valor) || 0, comentario: d.comentario || '', link: d.link || '' };
+            });
+        },
+        totalCotizacion(f) {
+            return this.filasCotizacion(f).reduce(function(s, x) { return s + (Number(x.valor) || 0); }, 0);
+        },
+        formatearDinero(v) {
+            var n = Number(v) || 0;
+            return '$' + n.toLocaleString('es-CO', { maximumFractionDigits: 2 });
+        },
+
         /* ── Utilidades ──────────────────────────────────────────────────── */
 
         etiquetaRol(role) {
@@ -321,7 +374,11 @@ app.component('case-task-history', {
 
         textoCompletadaPor(tarea) {
             const nombre = tarea && String(tarea.assignedUserName || '').trim();
-            const rol = tarea && tarea.assignedRole ? this.etiquetaRol(tarea.assignedRole) : '';
+            // Sin assignedRole (tarea creada para una persona, p.ej. la entrevista del
+            // agente de medidas) se usa el rol que la gestiona según su tipo.
+            const porTipo = { entrevista_caracterizacion: 'am', intentar_contacto_3x3: 'am' };
+            const codigoRol = tarea ? (tarea.assignedRole || porTipo[tarea.type] || '') : '';
+            const rol = codigoRol ? this.etiquetaRol(codigoRol) : '';
             const quien = nombre || '—';
             if (rol) return 'Completada por: ' + quien + ' · ' + rol;
             return 'Completada por: ' + quien;
@@ -553,6 +610,121 @@ app.component('case-task-history', {
                 <div class="cth-field">
                     <label class="cth-field-label">Estado institucional</label>
                     <div class="cth-field-value">\${ (tarea.formData && (tarea.formData.estadoInstitucionalTexto || tarea.formData.estadoInstitucional)) || '—' }</div>
+                </div>
+            </template>
+
+            <!-- ── Cadena de medidas de emergencia: lo que se hizo al completar ── -->
+
+            <!-- Entrevista de caracterización (agente de medidas) -->
+            <template v-else-if="tarea.type === 'entrevista_caracterizacion'">
+                <p class="cth-section-title">Resultado de la entrevista</p>
+                <div class="cth-field">
+                    <label class="cth-field-label">Resultado</label>
+                    <div class="cth-field-value">\${ textoResultadoEntrevista(fd(tarea)) }</div>
+                </div>
+                <template v-if="fd(tarea).resultado === 'concluido_sin_me'">
+                    <div class="cth-field">
+                        <label class="cth-field-label">Motivo de conclusión</label>
+                        <div class="cth-field-value">\${ textoMotivoConclusion(fd(tarea).motivo) }</div>
+                    </div>
+                </template>
+                <div class="cth-field" v-if="fd(tarea).observacion">
+                    <label class="cth-field-label">Observación</label>
+                    <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).observacion }</div>
+                </div>
+                <template v-if="!fd(tarea).resultado || fd(tarea).resultado === 'caracterizado'">
+                    <div class="cth-field" v-if="fd(tarea).hallazgos">
+                        <label class="cth-field-label">Hallazgos de la entrevista</label>
+                        <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).hallazgos }</div>
+                    </div>
+                    <div class="cth-field" v-if="fd(tarea).planAccion">
+                        <label class="cth-field-label">Plan de acción</label>
+                        <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).planAccion }</div>
+                    </div>
+                    <div class="cth-field" v-if="fd(tarea).enlaceCruzRoja">
+                        <label class="cth-field-label">Enlace — remisión a Cruz Roja</label>
+                        <div class="cth-field-value"><a :href="fd(tarea).enlaceCruzRoja" target="_blank" rel="noopener noreferrer" style="word-break:break-all">\${ fd(tarea).enlaceCruzRoja }</a></div>
+                    </div>
+                    <div class="cth-field" v-if="fd(tarea).enlaceDeclaracion">
+                        <label class="cth-field-label">Enlace — declaración jurada</label>
+                        <div class="cth-field-value"><a :href="fd(tarea).enlaceDeclaracion" target="_blank" rel="noopener noreferrer" style="word-break:break-all">\${ fd(tarea).enlaceDeclaracion }</a></div>
+                    </div>
+                    <div class="cth-field" v-if="(fd(tarea).medidasRequeridas || []).length">
+                        <label class="cth-field-label">Medidas requeridas</label>
+                        <div class="cth-chips" style="margin-bottom:0"><span class="cth-chip" v-for="m in fd(tarea).medidasRequeridas" :key="m">\${ m }</span></div>
+                    </div>
+                </template>
+            </template>
+
+            <!-- Revisar caracterización / Revisar trazabilidad / Aprobar cotizaciones -->
+            <template v-else-if="tarea.type === 'revisar_caracterizacion' || tarea.type === 'revisar_trazabilidad' || tarea.type === 'aprobar_cotizaciones'">
+                <p class="cth-section-title">\${ tarea.type === 'aprobar_cotizaciones' ? 'Revisión de cotizaciones' : 'Resultado de la revisión' }</p>
+                <div class="cth-field">
+                    <label class="cth-field-label">Resultado</label>
+                    <div class="cth-field-value">
+                        <span class="cth-chip" :style="esDevuelto(fd(tarea)) ? 'background:#fffbeb;color:#92400e' : 'background:#ecfdf5;color:#047857'">\${ textoResultadoRevision(tarea.type, fd(tarea)) }</span>
+                    </div>
+                </div>
+                <div class="cth-field" v-if="fd(tarea).observaciones">
+                    <label class="cth-field-label">\${ esDevuelto(fd(tarea)) ? 'Motivo de la devolución' : 'Observaciones' }</label>
+                    <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).observaciones }</div>
+                </div>
+            </template>
+
+            <!-- Cargar cotizaciones (Cruz Roja): lo enviado desde la pestaña Medidas -->
+            <template v-else-if="tarea.type === 'cargar_cotizaciones'">
+                <p class="cth-section-title">Cotizaciones enviadas a aprobación</p>
+                <div v-if="filasCotizacion(fd(tarea)).length" style="overflow-x:auto">
+                    <table style="width:100%;border-collapse:collapse;font-size:13px">
+                        <thead>
+                            <tr style="text-align:left;color:#6b7280;font-size:11px;text-transform:uppercase">
+                                <th style="padding:6px 8px;border-bottom:1px solid #e5e7eb">Medida</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:right">Valor</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e5e7eb">Comentario</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e5e7eb">Cotización</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="fila in filasCotizacion(fd(tarea))" :key="fila.medida">
+                                <td style="padding:6px 8px;border-bottom:1px solid #f3f4f6">\${ fila.medida }</td>
+                                <td style="padding:6px 8px;border-bottom:1px solid #f3f4f6;text-align:right;white-space:nowrap">\${ formatearDinero(fila.valor) }</td>
+                                <td style="padding:6px 8px;border-bottom:1px solid #f3f4f6;white-space:pre-wrap">\${ fila.comentario || '—' }</td>
+                                <td style="padding:6px 8px;border-bottom:1px solid #f3f4f6"><a v-if="fila.link" :href="fila.link" target="_blank" rel="noopener noreferrer">Ver enlace</a><span v-else>—</span></td>
+                            </tr>
+                            <tr style="font-weight:700">
+                                <td style="padding:6px 8px">Total</td>
+                                <td style="padding:6px 8px;text-align:right;white-space:nowrap">\${ formatearDinero(totalCotizacion(fd(tarea))) }</td>
+                                <td></td><td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p v-else class="cth-field-value">No se registraron cotizaciones en esta tarea.</p>
+            </template>
+
+            <!-- Gestionar territorio (enlace territorial) -->
+            <template v-else-if="tarea.type === 'gestionar_territorio'">
+                <p class="cth-section-title">Gestión en territorio</p>
+                <div class="cth-field">
+                    <label class="cth-field-label">Fecha de la gestión</label>
+                    <div class="cth-field-value">\${ fd(tarea).fechaGestion || '—' }</div>
+                </div>
+                <div class="cth-field">
+                    <label class="cth-field-label">Acciones realizadas</label>
+                    <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).acciones || '—' }</div>
+                </div>
+            </template>
+
+            <!-- Marcar otorgadas (Cruz Roja) -->
+            <template v-else-if="tarea.type === 'marcar_otorgadas'">
+                <p class="cth-section-title">Otorgamiento de las medidas</p>
+                <div class="cth-field">
+                    <label class="cth-field-label">Fecha de otorgamiento</label>
+                    <div class="cth-field-value">\${ fd(tarea).fechaOtorgamiento || '—' }</div>
+                </div>
+                <div class="cth-field">
+                    <label class="cth-field-label">Comentarios</label>
+                    <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).comentarios || '—' }</div>
                 </div>
             </template>
 

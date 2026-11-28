@@ -194,6 +194,18 @@ func main() {
 		log.Printf("[INFO] formulario de entrevista de caracterización creado (%s)", seed.CaracterizacionFormID)
 	}
 
+	if aplicado, err := seed.EnsureCaracterizacionSinDatosCaso(gormDB); err != nil {
+		log.Printf("[WARN] preguntas de datos del caso de la caracterización: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] caracterización: se quitaron las preguntas que ya están en el caso")
+	}
+
+	if aplicado, err := seed.EnsureCaracterizacionResultadoEnlaces(gormDB); err != nil {
+		log.Printf("[WARN] enlaces del resultado de la caracterización: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] caracterización: enlaces de Cruz Roja y declaración jurada separados en el resultado")
+	}
+
 	if aplicado, err := seed.EnsureSeguimientoRiesgoInminente(gormDB); err != nil {
 		log.Printf("[WARN] pregunta de riesgo inminente del seguimiento: %v", err)
 	} else if aplicado {
@@ -468,7 +480,8 @@ func main() {
 	psychosocialSupportManualCtrl := salvia_ctrl.NewPsychosocialSupportGinController(psychosocialSupportSvc, victimCaseLightRepo, caseTaskRepo)
 	psychosocialListCtrl := salvia_ctrl.NewPsychosocialListController(psychosocialListSvc)
 	referralSvc := service.NewEmergencyMeasureReferralService(referralRepo, agentLightRepo,
-		service.WithCaracterizacionReader(service.NewCaracterizacionReader(gormDB, formSvc)))
+		service.WithCaracterizacionReader(service.NewCaracterizacionReader(gormDB, formSvc)),
+		service.WithObservacionSeguimiento(gormDB))
 	referralCtrl := salvia_ctrl.NewEmergencyMeasureReferralController(referralSvc)
 	// La pestaña "Medidas de emergencia" envía las cotizaciones a aprobación con
 	// la lógica de completeCargarCotizaciones del servicio de tareas.

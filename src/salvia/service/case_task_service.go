@@ -1567,6 +1567,22 @@ func (s *caseTaskService) completeEntrevistaCaracterizacion(ctx context.Context,
 		delete(finalFD, "submissionId")
 	}
 
+	// Hallazgos, plan de acción y enlaces salen del formulario (sección
+	// Resultado), no del modal: el servidor los copia al form_data con las mismas
+	// claves que leen la revisión y la precarga tras una devolución.
+	if submissionID != "" {
+		resultado, rErr := leerResultadoCaracterizacion(ctx, s.db, submissionID)
+		if rErr != nil {
+			return fmt.Errorf("CompleteWithFormData: %w", rErr)
+		}
+		for k, v := range resultado {
+			finalFD[k] = v
+		}
+		if resultado["hallazgos"] == "" || resultado["planAccion"] == "" {
+			return fmt.Errorf("CompleteWithFormData: completa los hallazgos y el plan de acción en la sección Resultado del formulario")
+		}
+	}
+
 	// Foto de respuestas del submission (form_data.answersSnapshot) para listar
 	// en el timeline las preguntas que cambian entre guardados. La foto la fija
 	// SIEMPRE el servidor (se descarta la que mande el cliente). La referencia

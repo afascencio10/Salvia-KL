@@ -493,6 +493,23 @@
         .ctm-car-caso {
             font-size: 13px; color: #374151; margin: 0;
         }
+        /* Contexto del caso + nota de medidas previas (arriba de la entrevista). */
+        .ctm-car-ctx { margin-top: 14px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fafafa; }
+        .ctm-car-ctx-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 10px 14px; cursor: pointer; user-select: none;
+            font-size: 13px; font-weight: 700; color: #5106A7;
+        }
+        .ctm-car-ctx-body { padding: 0 14px 14px; }
+        .ctm-car-nota {
+            margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+            background: #fffbeb; border: 1px solid #fde68a; color: #78350f; font-size: 13px;
+        }
+        .ctm-car-nota-title { font-weight: 700; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+        .ctm-car-nota-sub { font-weight: 700; font-size: 12px; margin: 10px 0 4px; color: #92400e; }
+        .ctm-car-nota ul { margin: 0; padding-left: 18px; }
+        .ctm-car-nota li { margin: 2px 0; }
+        .ctm-car-nota-meta { color: #a16207; font-size: 12px; }
         /* Botones toggle verde/rojo (continuar / concluir, otorga / no otorga). */
         .ctm-car-toggle {
             display: block; width: 100%; text-align: left;
@@ -613,6 +630,15 @@ app.component('case-task-modal', {
             // true cuando el <dinamic-form> emitió form-completed (todas las secciones
             // visibles respondidas) o, si el submission se reutilizó, cuando /load lo confirma.
             caracterizacionFormCompleto: false,
+            // Contexto del caso y medidas previas, arriba del modal de la entrevista.
+            // remision: detalle de la remisión (caseICode, reason, submittedByName...).
+            // medidas: items de GET /emergency-measure-referrals/:id/medidas.
+            caracterizacionContexto: { cargando: false, error: '', remision: null, medidas: [] },
+            caracterizacionContextoAbierto: true,
+            // true si la entrevista fue devuelta y se abrió con lo diligenciado antes.
+            caracterizacionPrecargadaDevolucion: false,
+            // Resumen de la sección Resultado del formulario (ver cargarResumenCaracterizacion).
+            caracterizacionResumen: { cargando: false, listo: false, error: '', hallazgos: '', planAccion: '', enlaceCruzRoja: '', enlaceDeclaracion: '', medidas: [] },
 
             // Datos del entity_letter vinculado (para Corregir oficio)
             oficioVinculado: null,
@@ -943,6 +969,21 @@ app.component('case-task-modal', {
         },
 
         // ── Entrevista de caracterización (rol am) ──
+        // Contexto: icode del caso para <case-info> (del detalle de la remisión;
+        // si aún no carga, el caseId de la tarea).
+        caracterizacionCaseICode() {
+            var r = this.caracterizacionContexto && this.caracterizacionContexto.remision;
+            return (r && r.caseICode) || (this.tarea && this.tarea.caseId) || '';
+        },
+        // Medidas ya registradas en la remisión, separadas por origen.
+        caracterizacionMedidasRiesgo() {
+            var m = (this.caracterizacionContexto && this.caracterizacionContexto.medidas) || [];
+            return m.filter(function(x) { return x.origin === 'riesgo_inminente'; });
+        },
+        caracterizacionMedidasRemision() {
+            var m = (this.caracterizacionContexto && this.caracterizacionContexto.medidas) || [];
+            return m.filter(function(x) { return x.origin !== 'riesgo_inminente'; });
+        },
         // caracterizacionNombre / Codigo / FechaContacto: datos de cabecera del
         // PASO 1, expuestos por GET /case-tasks/:id (ver lookupCaracterizacionHeader
         // en el controller). Degradan a placeholder razonable si el backend no los
@@ -1144,12 +1185,15 @@ app.component('case-task-modal', {
                         return !!(f.observacionSinConsentimiento && String(f.observacionSinConsentimiento).trim());
                     }
                     if (f.continua === 'consentimiento' && f.consentimiento === 'otorga') {
-                        // Rama caracterizado: obligatorios = hallazgos + plan de acción
-                        // (medidas y enlaces son opcionales) Y el formulario dinámico
-                        // completo (form-completed). Decisión de diseño FASE 2b-2.
-                        return !!(f.hallazgos && String(f.hallazgos).trim()) &&
-                               !!(f.planAccion && String(f.planAccion).trim()) &&
-                               this.caracterizacionFormCompleto === true;
+                        // Rama caracterizado: el formulario dinámico completo y guardado
+                        // (form-completed). Hallazgos, plan de acción y enlaces son
+                        // preguntas obligatorias de su sección Resultado; si el resumen
+                        // ya cargó, se exige además que hallazgos y plan tengan valor
+                        // (el backend vuelve a validarlo al guardar).
+                        if (this.caracterizacionFormCompleto !== true) return false;
+                        var rs = this.caracterizacionResumen;
+                        if (rs && rs.listo) return !!rs.hallazgos && !!rs.planAccion;
+                        return true;
                     }
                     // En pasos intermedios no hay submit habilitado.
                     return false;
@@ -1274,6 +1318,11 @@ app.component('case-task-modal', {
         },
 
         cancelar() {
+            // Si se guardaron secciones de la entrevista sin terminarla, la página
+            // refresca lo que muestra al cerrar el modal.
+            if (this.tarea && this.tarea.type === 'entrevista_caracterizacion' && this.caracterizacionSubmissionId) {
+                this.$emit('datos-actualizados');
+            }
             this.visible         = false;
             this.vistaLectura    = '';
             this.tarea           = null;
@@ -1422,6 +1471,30 @@ app.component('case-task-modal', {
         // vía /locations/*). Se cargan todas las ciudades en geo.residencia.cities
         // (sin cascada por departamento en esta fase de solo render); towns queda
         // vacío hasta 2b-2. Idempotente: no re-consulta si ya cargó.
+        // Contexto de la entrevista: detalle de la remisión (motivo, quién remitió,
+        // caseICode para <case-info>) y medidas ya registradas en la remisión,
+        // separando las de riesgo inminente. Solo lectura; no bloquea el modal.
+        async cargarContextoCaracterizacion() {
+            this.caracterizacionContexto = { cargando: true, error: '', remision: null, medidas: [] };
+            // Se muta el proxy reactivo (no el objeto crudo) para que la vista se actualice.
+            var ctx = this.caracterizacionContexto;
+            var id = this.tarea && this.tarea.emergencyMeasureReferralId;
+            if (!id) { ctx.cargando = false; return; }
+            var base = '/api/v1/emergency-measure-referrals/' + encodeURIComponent(id);
+            try {
+                const [detRes, medRes] = await Promise.all([fetch(base), fetch(base + '/medidas')]);
+                if (detRes.ok) ctx.remision = await detRes.json();
+                if (medRes.ok) {
+                    const data = await medRes.json();
+                    ctx.medidas = (data && data.items) || [];
+                }
+                if (!detRes.ok && !medRes.ok) ctx.error = 'No se pudo cargar el contexto de la remisión.';
+            } catch (e) {
+                ctx.error = 'No se pudo cargar el contexto de la remisión.';
+            } finally {
+                ctx.cargando = false;
+            }
+        },
         async cargarCaracterizacionFormState() {
             if (this.caracterizacionFormStateCargado) return;
             this.caracterizacionFormStateCargado = true;
@@ -1492,6 +1565,7 @@ app.component('case-task-modal', {
                 const visibles = secciones.filter(function(s) { return s.isVisible; });
                 if (visibles.length > 0 && visibles.every(function(s) { return s.isAnswered; })) {
                     this.caracterizacionFormCompleto = true;
+                    this.cargarResumenCaracterizacion();
                 }
             } catch (e) {
                 console.warn('[CTM] no se pudo verificar el estado del formulario reutilizado:', e);
@@ -1503,6 +1577,62 @@ app.component('case-task-modal', {
         // (junto con hallazgos y plan de acción).
         onCaracterizacionFormCompleted() {
             this.caracterizacionFormCompleto = true;
+            this.cargarResumenCaracterizacion();
+            // Avisa a la página para que refresque lo que muestra (p.ej. la
+            // entrevista en Info Medida) sin recargar.
+            this.$emit('datos-actualizados');
+        },
+        // Resumen de solo lectura de la sección Resultado del formulario:
+        // hallazgos (901), plan de acción (902), enlaces (907, 908) y las filas de
+        // "Medida solicitada" (921 medida, 922 ¿se solicita?, 923 tiempo, 924 obs.).
+        // Se lee del submission guardado con POST /forms/:id/load (formState vacío:
+        // solo se necesitan las respuestas y las opciones).
+        async cargarResumenCaracterizacion() {
+            this.caracterizacionResumen = { cargando: true, listo: false, error: '', hallazgos: '', planAccion: '', enlaceCruzRoja: '', enlaceDeclaracion: '', medidas: [] };
+            var rs = this.caracterizacionResumen;
+            var sid = this.caracterizacionSubmissionId;
+            if (!sid) { rs.cargando = false; rs.error = 'No hay entrevista guardada.'; return; }
+            var P = 'c0000001-0000-4000-8000-000000000';
+            try {
+                const res = await fetch('/api/v1/forms/' + encodeURIComponent(this.caracterizacionFormId) + '/load', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ submissionId: sid, formState: {} }),
+                });
+                if (!res.ok) throw new Error('Error ' + res.status);
+                const data = await res.json();
+                var sub = (data && data.formSubmission) || {};
+                var directas = {};
+                (sub.directAnswers || []).forEach(function(a) { directas[a.questionId] = String(a.value || '').trim(); });
+                rs.hallazgos = directas[P + '901'] || '';
+                rs.planAccion = directas[P + '902'] || '';
+                rs.enlaceCruzRoja = directas[P + '907'] || '';
+                rs.enlaceDeclaracion = directas[P + '908'] || '';
+                // Etiquetas de las opciones de "Medida" (pregunta del repeater).
+                var etiquetas = {};
+                ((data.formStructure && data.formStructure.sections) || []).forEach(function(s) {
+                    (s.repeaters || []).forEach(function(r) {
+                        (r.questions || []).forEach(function(q) {
+                            if (q.id !== P + '921') return;
+                            (q.options || []).forEach(function(o) { etiquetas[o.value] = o.label; });
+                        });
+                    });
+                });
+                rs.medidas = (sub.repeaterEntries || []).map(function(e) {
+                    var m = {};
+                    (e.answers || []).forEach(function(a) { m[a.questionId] = String(a.value || '').trim(); });
+                    return m;
+                }).filter(function(m) {
+                    return m[P + '921'] && String(m[P + '922']).toLowerCase() === 'true';
+                }).map(function(m) {
+                    return { medida: etiquetas[m[P + '921']] || m[P + '921'], tiempo: m[P + '923'] || '', obs: m[P + '924'] || '' };
+                });
+                rs.listo = true;
+            } catch (e) {
+                rs.error = 'No se pudo cargar el resumen de la entrevista.';
+            } finally {
+                rs.cargando = false;
+            }
         },
         onCaracterizacionAnswersUpdated() {
             // Sin efecto: el formulario guarda sus secciones por su cuenta.
@@ -1591,7 +1721,20 @@ app.component('case-task-modal', {
                     this.caracterizacionInitEstado = '';
                     this.caracterizacionInitError = '';
                     this.caracterizacionFormCompleto = false;
+                    this.caracterizacionResumen = { cargando: false, listo: false, error: '', hallazgos: '', planAccion: '', enlaceCruzRoja: '', enlaceDeclaracion: '', medidas: [] };
                     this.cargarCaracterizacionFormState();
+                    this.cargarContextoCaracterizacion();
+                    // Entrevista devuelta por el Supervisor de Medidas: la tarea recreada
+                    // trae el submissionId de la anterior, así que se abre directo en el
+                    // paso 3 con lo ya diligenciado (el backend reutiliza el submission).
+                    var prevCar = this.tareaFormData || {};
+                    this.caracterizacionPrecargadaDevolucion = false;
+                    if (prevCar.devolucionAnterior && prevCar.submissionId &&
+                        (!prevCar.resultado || prevCar.resultado === 'caracterizado')) {
+                        this.caracterizacionPrecargadaDevolucion = true;
+                        this.form.continua = 'consentimiento';
+                        this.caracterizacionElegirConsentimiento('otorga');
+                    }
                     break;
                 }
                 case 'revisar_caracterizacion':
@@ -2309,11 +2452,9 @@ app.component('case-task-modal', {
                         resultado: 'caracterizado',
                         consentimiento: 'otorgado',
                         submissionId: this.caracterizacionSubmissionId || '',
-                        hallazgos: String(f.hallazgos || '').trim(),
-                        medidasRequeridas: (f.medidasRequeridas || []).slice(),
-                        planAccion: String(f.planAccion || '').trim(),
-                        enlaceCruzRoja: String(f.enlaceCruzRoja || '').trim(),
-                        enlaceDeclaracion: String(f.enlaceDeclaracion || '').trim(),
+                        // hallazgos, planAccion, enlaceCruzRoja y enlaceDeclaracion los
+                        // pone el backend desde el formulario (sección Resultado); las
+                        // medidas salen de la lista "Medida solicitada" del formulario.
                     };
                 case 'revisar_caracterizacion':
                     if (f.resultado === 'devuelto') {
@@ -3565,6 +3706,49 @@ app.component('case-task-modal', {
                 <span v-else>Contacto efectivo confirmado</span>
             </p>
 
+            <!-- ── Nota: medidas que ya trae la remisión (solicitadas / riesgo inminente) ── -->
+            <div class="ctm-car-nota">
+                <p class="ctm-car-nota-title"><i class="fas fa-info-circle"></i> Medidas de emergencia previas a la entrevista</p>
+                <p v-if="caracterizacionContexto.cargando" style="margin:0">Cargando medidas…</p>
+                <p v-else-if="caracterizacionContexto.error" style="margin:0">\${ caracterizacionContexto.error }</p>
+                <template v-else>
+                    <p v-if="caracterizacionContexto.remision && (caracterizacionContexto.remision.reason || caracterizacionContexto.remision.submittedByName)" style="margin:0">
+                        <span v-if="caracterizacionContexto.remision.submittedByName">Remitida por <strong>\${ caracterizacionContexto.remision.submittedByName }</strong><span v-if="caracterizacionContexto.remision.referredAt"> el \${ caracterizacionContexto.remision.referredAt }</span>.</span>
+                        <span v-if="caracterizacionContexto.remision.reason"> Motivo: \${ caracterizacionContexto.remision.reason }</span>
+                    </p>
+                    <template v-if="caracterizacionMedidasRemision.length">
+                        <p class="ctm-car-nota-sub">Medidas solicitadas en la remisión</p>
+                        <ul>
+                            <li v-for="m in caracterizacionMedidasRemision" :key="m.id">\${ m.typeLabel || m.type } <span class="ctm-car-nota-meta">· \${ m.statusLabel }<span v-if="m.originLabel && m.origin !== 'desconocido'"> · \${ m.originLabel }</span></span></li>
+                        </ul>
+                    </template>
+                    <template v-if="caracterizacionMedidasRiesgo.length">
+                        <p class="ctm-car-nota-sub">Medidas por riesgo inminente</p>
+                        <ul>
+                            <li v-for="m in caracterizacionMedidasRiesgo" :key="m.id">\${ m.typeLabel || m.type } <span class="ctm-car-nota-meta">· \${ m.statusLabel }</span></li>
+                        </ul>
+                    </template>
+                    <p v-if="!caracterizacionMedidasRemision.length && !caracterizacionMedidasRiesgo.length" style="margin:6px 0 0">Esta remisión aún no tiene medidas de emergencia registradas.</p>
+                </template>
+            </div>
+
+            <!-- ── Contexto del caso: datos de la víctima del Registro de Caso (solo lectura).
+                 Reemplaza las preguntas de identificación, perfil sociodemográfico y
+                 hechos que se quitaron del formulario de caracterización. ── -->
+            <div class="ctm-car-ctx">
+                <div class="ctm-car-ctx-head" @click="caracterizacionContextoAbierto = !caracterizacionContextoAbierto">
+                    <span><i class="fas fa-folder-open"></i> Contexto del caso (datos de la víctima)</span>
+                    <i class="fas" :class="caracterizacionContextoAbierto ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                </div>
+                <div v-if="caracterizacionContextoAbierto" class="ctm-car-ctx-body">
+                    <case-info v-if="caracterizacionCaseICode"
+                        :key="caracterizacionCaseICode"
+                        :case-id="caracterizacionCaseICode" :visible="true" mode="inline"
+                        :section-ids="['victima', 'etnicos', 'hechos']"></case-info>
+                    <p v-else class="ctm-hint" style="margin:0">No se pudo mostrar la información del caso.</p>
+                </div>
+            </div>
+
             <!-- ── PASO 1 — ¿Cómo continúa el caso? ── -->
             <div style="margin-top:18px">
                 <p class="ctm-label" style="margin-bottom:10px">¿Cómo continúa el caso?</p>
@@ -3604,6 +3788,7 @@ app.component('case-task-modal', {
                 <!-- ── PASO 3 — Otorga consentimiento: entrevista completa ── -->
                 <template v-else-if="form.consentimiento === 'otorga'">
                     <p class="ctm-section-title" style="margin-top:18px">Entrevista de caracterización (consentimiento informado otorgado)</p>
+                    <p v-if="caracterizacionPrecargadaDevolucion" class="ctm-hint" style="margin:0 0 8px;color:#92400e"><i class="fas fa-history"></i> Se cargó la entrevista que diligenciaste antes. Ajusta lo que pidió el Supervisor de Medidas y vuelve a guardar.</p>
 
                     <!-- Formulario dinámico de caracterización (FASE 2b-2). El backend
                          crea (o reutiliza) un submission PRECARGADO y EDITABLE desde el
@@ -3612,7 +3797,7 @@ app.component('case-task-modal', {
                          Convive con los campos de resultado de abajo. -->
                     <div class="ctm-car-placeholder" style="background:#eff6ff;border-style:solid">
                         <p class="ph-title"><i class="fas fa-clipboard-list"></i> Entrevista de caracterización</p>
-                        <p class="ph-body">Diligencia las secciones de la entrevista. Los datos que ya están en SALVIA vienen precargados y puedes editarlos. Guarda cada sección; "Guardar entrevista" se habilita al completar el formulario y los campos de resultado.</p>
+                        <p class="ph-body">Diligencia las secciones de la entrevista. Los datos de identificación y perfil de la víctima están arriba, en "Contexto del caso". Ubicación y contacto vienen precargados desde SALVIA. Guarda cada sección; "Guardar entrevista" se habilita al completar el formulario y los campos de resultado.</p>
                     </div>
                     <div v-if="caracterizacionInitEstado === 'error'" class="ctm-car-placeholder" style="background:#fef2f2;border-style:solid">
                         <p class="ph-title"><i class="fas fa-exclamation-triangle"></i> No se pudo preparar el formulario</p>
@@ -3628,37 +3813,39 @@ app.component('case-task-modal', {
                         :submission-id="caracterizacionSubmissionId"
                         :form-state="caracterizacionFormState"
                         :readonly-question-ids="caracterizacionReadonlyIds"
+                        last-section-label="Guardar entrevista ✓"
                         @form-completed="onCaracterizacionFormCompleted"
                         @answers-updated="onCaracterizacionAnswersUpdated"></dinamic-form>
-                    <p v-if="!caracterizacionFormCompleto" class="ctm-hint">Completa y guarda todas las secciones del formulario para habilitar "Guardar entrevista".</p>
+                    <p v-if="!caracterizacionFormCompleto" class="ctm-hint">Completa y guarda todas las secciones del formulario (incluida "Resultado de la caracterización") para ver el resumen y habilitar "Guardar entrevista".</p>
 
-                    <!-- Campos de RESULTADO (sí se implementan en fase 1) -->
-                    <div class="ctm-field">
-                        <label class="ctm-label">Hallazgos de la entrevista <span class="req">*</span></label>
-                        <textarea class="ctm-textarea" rows="3" maxlength="4000" v-model="form.hallazgos" placeholder="Información adicional identificada durante la entrevista sobre la situación de riesgo de feminicidio..."></textarea>
-                    </div>
-
-                    <div class="ctm-field">
-                        <label class="ctm-label">Medidas requeridas</label>
-                        <div style="display:flex;flex-wrap:wrap;gap:8px">
-                            <span class="ctm-car-chip" v-for="medida in caracterizacionMedidasCatalogo" :key="medida" :class="{ 'is-on': medidaCaracterizacionSeleccionada(medida) }" @click="toggleMedidaCaracterizacion(medida)">\${ medida }</span>
+                    <!-- Resumen del resultado (solo lectura). Sale del formulario, sección
+                         "Resultado de la caracterización", cuando está completo y guardado.
+                         Al guardar la entrevista el backend copia estos datos al form_data
+                         de la tarea para las siguientes tareas de la cadena. -->
+                    <div v-if="caracterizacionFormCompleto" class="ctm-car-ctx" style="background:#f5f3ff;border-color:#ddd6fe">
+                        <div class="ctm-car-ctx-head" style="cursor:default">
+                            <span><i class="fas fa-clipboard-check"></i> Resumen de la entrevista</span>
                         </div>
-                        <p class="ctm-hint">Las medidas de la remisión vienen preseleccionadas y son editables. Marca o desmarca según la caracterización.</p>
-                    </div>
-
-                    <div class="ctm-field">
-                        <label class="ctm-label">Plan de acción <span class="req">*</span></label>
-                        <textarea class="ctm-textarea" rows="3" maxlength="4000" v-model="form.planAccion" placeholder="Medidas, atenciones, remisiones y acciones requeridas por los equipos de SALVIA de acuerdo con las necesidades identificadas..."></textarea>
-                    </div>
-
-                    <div class="ctm-field">
-                        <label class="ctm-label">Enlace — remisión a Cruz Roja</label>
-                        <input type="text" class="ctm-input" maxlength="1000" v-model="form.enlaceCruzRoja" placeholder="https://..." />
-                    </div>
-
-                    <div class="ctm-field">
-                        <label class="ctm-label">Enlace — declaración jurada</label>
-                        <input type="text" class="ctm-input" maxlength="1000" v-model="form.enlaceDeclaracion" placeholder="https://..." />
+                        <div class="ctm-car-ctx-body">
+                            <p v-if="caracterizacionResumen.cargando" class="ctm-hint" style="margin:0"><i class="fas fa-circle-notch fa-spin"></i> Cargando resumen…</p>
+                            <p v-else-if="caracterizacionResumen.error" class="ctm-hint" style="margin:0">\${ caracterizacionResumen.error }</p>
+                            <template v-else>
+                                <div class="ctm-field"><label class="ctm-label">Hallazgos de la entrevista</label><p style="margin:0;white-space:pre-wrap">\${ caracterizacionResumen.hallazgos || '—' }</p></div>
+                                <div class="ctm-field"><label class="ctm-label">Medidas solicitadas</label>
+                                    <ul v-if="caracterizacionResumen.medidas.length" style="margin:0;padding-left:18px">
+                                        <li v-for="(m, i) in caracterizacionResumen.medidas" :key="i">\${ m.medida }<span v-if="m.tiempo"> — tiempo: \${ m.tiempo }</span><span v-if="m.obs"> — \${ m.obs }</span></li>
+                                    </ul>
+                                    <p v-else style="margin:0">Ninguna medida marcada como solicitada.</p>
+                                </div>
+                                <div class="ctm-field"><label class="ctm-label">Plan de acción</label><p style="margin:0;white-space:pre-wrap">\${ caracterizacionResumen.planAccion || '—' }</p></div>
+                                <div class="ctm-field"><label class="ctm-label">Enlace — remisión a Cruz Roja</label>
+                                    <a v-if="caracterizacionResumen.enlaceCruzRoja" :href="caracterizacionResumen.enlaceCruzRoja" target="_blank" rel="noopener noreferrer" style="word-break:break-all">\${ caracterizacionResumen.enlaceCruzRoja }</a><span v-else>—</span>
+                                </div>
+                                <div class="ctm-field" style="margin-bottom:0"><label class="ctm-label">Enlace — declaración jurada</label>
+                                    <a v-if="caracterizacionResumen.enlaceDeclaracion" :href="caracterizacionResumen.enlaceDeclaracion" target="_blank" rel="noopener noreferrer" style="word-break:break-all">\${ caracterizacionResumen.enlaceDeclaracion }</a><span v-else>—</span>
+                                </div>
+                            </template>
+                        </div>
                     </div>
                 </template>
             </template>

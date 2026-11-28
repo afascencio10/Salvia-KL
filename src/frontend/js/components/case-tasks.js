@@ -119,6 +119,10 @@ app.component('case-tasks', {
                     return false;
                 });
             }
+            // En el detalle de una remisión todos los equipos ven todas las tareas de
+            // la cadena (pendientes y completadas) para saber en qué va; gestionar
+            // sigue limitado por puedeCompletar / esAsignadoOSv.
+            if (this.referralId) return tasks;
             return tasks.filter(function(t) {
                 if (!t.assignedRole) return true;
                 return self.rolVeTareaRemision(t);
@@ -484,9 +488,18 @@ app.component('case-tasks', {
         },
         // textoCompletadaPor: nombre de quien cerró la tarea y, si la tarea
         // tiene assignedRole, la etiqueta de ese rol. Sin rol, solo el nombre.
+        // rolDeTarea: assignedRole de la tarea o, si se creó asignada a una persona
+        // sin rol (p.ej. la entrevista del agente de medidas), el rol que la gestiona
+        // según su tipo. Solo para mostrar.
+        rolDeTarea: function(task) {
+            if (!task) return '';
+            if (task.assignedRole) return task.assignedRole;
+            var porTipo = { entrevista_caracterizacion: 'am', intentar_contacto_3x3: 'am' };
+            return porTipo[task.type] || '';
+        },
         textoCompletadaPor: function(task) {
             var nombre = task && String(task.assignedUserName || '').trim();
-            var rol = task && task.assignedRole ? this.etiquetaRol(task.assignedRole) : '';
+            var rol = this.rolDeTarea(task) ? this.etiquetaRol(this.rolDeTarea(task)) : '';
             var quien = nombre || '—';
             if (rol) return 'Completada por: ' + quien + ' · ' + rol;
             return 'Completada por: ' + quien;
@@ -499,8 +512,12 @@ app.component('case-tasks', {
                 if (task.status !== 'Done' && !task.assignedUserId && !task.assignedUserName) {
                     return 'Rol: ' + etiqueta + ' (cualquier usuario del rol)';
                 }
-                return etiqueta;
+                // Con persona asignada: "nombre · rol", igual que textoCompletadaPor.
+                var nombre = String(task.assignedUserName || '').trim();
+                return nombre ? nombre + ' · ' + etiqueta : etiqueta;
             }
+            var rolTipo = this.rolDeTarea(task);
+            if (task.assignedUserName && rolTipo) return task.assignedUserName + ' · ' + this.etiquetaRol(rolTipo);
             return task.assignedUserName || 'Sin asignar';
         },
         // devolucionAnterior: motivo de la última devolución que trae la tarea
@@ -641,6 +658,8 @@ app.component('case-tasks', {
                              revisión de caracterización muestra "Revisar" en el botón. -->
                         <button v-else-if="puedeCompletar(task) && esAsignadoOSv(task)" class="ct-btn-complete" @click="abrirModal(task)">\${ labelBotonGestion(task) }</button>
                         <button v-else-if="puedeCompletar(task) && !esAsignadoOSv(task)" class="ct-btn-complete" disabled style="opacity:.5;cursor:not-allowed" title="Solo el profesional asignado puede gestionar esta tarea">\${ labelBotonGestion(task) }</button>
+                        <!-- Tarea de otro equipo (detalle de la remisión): solo informativa. -->
+                        <span v-else-if="referralId" style="font-size:.72rem;color:#6b7280;background:#f3f4f6;border-radius:999px;padding:4px 10px;white-space:nowrap" title="Visible para todos los equipos; la gestiona otro rol">En curso · \${ rolDeTarea(task) ? etiquetaRol(rolDeTarea(task)) : 'otro equipo' }</span>
                         <button v-if="false && userRole === 'sv'" class="ct-btn-complete" style="background:#3b82f6" @click="abrirReasignar(task)">Reasignar</button>
                     </div>
                 </div>
@@ -691,7 +710,7 @@ app.component('case-tasks', {
     <!-- Modal ver detalle tarea completada (autosuficiente) -->
     <case-task-history ref="taskHistory"></case-task-history>
     <!-- Modal gestionar tarea pendiente (autosuficiente) -->
-    <case-task-modal ref="taskModal" :current-user-id="userId" @completed="onTaskCompleted"></case-task-modal>
+    <case-task-modal ref="taskModal" :current-user-id="userId" @completed="onTaskCompleted" @datos-actualizados="$emit('task-completed')"></case-task-modal>
     <!-- Modal reasignar tarea -->
     <div v-if="reasignarTask" class="ct-modal-backdrop" @click.self="reasignarTask = null">
         <div class="ct-modal">

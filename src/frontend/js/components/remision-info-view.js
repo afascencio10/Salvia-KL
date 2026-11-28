@@ -97,7 +97,20 @@ app.component('remision-info-view', {
         </div>
         <div class="rmd-field rmd-span-2">
             <small>Motivo</small>
-            <p class="rmd-motivo">\${ remision.reason || '—' }</p>
+            <!-- La remisión no guarda un motivo propio: se muestra lo que ya existe,
+                 indicando de dónde viene (concepto técnico y/o observación del seguimiento). -->
+            <template v-if="remision.reason || (remision.technicalReview && remision.technicalReview.concept) || (remision.observacionSeguimiento && remision.observacionSeguimiento.texto)">
+                <p v-if="remision.reason" class="rmd-motivo">\${ remision.reason }</p>
+                <div v-if="remision.technicalReview && remision.technicalReview.concept" style="margin-top:4px">
+                    <small style="display:block;color:#6b7280">Concepto técnico (Equipo Técnico<span v-if="remision.technicalReview.professionalName"> · \${ remision.technicalReview.professionalName }</span><span v-if="remision.technicalReview.date"> · \${ remision.technicalReview.date }</span>)</small>
+                    <p class="rmd-motivo">\${ remision.technicalReview.concept }</p>
+                </div>
+                <div v-if="remision.observacionSeguimiento && remision.observacionSeguimiento.texto" style="margin-top:4px">
+                    <small style="display:block;color:#6b7280">Observación del seguimiento<span v-if="remision.observacionSeguimiento.fecha"> · \${ remision.observacionSeguimiento.fecha }</span></small>
+                    <p class="rmd-motivo">\${ remision.observacionSeguimiento.texto }</p>
+                </div>
+            </template>
+            <p v-else class="rmd-motivo">—</p>
         </div>
         <div v-if="remision.assignmentComment" class="rmd-field rmd-span-2">
             <small>Recomendación del coordinador</small>

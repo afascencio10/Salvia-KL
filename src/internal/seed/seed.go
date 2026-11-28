@@ -28,6 +28,12 @@ var seguimientoV4FormSQL string
 //go:embed caracterizacion_form.sql
 var caracterizacionFormSQL string
 
+//go:embed caracterizacion_sin_datos_caso.sql
+var caracterizacionSinDatosCasoSQL string
+
+//go:embed caracterizacion_resultado_enlaces.sql
+var caracterizacionResultadoEnlacesSQL string
+
 //go:embed seguimiento_v4_medidas.sql
 var seguimientoV4MedidasSQL string
 
@@ -189,6 +195,88 @@ func EnsureCaracterizacionForm(db *gorm.DB) (bool, error) {
 		return false, fmt.Errorf("el seed se aplicó pero el formulario %s no quedó en la versión esperada", CaracterizacionFormID)
 	}
 
+	return true, nil
+}
+
+// caracterizacionPreguntaNombres es una de las preguntas que quita
+// caracterizacion_sin_datos_caso.sql; sirve para saber si el cambio ya está.
+const caracterizacionPreguntaNombres = "c0000001-0000-4000-8000-000000000101"
+
+// EnsureCaracterizacionSinDatosCaso quita de la sección I de la caracterización
+// las preguntas que ya están en el caso (identificación, perfil sociodemográfico
+// y hechos victimizantes). Borrado lógico: las respuestas guardadas se conservan.
+// Debe correr después de EnsureCaracterizacionForm, que al resembrar las vuelve a
+// crear. Si el formulario no existe o ya están quitadas, no escribe nada.
+// Devuelve true cuando las quitó.
+func EnsureCaracterizacionSinDatosCaso(db *gorm.DB) (bool, error) {
+	var activa int64
+	err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		caracterizacionPreguntaNombres,
+	).Scan(&activa).Error
+	if err != nil {
+		return false, fmt.Errorf("verificando las preguntas de datos del caso de la caracterización: %w", err)
+	}
+	if activa == 0 {
+		return false, nil
+	}
+
+	if err := db.Exec(caracterizacionSinDatosCasoSQL).Error; err != nil {
+		return false, fmt.Errorf("quitando las preguntas de datos del caso de la caracterización: %w", err)
+	}
+
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		caracterizacionPreguntaNombres,
+	).Scan(&activa).Error; err != nil {
+		return false, fmt.Errorf("verificando las preguntas de datos del caso tras quitarlas: %w", err)
+	}
+	if activa > 0 {
+		return false, fmt.Errorf("las preguntas de datos del caso de la caracterización siguen activas")
+	}
+	return true, nil
+}
+
+// caracterizacionPreguntaEnlaceCR es una de las preguntas que agrega
+// caracterizacion_resultado_enlaces.sql; sirve para saber si el cambio ya está.
+const caracterizacionPreguntaEnlaceCR = "c0000001-0000-4000-8000-000000000907"
+
+// EnsureCaracterizacionResultadoEnlaces separa en la sección Resultado la URL
+// única de documentos en dos preguntas (remisión a Cruz Roja y declaración
+// juramentada). Debe correr después de EnsureCaracterizacionForm. Si el
+// formulario no existe o el cambio ya está, no escribe nada. Devuelve true
+// cuando lo aplicó.
+func EnsureCaracterizacionResultadoEnlaces(db *gorm.DB) (bool, error) {
+	var form, activa int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.form WHERE id = ? AND deleted_at IS NULL`, CaracterizacionFormID,
+	).Scan(&form).Error; err != nil {
+		return false, fmt.Errorf("verificando el formulario de caracterización: %w", err)
+	}
+	if form == 0 {
+		return false, nil
+	}
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`, caracterizacionPreguntaEnlaceCR,
+	).Scan(&activa).Error; err != nil {
+		return false, fmt.Errorf("verificando los enlaces del resultado de la caracterización: %w", err)
+	}
+	if activa > 0 {
+		return false, nil
+	}
+
+	if err := db.Exec(caracterizacionResultadoEnlacesSQL).Error; err != nil {
+		return false, fmt.Errorf("separando los enlaces del resultado de la caracterización: %w", err)
+	}
+
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`, caracterizacionPreguntaEnlaceCR,
+	).Scan(&activa).Error; err != nil {
+		return false, fmt.Errorf("verificando los enlaces del resultado tras aplicarlos: %w", err)
+	}
+	if activa == 0 {
+		return false, fmt.Errorf("los enlaces del resultado de la caracterización no quedaron creados")
+	}
 	return true, nil
 }
 

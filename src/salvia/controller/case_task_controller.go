@@ -270,7 +270,10 @@ func (c *CaseTaskController) ListByAssignedUser(ctx *gin.Context) {
 			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
 			return
 		}
-		ctx.JSON(http.StatusOK, c.enrichTasksWithNames(filterTasksByAssignedRole(items, s.CurrentRole, s.UserICode)))
+		// Detalle de la remisión: todos los roles de medidas ven todas las tareas de
+		// la cadena (para saber qué está pendiente y quién la tiene). Solo lectura:
+		// completar sigue validando el rol en CompleteWithFormData.
+		ctx.JSON(http.StatusOK, c.enrichTasksWithNames(items))
 		return
 	}
 

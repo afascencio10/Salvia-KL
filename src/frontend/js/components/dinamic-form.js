@@ -1122,6 +1122,8 @@ app.component('dinamic-form', {
         // vacío: los demás formularios no cambian. El valor sigue en localAnswers,
         // así que se guarda y cuenta para la validación de obligatorios.
         readonlyQuestionIds: { type: Array, required: false, default: () => [] },
+        // Opt-in: texto del botón de la última sección. Por defecto el de siempre.
+        lastSectionLabel: { type: String, required: false, default: 'Guardar seguimiento ✓' },
     },
     watch: {
         formState: {
@@ -2975,7 +2977,7 @@ app.component('dinamic-form', {
         <div class="df-nav">
             <button type="button" class="df-btn-prev" :disabled="isFirstSection" @click="goPrev">← Anterior</button>
             <button v-if="!isLastSection || canEdit" type="button" class="df-btn-next" @click="canEdit ? saveSection() : goNext()">
-                <span v-if="isLastSection && canEdit">Guardar seguimiento ✓</span>
+                <span v-if="isLastSection && canEdit">\${ lastSectionLabel }</span>
                 <span v-else>Siguiente →</span>
             </button>
         </div>

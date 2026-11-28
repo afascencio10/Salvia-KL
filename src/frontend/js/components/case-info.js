@@ -7,6 +7,7 @@
  *   - caseId  (String, required): icode del caso
  *   - visible (Boolean, required): controla visibilidad
  *   - mode    (String, default 'modal'): 'modal' | 'inline'
+ *   - sectionIds (Array, opcional): solo estas secciones (por defecto todas)
  * Events:
  *   - @close: emitido al cerrar (solo en modo modal)
  */
@@ -195,14 +196,20 @@ app.component('case-info', {
         caseId:  { type: String, required: true },
         visible: { type: Boolean, required: true },
         mode:    { type: String, default: 'modal' },
+        // Opt-in: ids de CI_SECTIONS a mostrar (p.ej. ['victima', 'hechos']).
+        // Sin valor se muestran todas, como siempre.
+        sectionIds: { type: Array, default: null },
     },
     emits: ['close'],
     data: function() {
+        var ids = this.sectionIds;
         return {
             loading: false,
             error: null,
             info: null,
-            sections: CI_SECTIONS,
+            sections: (ids && ids.length)
+                ? CI_SECTIONS.filter(function(s) { return ids.indexOf(s.id) !== -1; })
+                : CI_SECTIONS,
             openSections: { encabezado: true, victima: true, etnicos: true, contacto: true, ubicacion: true, planAtencion: true, hechos: true, agresor: true, riesgo: true },
             activeNav: 'encabezado',
             hechosExpandido: false,

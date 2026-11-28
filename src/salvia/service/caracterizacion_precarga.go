@@ -109,13 +109,12 @@ type caracterizacionPrefillRule struct {
 // caracterizacionPrefillRules es la tabla de equivalencias origen -> destino.
 // No se precargan (sin fuente cierta): I.7 Régimen, I.8 EPS, I.13 Corregimiento/Vereda,
 // fecha de entrevista, "Otra ¿cuál?", textos de ayuda, repeaters y secciones II.1/II.5 a VIII.
+//
+// Identificación (I.1-I.6), perfil sociodemográfico (I.17-I.28) y hechos
+// victimizantes ya no se precargan: esas preguntas se quitaron del formulario
+// (seed caracterizacion_sin_datos_caso.sql) y el modal las muestra en
+// "Contexto del caso".
 var caracterizacionPrefillRules = []caracterizacionPrefillRule{
-	{Dest: "000000000101", Label: "I.1 Nombres", Source: "S1Q1", Kind: kindCopy},
-	{Dest: "000000000102", Label: "I.2 Apellidos", Source: "S1Q2", Kind: kindCopy},
-	{Dest: "000000000103", Label: "I.3 Nombre identitario", Source: "S1Q3", Kind: kindCopy},
-	{Dest: "000000000104", Label: "I.4 Tipo de documento", Source: "S1Q5", Kind: kindOptionInline},
-	{Dest: "000000000105", Label: "I.5 Fecha de nacimiento", Source: "S6Q1", Kind: kindDate},
-	{Dest: "000000000106", Label: "I.6 Edad (calculada)", Source: "S6Q1", Kind: kindAge},
 	{Dest: "000000000109", Label: "I.9 Dirección", Source: "S1Q11", Kind: kindCopy},
 	{Dest: "000000000110", Label: "I.10 Zona", Source: "S1Q7", Kind: kindEnum},
 	{Dest: caracterizacionDestDepartamento, Label: "I.11 Departamento", Source: "S1Q8", Kind: kindDepartment},
@@ -123,22 +122,8 @@ var caracterizacionPrefillRules = []caracterizacionPrefillRule{
 	{Dest: "000000000114", Label: "I.14 Teléfono", Source: "S1Q4", Kind: kindNumber},
 	{Dest: "000000000115", Label: "I.15 Contacto de apoyo", Source: "S2Q1", Kind: kindCopy},
 	{Dest: "000000000116", Label: "I.16 Teléfono del contacto", Source: "S2Q2", Kind: kindNumber},
-	{Dest: "000000000117", Label: "I.17 Estado civil", Source: "S6Q23", Kind: kindEnum},
-	{Dest: "000000000118", Label: "I.18 Sexo", Source: "S6Q18", Kind: kindEnum},
-	{Dest: "000000000119", Label: "I.19 Identidad de género", Source: "S6Q16", Kind: kindEnum},
-	{Dest: "000000000120", Label: "I.20 Orientación sexual", Source: "S6Q17", Kind: kindEnum},
-	{Dest: "000000000121", Label: "I.21 Pertenencia étnica", Source: "S6Q20", Kind: kindEnum},
-	{Dest: "000000000122", Label: "I.22 ¿Pueblo indígena? (derivado)", Source: "S6Q20", Kind: kindBoolFromEnumCode, SourceCategory: enumCatEthnic, TargetCode: enumCodeEthnicIndigenous},
-	{Dest: "00000000012b", Label: "I.22b ¿Cuál pueblo?", Source: "S6Q21", Kind: kindEnum, Requires: "000000000122"},
-	{Dest: "000000000123", Label: "I.23 ¿Migrante? (derivado)", Source: "S6Q13", Kind: kindBoolFromEnumCode, SourceCategory: enumCatNationality, TargetCode: enumCodeNationalityForgn},
-	{Dest: "000000000124", Label: "I.24 Situación migratoria", Source: "S6Q15", Kind: kindEnum, Requires: "000000000123"},
-	{Dest: "000000000125", Label: "I.25 Nivel educativo", Source: "S6Q24", Kind: kindEnum},
-	{Dest: "000000000126", Label: "I.26 Población especial", Source: "S6Q19", Kind: kindEnumMulti},
-	{Dest: "000000000127", Label: "I.27 ¿Discapacidad?", Source: "S6Q2", Kind: kindBool},
-	{Dest: "000000000128", Label: "I.28 Ajustes razonables", Source: "S1Q14", Kind: kindEnumMulti},
 	{Dest: "000000000129", Label: "I.29 Ocupación", Source: "S6Q25", Kind: kindEnum},
 	{Dest: "000000000130", Label: "I.30 Ingresos", Source: "S6Q26", Kind: kindEnum},
-	{Dest: "000000000131", Label: "I.31 Hechos victimizantes", Source: "S3Q1", Kind: kindCopy},
 	{Dest: "000000000203", Label: "II.3 ¿Personas a cargo? (derivado)", Source: "S6Q33", Kind: kindDependentsBool, SourceCategory: enumCatHasDependent, TargetCode: enumCodeDependentsNobody},
 	{Dest: "000000000204", Label: "II.4 ¿Quiénes?", Source: "S6Q33", Kind: kindDependentsWho, SourceCategory: enumCatHasDependent, TargetCode: enumCodeDependentsNobody, Requires: "000000000203"},
 }

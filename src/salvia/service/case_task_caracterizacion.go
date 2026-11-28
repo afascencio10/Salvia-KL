@@ -300,6 +300,52 @@ func leerMedidasSolicitadasCaracterizacion(ctx context.Context, db *gorm.DB, sub
 	return medidasSolicitadasDeEntradas(orden, porEntrada), nil
 }
 
+// Preguntas de la sección "Resultado de la caracterización" que alimentan el
+// form_data de la tarea (mismas claves que usaban los campos del modal).
+// Las de enlaces las agrega caracterizacion_resultado_enlaces.sql.
+var caracterizacionResultadoPreguntas = map[string]string{
+	"c0000001-0000-4000-8000-000000000901": "hallazgos",
+	"c0000001-0000-4000-8000-000000000902": "planAccion",
+	"c0000001-0000-4000-8000-000000000907": "enlaceCruzRoja",
+	"c0000001-0000-4000-8000-000000000908": "enlaceDeclaracion",
+}
+
+// leerResultadoCaracterizacion devuelve las respuestas de la sección Resultado
+// (hallazgos, plan de acción y los dos enlaces) por clave de form_data. Solo
+// incluye las que tienen valor. Debe llamarse fuera de la transacción de cierre.
+func leerResultadoCaracterizacion(ctx context.Context, db *gorm.DB, submissionID string) (map[string]string, error) {
+	out := map[string]string{}
+	if strings.TrimSpace(submissionID) == "" {
+		return out, nil
+	}
+	ids := make([]string, 0, len(caracterizacionResultadoPreguntas))
+	for id := range caracterizacionResultadoPreguntas {
+		ids = append(ids, id)
+	}
+	type row struct {
+		QuestionID string `gorm:"column:qid"`
+		Value      string `gorm:"column:value"`
+	}
+	var rows []row
+	if err := db.WithContext(ctx).Raw(`
+		SELECT a.question_id::text AS qid, a.value AS value
+		  FROM salvia.answer a
+		 WHERE a.form_submission_id = ?
+		   AND a.repeater_entry_id IS NULL
+		   AND a.deleted_at IS NULL
+		   AND a.question_id::text IN ?
+		 ORDER BY a.created_at, a.id
+	`, submissionID, ids).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("leer resultado de la caracterización: %w", err)
+	}
+	for _, r := range rows {
+		if v := strings.TrimSpace(r.Value); v != "" {
+			out[caracterizacionResultadoPreguntas[r.QuestionID]] = v
+		}
+	}
+	return out, nil
+}
+
 // medidasSolicitadasDeEntradas convierte las entradas del repeater en items
 // solicitados con tipo válido. Función pura (testeable).
 func medidasSolicitadasDeEntradas(orden []string, porEntrada map[string]map[string]string) []medidaSolicitadaCaracterizacion {
