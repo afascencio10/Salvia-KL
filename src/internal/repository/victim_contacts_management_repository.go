@@ -15,7 +15,9 @@ var ErrVictimContactNotFound = errors.New("reporte no encontrado")
 var ErrVictimContactAlreadyClosed = errors.New("el reporte ya está cerrado")
 var ErrSchemeNotComplete = errors.New("el esquema 3x3 no está completo todavía")
 var ErrCloseReasonNotFound = errors.New("motivo de cierre no encontrado")
-// ErrVictimContactHasDraft: el reporte tiene un borrador de caso de Registro V3 iniciado; no admite más intentos ni cierres (T7).
+
+// ErrVictimContactHasDraft: el reporte tiene un borrador de caso de Registro V3 (bo/in).
+// No admite más intentos ni cierres distintos de co y dp.
 var ErrVictimContactHasDraft = errors.New("el reporte tiene un borrador de caso iniciado")
 
 // CloseReasonLegacy — "código" sintético que se devuelve para los reportes invalidados
@@ -52,30 +54,30 @@ func NewVictimContactsManagementRepository(db *gorm.DB) VictimContactsManagement
 }
 
 type victimContactRow struct {
-	ID              int64   `gorm:"column:victim_contact_id"`
-	ICode           string  `gorm:"column:victim_contact_i_code"`
-	Names           string  `gorm:"column:victim_contact_names"`
-	LastNames       string  `gorm:"column:victim_contact_last_names"`
-	AgentID         *string `gorm:"column:victim_contact_agent_id"`
-	CloseReasonID   *int64  `gorm:"column:victim_contact_close_reason"`
-	CloseReasonCode *string `gorm:"column:close_reason_code"`
-	CloseReasonName *string `gorm:"column:close_reason_name"`
-	CloseObservation *string `gorm:"column:victim_contact_close_observation"`
-	LegacyStatus    string  `gorm:"column:victim_contact_status"`
+	ID                      int64   `gorm:"column:victim_contact_id"`
+	ICode                   string  `gorm:"column:victim_contact_i_code"`
+	Names                   string  `gorm:"column:victim_contact_names"`
+	LastNames               string  `gorm:"column:victim_contact_last_names"`
+	AgentID                 *string `gorm:"column:victim_contact_agent_id"`
+	CloseReasonID           *int64  `gorm:"column:victim_contact_close_reason"`
+	CloseReasonCode         *string `gorm:"column:close_reason_code"`
+	CloseReasonName         *string `gorm:"column:close_reason_name"`
+	CloseObservation        *string `gorm:"column:victim_contact_close_observation"`
+	LegacyStatus            string  `gorm:"column:victim_contact_status"`
 	LegacyStatusDescription *string `gorm:"column:victim_contact_status_description"`
-	ReportType      *string `gorm:"column:report_type"`
-	ReporterNames   *string `gorm:"column:reporter_names"`
-	ReporterLast    *string `gorm:"column:reporter_last_names"`
-	Parentesco      *string `gorm:"column:parentesco"`
-	ReporterEmail   *string `gorm:"column:reporter_email"`
-	Telefono        *string `gorm:"column:telefono"`
-	AjusteRazonable *string `gorm:"column:ajuste_razonable"`
-	Hechos          *string `gorm:"column:descripcion_hechos"`
-	Radicado        *string `gorm:"column:radicado"`
-	ReportTypeCode  *string `gorm:"column:report_type_code"`
-	DraftCaseICode  *string `gorm:"column:draft_case_icode"`
-	LinkedStatus    *string `gorm:"column:linked_status"`
-	HasLinkedCase   bool    `gorm:"column:has_linked_case"`
+	ReportType              *string `gorm:"column:report_type"`
+	ReporterNames           *string `gorm:"column:reporter_names"`
+	ReporterLast            *string `gorm:"column:reporter_last_names"`
+	Parentesco              *string `gorm:"column:parentesco"`
+	ReporterEmail           *string `gorm:"column:reporter_email"`
+	Telefono                *string `gorm:"column:telefono"`
+	AjusteRazonable         *string `gorm:"column:ajuste_razonable"`
+	Hechos                  *string `gorm:"column:descripcion_hechos"`
+	Radicado                *string `gorm:"column:radicado"`
+	ReportTypeCode          *string `gorm:"column:report_type_code"`
+	DraftCaseICode          *string `gorm:"column:draft_case_icode"`
+	LinkedStatus            *string `gorm:"column:linked_status"`
+	HasLinkedCase           bool    `gorm:"column:has_linked_case"`
 }
 
 // GetDetail carga el reporte + su origen (form1/form2/form2_v2, GAP-1) + historial de intentos +
@@ -239,7 +241,7 @@ func (r *victimContactsManagementRepository) GetDetail(ctx context.Context, icod
 
 	reportTypeCode := derefStr(row.ReportTypeCode)
 	canManage := closeCode == "" && draftCaseIcode == ""
-	canConvert := canManage && !row.HasLinkedCase && (reportTypeCode == "v" || reportTypeCode == "r")
+	canConvert := canManage && !row.HasLinkedCase && (reportTypeCode == "v" || reportTypeCode == "r" || reportTypeCode == "fm")
 
 	return &models.ReportDetailExt{
 		ReportDetail: models.ReportDetail{
@@ -281,7 +283,8 @@ func bogotaLocation() *time.Location {
 // (serializa intentos y cierres concurrentes del mismo reporte) y devuelve
 // ErrVictimContactNotFound si no existe o ErrVictimContactAlreadyClosed si ya tiene
 // motivo de cierre o fue invalidado en el flujo legado.
-func lockOpenVictimContact(tx *gorm.DB, icode string) error {
+// permitDraft deja pasar un caso vinculado en bo o in: solo lo usa el cierre co/dp.
+func lockOpenVictimContact(tx *gorm.DB, icode string, permitDraft bool) error {
 	var vc struct {
 		ID          int64  `gorm:"column:victim_contact_id"`
 		ICode       string `gorm:"column:victim_contact_i_code"`
@@ -298,9 +301,9 @@ func lockOpenVictimContact(tx *gorm.DB, icode string) error {
 		return ErrVictimContactAlreadyClosed
 	}
 
-	// T7: con un caso de Registro V3 vinculado el reporte ya no se gestiona desde aquí. Terminado o cerrado
-	// (te/cd): el reporte se lee como cerrado (409). Borrador o iniciado (bo/in): se retoma o se termina el
-	// borrador, sin más intentos ni cierres (409 distinto, ErrVictimContactHasDraft).
+	// T7: con un caso de Registro V3 vinculado. Terminado o cerrado (te/cd): el reporte se lee como
+	// cerrado (409). Borrador o iniciado (bo/in): no admite más intentos ni cierres distintos de co/dp
+	// (409, ErrVictimContactHasDraft). Esos dos cierres pasan con permitDraft y no cancelan el caso.
 	var linkedStatus string
 	if err := tx.Raw(`
 		SELECT c.victim_case_status FROM salvia.victim_case c
@@ -312,7 +315,9 @@ func lockOpenVictimContact(tx *gorm.DB, icode string) error {
 	case "te", "cd":
 		return ErrVictimContactAlreadyClosed
 	case "bo", "in":
-		return ErrVictimContactHasDraft
+		if !permitDraft {
+			return ErrVictimContactHasDraft
+		}
 	}
 	return nil
 }
@@ -327,7 +332,7 @@ func lockOpenVictimContact(tx *gorm.DB, icode string) error {
 func (r *victimContactsManagementRepository) InsertAttempt(ctx context.Context, icode, result, agentICode string) (int, int, error) {
 	var intentosHoy, diasCompletos int
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := lockOpenVictimContact(tx, icode); err != nil {
+		if err := lockOpenVictimContact(tx, icode, false); err != nil {
 			return err
 		}
 
@@ -403,7 +408,9 @@ func computeAttemptCounters(db *gorm.DB, icode string) (int, int, error) {
 func (r *victimContactsManagementRepository) Close(ctx context.Context, icode, closeReasonCode, observation, agentICode string) (string, error) {
 	category := "Inválido"
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := lockOpenVictimContact(tx, icode); err != nil {
+		// co y dp siguen disponibles mientras el caso vinculado está en borrador o iniciado.
+		permitDraft := closeReasonCode == "co" || closeReasonCode == "dp"
+		if err := lockOpenVictimContact(tx, icode, permitDraft); err != nil {
 			return err
 		}
 

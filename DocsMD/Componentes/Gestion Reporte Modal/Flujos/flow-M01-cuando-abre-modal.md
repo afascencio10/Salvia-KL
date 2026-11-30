@@ -149,7 +149,7 @@ PASO 2 — GET /api/v1/victim-contacts/:icode devuelve un detalle EXTENDIDO (mod
   + radicado         victim_contact_radicado ("" en reportes sin radicado: V1 o anteriores)
   + reportTypeCode   'v' | 'r' | 'fm' | 'ho' (solo V2; "" en V1)
   + draftCaseIcode   icode del caso de Registro V3 vinculado en estado bo o in ("" si no hay)
-  + canConvert       canManage Y sin caso vinculado de ningún estado Y reportTypeCode ∈ {v, r}
+  + canConvert       canManage Y sin caso vinculado de ningún estado Y reportTypeCode ∈ {v, r, fm}
   ✏️ closeReasonCode / closeCategory / closeReasonLabel: SI no hay motivo de cierre y el caso vinculado más reciente de Registro V3 está en te o cd
      → 'ap' / 'Válido' / «Válido - Apertura de Caso Salvia» (DERIVADO; ver Listado Reportes/related-tables.md)
   ✏️ canManage = rol (op/sv) Y sin motivo de cierre Y sin borrador vinculado (bo/in)
@@ -161,7 +161,7 @@ PASO 3 — applyDetail elige el paso inicial:
 PASO 4 — 🆕 Encabezado: nombre, tipo, teléfono y radicado (sin el icode/UUID). Un reporte sin radicado no muestra esa etiqueta.
 PASO 5 — 🆕 «Hechos del reporte» visible en todos los pasos (quién reporta, teléfono, correo, ajuste razonable y descripción).
 PASO 6 — 🆕 «Historial del reporte»: <case-timeline :key="icode + '-' + historyVersion" :report-id="icode" :show-filters="false"> en todos los pasos, incluido 'cerrado'.
-PASO 7 — 🆕 [T7] Botón o aviso del paso: en 'postContacto', «Registro de caso» si canConvert, o el aviso «Por ahora no hay procesos de atención para este tipo de reportes» para Familiar y Hombre; en 'borradorIniciado', «Ir al borrador del caso» (M-12).
+PASO 7 — 🆕 [T7] Botón o aviso del paso: en 'postContacto', «Registro de caso» si canConvert, o el aviso «Por ahora no hay procesos de atención para este tipo de reportes» solo para Hombre. En 'borradorIniciado', «Ir al borrador del caso» (M-12) y, mientras el caso no esté terminado, «Cierre por no competencia» y «Cierre por decisión de la persona» (`co` / `dp`). Esos dos cierres escriben el motivo del reporte y no cancelan el `victim_case`. Un intento nuevo, o un cierre `ni` / `nc`, sigue en 409.
 
 | GAP | Paso |
 |---|---|

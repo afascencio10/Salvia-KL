@@ -139,8 +139,8 @@
                         </button>
                     </div>
 
-                    <!-- Familiar y Hombre: todavía no hay un proceso de atención en Registro V3 -->
-                    <div v-if="!pendingClose && (reportTypeCode === 'fm' || reportTypeCode === 'ho')" class="grm-notice-info">
+                    <!-- Hombre: todavía no hay un proceso de atención en Registro V3 -->
+                    <div v-if="!pendingClose && reportTypeCode === 'ho'" class="grm-notice-info">
                         Por ahora no hay procesos de atención para este tipo de reportes
                     </div>
 
@@ -177,11 +177,32 @@
                     <h4>Borrador de caso iniciado</h4>
                     <p class="grm-help-text">
                         Este reporte ya tiene un borrador de caso. Cuando el caso se complete, el reporte quedará
-                        cerrado como Válido - Apertura de Caso Salvia.
+                        cerrado como Válido - Apertura de Caso Salvia. Mientras no termine, también puede cerrarlo
+                        por no competencia o por decisión de la persona.
                     </p>
-                    <button type="button" class="grm-btn grm-btn--primary" @click="irAlBorrador">
-                        Ir al borrador del caso
-                    </button>
+                    <div v-if="!pendingClose" class="grm-button-grid grm-button-grid--2">
+                        <button type="button" class="grm-btn grm-btn--primary grm-btn--wide" @click="irAlBorrador">
+                            Ir al borrador del caso
+                        </button>
+                        <button type="button" class="grm-btn grm-btn--outline" @click="seleccionarPendingClose('competencia')">
+                            Cierre por no competencia
+                        </button>
+                        <button type="button" class="grm-btn grm-btn--outline" @click="seleccionarPendingClose('decision')">
+                            Cierre por decisión de la persona
+                        </button>
+                    </div>
+                    <div v-if="pendingClose === 'competencia' || pendingClose === 'decision'" class="grm-confirm-box">
+                        <label class="grm-label">
+                            ${ pendingClose === 'competencia' ? 'Registre el motivo de no competencia:' : 'Registre la manifestación de la persona:' } *
+                        </label>
+                        <textarea v-model="motivoTexto" rows="3" maxlength="500" class="grm-textarea" placeholder="Escriba aquí..."></textarea>
+                        <div class="grm-confirm-actions">
+                            <button type="button" class="grm-btn grm-btn--secondary" @click="cancelarPendingClose">Cancelar</button>
+                            <button type="button" class="grm-btn grm-btn--primary" :disabled="!motivoTexto.trim() || saving" @click="confirmarCierrePostContacto">
+                                Confirmar cierre
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- ═══════════════ STEP: cerrado (solo lectura) ═══════════════ -->

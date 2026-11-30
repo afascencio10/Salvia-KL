@@ -12,6 +12,6 @@ type ReportDetailExt struct {
 	// Icode del borrador de caso de Registro V3 vinculado (estado bo o in); "" si no hay (T7).
 	DraftCaseIcode string `json:"draftCaseIcode"`
 	// CanConvert: el agente puede iniciar «Registro de caso» desde el modal — reporte abierto, sin
-	// caso vinculado y de tipo Víctima o Tercero, y el rol puede gestionarlo (T7).
+	// caso vinculado y de tipo Víctima, Tercero o Familiar, y el rol puede gestionarlo (T7).
 	CanConvert bool `json:"canConvert"`
 }

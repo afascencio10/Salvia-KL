@@ -65,16 +65,26 @@ PASO 4 — Responder
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 
-PASO 5 — Pasar a vista post-contacto
+PASO 5 — Abrir Registro V3, o pasar a post-contacto si el tipo no convierte
 
-  saving = false
   intentos.push({ date: ahora (ISO), result: 'exitoso', agentName: response.agentName })
+  historyVersion++
 
-  esperar 400ms   // mismo retardo visual que el mockup (setTimeout 400ms),
-                  // da tiempo a que el agente vea el intento registrado
-                  // en el log antes de que cambie la vista
-  step = 'postContacto'
-  pendingClose = ''   // ninguna de las 2 opciones elegida aún (competencia / decisión — ver nota en gestion-reporte-modal-interface.md sobre M-10 diferido)
+  SI reportTypeCode ∈ {v, r, fm}:
+    saving sigue en true
+    POST /api/v1/victim-cases-v3/desde-reporte/{icode}     // el mismo de M-10
+    SI 200 con redirect, o 409 con caseIcode:
+      navegar a /salvia/registro-v3?caso=<caseIcode>
+      // el 409 no crea otro caso: abre el borrador que ya existía
+    SI otro error:
+      actionError = mensaje
+      step = 'postContacto'     // queda «Registro de caso» para reintentar
+      saving = false
+  SI NO (Hombre, o reporte sin tipo V2):
+    saving = false
+    esperar 400ms
+    step = 'postContacto'
+    pendingClose = ''
 
   → FIN EJECUCIÓN ✓
 
@@ -91,3 +101,8 @@ PASO 5 — Pasar a vista post-contacto
 🆕 CAMBIOS DE WP-1 T6 (2026-11-02) — intento exitoso
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PASO 4 (repositorio.InsertAttempt) corre en UNA transacción con el reporte bloqueado: INSERT del intento y el hito «Contacto logrado» («Contacto logrado el {fecha} {hora}.»). Todo intento exitoso genera este mismo evento (no hay un tipo aparte para un segundo exitoso). Si el evento falla se revierte el intento (500). Frontend: historyVersion++.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🆕 CAMBIOS — intento exitoso abre Registro V3
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PASO 5: Víctima, Tercero y Familiar no se quedan en `postContacto`. Tras guardar el intento se crea el borrador (si no existe) y se abre Registro V3. Hombre sigue el retardo de 400 ms y el aviso de que no hay proceso de atención. Si la conversión falla, el modal cae en `postContacto` con el error y el botón «Registro de caso». Reabrir un reporte cuyo caso sigue en `bo` o `in` aterriza en `borradorIniciado` (M-01): ahí siguen «Ir al borrador del caso», «Cierre por no competencia» y «Cierre por decisión de la persona».

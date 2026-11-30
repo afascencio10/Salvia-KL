@@ -10,8 +10,9 @@
 INPUT: { icode ← reporte abierto en el modal ; sesión ← cookie (UserICode, CurrentRole) }
 
 FRONTEND
-PASO 1 — Visibilidad: el botón «Registro de caso» solo existe en step 'postContacto' con canManage y canConvert (Víctima y Tercero).
-         SI el tipo es Familiar u Hombre: aviso «Por ahora no hay procesos de atención para este tipo de reportes» (M-01 PASO 7) → TERMINAR ejecución
+PASO 1 — Visibilidad: el botón «Registro de caso» existe en step 'postContacto' con canManage y canConvert (Víctima, Tercero y Familiar).
+         Es el reintento: el camino normal es M-06, que llama este mismo POST al registrar el intento exitoso y navega a Registro V3 sin pasar por aquí.
+         SI el tipo es Hombre (o V1, sin tipo): aviso «Por ahora no hay procesos de atención para este tipo de reportes» (M-01 PASO 7) → TERMINAR ejecución
 PASO 2 — Clic en «Registro de caso» → pendingClose = 'registro' → ConfirmBox:
          «Se creará un registro de caso en borrador con los datos del reporte (nombres, apellidos, teléfono, hechos y ajuste razonable).
           El reporte quedará en "Borrador iniciado" hasta que el caso se complete.»   [Cancelar] [Crear registro de caso]
@@ -25,7 +26,7 @@ PASO 5 — Service.ConvertToDraft → repo.CheckConvertible (falla rápido, sin 
          SI el caso de Registro V3 vinculado más reciente está en te/cd, o el reporte ya tiene motivo de cierre o está invalidado → 409 «el reporte ya está cerrado»
          SI hay un borrador vinculado (bo/in) → 409 { error: «el reporte ya tiene un borrador de caso», caseIcode }
          SI hay un caso vinculado de otro flujo → 409 «el reporte ya tiene un caso vinculado»
-         SI el tipo no es Víctima ni Tercero (o es de V1, sin tipo V2) → 409 «Por ahora no hay procesos de atención para este tipo de reportes»
+         SI el tipo no es Víctima, Tercero ni Familiar (Hombre, o V1 sin tipo V2) → 409 «Por ahora no hay procesos de atención para este tipo de reportes»
          SI no tiene al menos un intento exitoso → 409 «aún no hay contacto exitoso»
 PASO 6 — Repository.ConvertReportToDraft: UNA transacción (db.Transaction) con el reporte bloqueado `FOR UPDATE` (un doble clic no crea dos
          borradores: la segunda llamada espera, vuelve a validar y recibe el 409 con el caseIcode) :
@@ -34,7 +35,8 @@ PASO 6 — Repository.ConvertReportToDraft: UNA transacción (db.Transaction) co
         (el agente del equipo de seguimiento se asigna después) · victim_case_form2 con valores temporales · teléfono (CI_4) si el reporte lo trae
    b. Vincular: UPDATE victim_case SET victim_case_victim_contact = victim_contact_id del reporte, nombres y apellidos de la persona afectada (CI_2);
       el documento queda VACÍO (no el temporal cc/0000000000: ver el GAP de Registro V3 flow-E19)
-   c. Prellenar y marcar como respondidas (markKeysAnswered): CI_2 nombres y apellidos · CI_4 teléfono · HV_1 hechos · CI_8 ajuste razonable (copia de las opciones del reporte)
+   c. Prellenar y marcar como respondidas (markKeysAnswered): CI_2 nombres y apellidos · CI_4 teléfono · HV_1 hechos · CI_8 ajuste razonable (copia de las opciones del reporte).
+      En Familiar la víctima no tiene teléfono (`victim_col_phone` = 0): CI_4 queda vacío. No se copia el teléfono de quien reporta.
    d. Hito «Borrador de caso iniciado» en el timeline (VictimContactID y CaseID = el caso nuevo; actor = quien convierte)
    e. Commit. El reporte NO se cierra: queda «Borrador iniciado» (estado derivado del caso vinculado) hasta que el caso se complete.
         SI cualquier paso falla → Rollback → 500 «error al crear el registro» (no queda caso, usuario, vínculo ni evento)

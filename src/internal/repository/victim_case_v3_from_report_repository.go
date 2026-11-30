@@ -17,7 +17,7 @@ import (
 // resolveFieldUpdates, saveEnumNFields, FieldKeyV3).
 
 var (
-	// ErrReportNotConvertibleType: solo Víctima y Tercero se convierten (Familiar y Hombre no tienen destino en V3 todavía).
+	// ErrReportNotConvertibleType: Hombre y los reportes sin tipo V2 no se convierten. Víctima, Tercero y Familiar sí.
 	ErrReportNotConvertibleType = errors.New("Por ahora no hay procesos de atención para este tipo de reportes")
 	// ErrReportNoContact: la conversión exige al menos un intento exitoso.
 	ErrReportNoContact = errors.New("aún no hay contacto exitoso")
@@ -146,7 +146,7 @@ func validateConversion(src *reportConversionSource, linked []reportLinkedCase) 
 	if len(linked) > 0 {
 		return ErrReportHasLinkedCase
 	}
-	if src.ReportTypeCode != "v" && src.ReportTypeCode != "r" {
+	if src.ReportTypeCode != "v" && src.ReportTypeCode != "r" && src.ReportTypeCode != "fm" {
 		return ErrReportNotConvertibleType
 	}
 	if !src.HasContact {

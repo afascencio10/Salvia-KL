@@ -10,11 +10,10 @@
  * M-03 ("Reporte de prueba") — removido (2026-10-12): los reportes de
  * prueba se generan y limpian en el ambiente de pruebas, no necesitan
  * manejo en producción.
- * M-10 ("Registro de caso", antes "Apertura de caso") — WP-1 T7: tras un contacto exitoso de un
- * reporte Víctima o Tercero crea un borrador de Registro V3 prellenado y lleva al agente
- * ahí (el reporte queda en «Borrador iniciado»); M-12 retoma ese borrador desde el paso
- * 'borradorIniciado'. El paso 'postContacto' además ofrece "no competencia" y "decisión
- * de la persona".
+ * M-10 ("Registro de caso") — un intento exitoso de Víctima, Tercero o Familiar crea el
+ * borrador de Registro V3 (si no existe) y abre el formulario. Hombre sigue en
+ * 'postContacto', sin conversión. M-12 retoma el borrador desde 'borradorIniciado',
+ * donde también se puede cerrar por no competencia o por decisión de la persona.
  *
  * WP-1 T6: el encabezado muestra nombre, tipo, teléfono y radicado (sin el icode);
  * «Hechos del reporte» se ve en todos los pasos; el «Historial del reporte»
@@ -267,12 +266,17 @@
                         }]);
                         self.intentosHoy = result.data.intentosHoy || 0;
                         self.diasCompletos = result.data.diasCompletos || 0;
-                        self.saving = false;
                         self.historyVersion++; // el intento escribió un hito: recarga el historial
 
+                        if (resultado === 'exitoso' && self.abreRegistroAlContacto()) {
+                            // saving sigue en true hasta navegar o hasta mostrar el error.
+                            self.abrirRegistroDesdeReporte();
+                            return;
+                        }
+
+                        self.saving = false;
                         if (resultado === 'exitoso') {
-                            // Mismo retardo visual que el mockup (setTimeout 400ms) —
-                            // da tiempo a ver el intento en el log antes de cambiar de vista.
+                            // Hombre y reportes sin tipo V2: mismo retardo visual que el mockup.
                             setTimeout(function() {
                                 self.step = 'postContacto';
                                 self.pendingClose = '';
@@ -324,7 +328,9 @@
 
             runClose: function(code, observation) {
                 var self = this;
-                if (!self.canManage || self.saving) {
+                // Con borrador (bo/in) canManage llega en false, pero co y dp siguen disponibles.
+                var cierreConBorrador = !!self.draftCaseIcode && (code === 'co' || code === 'dp');
+                if ((!self.canManage && !cierreConBorrador) || self.saving) {
                     return;
                 }
                 self.saving = true;
@@ -366,8 +372,49 @@
             },
 
             // ------------------------------------------------------------
-            // M-10 — «Registro de caso»: crea el borrador de Registro V3 con los datos del
-            // reporte, lo vincula y va a V3. El reporte NO se cierra: queda en «Borrador iniciado».
+            // Víctima, Tercero y Familiar abren Registro V3 al contacto exitoso. Hombre no.
+            abreRegistroAlContacto: function() {
+                return this.reportTypeCode === 'v' || this.reportTypeCode === 'r' || this.reportTypeCode === 'fm';
+            },
+
+            // Crea el borrador (o retoma el que ya existe) y abre Registro V3.
+            // Si falla por otro motivo, deja el modal en postContacto para reintentar con «Registro de caso».
+            abrirRegistroDesdeReporte: function() {
+                var self = this;
+                self.saving = true;
+                self.actionError = null;
+
+                fetch('/api/v1/victim-cases-v3/desde-reporte/' + encodeURIComponent(self.icode), { method: 'POST' })
+                    .then(function(res) {
+                        return res.json().then(function(data) {
+                            return { ok: res.ok, status: res.status, data: data };
+                        });
+                    })
+                    .then(function(result) {
+                        if (result.ok && result.data && result.data.redirect) {
+                            window.location.assign(result.data.redirect);
+                            return;
+                        }
+                        if (result.status === 409 && result.data && result.data.caseIcode) {
+                            window.location.assign('/salvia/registro-v3?caso=' + encodeURIComponent(result.data.caseIcode));
+                            return;
+                        }
+                        self.actionError = (result.data && result.data.error) || 'Error al crear el registro de caso';
+                        self.pendingClose = '';
+                        self.step = 'postContacto';
+                        self.saving = false;
+                    })
+                    .catch(function() {
+                        self.actionError = 'Error al crear el registro de caso';
+                        self.pendingClose = '';
+                        self.step = 'postContacto';
+                        self.saving = false;
+                    });
+            },
+
+            // ------------------------------------------------------------
+            // M-10 — «Registro de caso»: reintento desde postContacto si la apertura automática falló.
+            // El reporte NO se cierra: queda en «Borrador iniciado».
             // ------------------------------------------------------------
 
             convertirEnRegistro: function() {

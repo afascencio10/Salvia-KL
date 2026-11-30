@@ -47,7 +47,7 @@ func TestValidateConversion(t *testing.T) {
 	}{
 		{"víctima con contacto", func(s *reportConversionSource) {}, nil, func(e error) bool { return e == nil }},
 		{"tercero con contacto", func(s *reportConversionSource) { s.ReportTypeCode = "r" }, nil, func(e error) bool { return e == nil }},
-		{"familiar", func(s *reportConversionSource) { s.ReportTypeCode = "fm" }, nil, func(e error) bool { return e == ErrReportNotConvertibleType }},
+		{"familiar con contacto", func(s *reportConversionSource) { s.ReportTypeCode = "fm" }, nil, func(e error) bool { return e == nil }},
 		{"hombre", func(s *reportConversionSource) { s.ReportTypeCode = "ho" }, nil, func(e error) bool { return e == ErrReportNotConvertibleType }},
 		{"V1 sin código de tipo", func(s *reportConversionSource) { s.ReportTypeCode = "" }, nil, func(e error) bool { return e == ErrReportNotConvertibleType }},
 		{"sin intento exitoso", func(s *reportConversionSource) { s.HasContact = false }, nil, func(e error) bool { return e == ErrReportNoContact }},
@@ -63,7 +63,7 @@ func TestValidateConversion(t *testing.T) {
 		{"caso terminado = reporte cerrado", func(s *reportConversionSource) {}, []reportLinkedCase{{ICode: "c1", Status: "te"}}, func(e error) bool { return e == ErrVictimContactAlreadyClosed }},
 		{"caso de otro flujo", func(s *reportConversionSource) {}, []reportLinkedCase{{ICode: "c1", Status: "ra"}}, func(e error) bool { return e == ErrReportHasLinkedCase }},
 		{"cerrado gana sobre tipo", func(s *reportConversionSource) { s.Closed = true; s.ReportTypeCode = "fm" }, nil, func(e error) bool { return e == ErrVictimContactAlreadyClosed }},
-		{"tipo gana sobre contacto", func(s *reportConversionSource) { s.ReportTypeCode = "fm"; s.HasContact = false }, nil, func(e error) bool { return e == ErrReportNotConvertibleType }},
+		{"tipo gana sobre contacto", func(s *reportConversionSource) { s.ReportTypeCode = "ho"; s.HasContact = false }, nil, func(e error) bool { return e == ErrReportNotConvertibleType }},
 	}
 	for _, c := range cases {
 		src := ok()
