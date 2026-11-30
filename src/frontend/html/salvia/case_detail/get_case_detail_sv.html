@@ -1783,7 +1783,9 @@ var home = Vue.createApp({
         attempts: seg.attempts || 0,
         follow_up_attempts: seg.follow_up_attempts || [],
         sequence_number: seg.sequence_number || 0,
-        scheduledTime: seg.scheduled_time || ''
+        scheduledTime: seg.scheduled_time || '',
+        form_id: seg.form_id || '',
+        form_submission_id: seg.form_submission_id || ''
       };
       this.$refs.contactModal.start(fuData);
     },

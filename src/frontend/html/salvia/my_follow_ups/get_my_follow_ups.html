@@ -649,6 +649,8 @@
                                 last_attempt_at: fu.last_attempt_at || null,
                                 sequenceNumber: fu.sequence_number || 0,
                                 isPrioritized: fu.is_priority === true,
+                                form_id: fu.form_id || '',
+                                form_submission_id: fu.form_submission_id || '',
                                 reassignment_reason: fu.reassignment_reason || null, team: fu.team || 'N/A'
                             })),
                             ...(dayData.followUpsPendingPriority || []).map(fu => ({
@@ -663,6 +665,8 @@
                                 sequenceNumber: fu.sequence_number || 0,
                                 isPrioritized: true,
                                 scheduledTime: fu.scheduled_time || '00:00',
+                                form_id: fu.form_id || '',
+                                form_submission_id: fu.form_submission_id || '',
                                 reassignment_reason: fu.reassignment_reason || null, team: fu.team || 'N/A'
                             }))
                         ];
@@ -679,6 +683,8 @@
                             sequenceNumber: fu.sequence_number || 0,
                             isPrioritized: fu.is_priority === true,
                             scheduledTime: fu.scheduled_time || '00:00',
+                            form_id: fu.form_id || '',
+                            form_submission_id: fu.form_submission_id || '',
                             reassignment_reason: fu.reassignment_reason || null, team: fu.team || 'N/A'
                         }));
 

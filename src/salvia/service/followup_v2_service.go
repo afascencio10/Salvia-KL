@@ -792,6 +792,14 @@ func (s *followUpV2Service) GetMyDayFollowUpsEnriched(ctx context.Context, agent
 			if fu.RiskStatus != nil {
 				riskStatus = *fu.RiskStatus
 			}
+			formID := ""
+			if fu.FormID != nil {
+				formID = *fu.FormID
+			}
+			formSubmissionID := ""
+			if fu.FormSubmissionID != nil {
+				formSubmissionID = *fu.FormSubmissionID
+			}
 			resp := models.MyDayFollowUpResponse{
 				ID:                 fu.ID,
 				CaseID:             fu.CaseID,
@@ -804,6 +812,8 @@ func (s *followUpV2Service) GetMyDayFollowUpsEnriched(ctx context.Context, agent
 				LastAttemptAt:      fu.LastAttemptAt,
 				ReassignmentReason: fu.ReassignmentReason,
 				Team:               fu.Team,
+				FormID:             formID,
+				FormSubmissionID:   formSubmissionID,
 			}
 
 			// Obtener datos del caso

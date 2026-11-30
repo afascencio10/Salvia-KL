@@ -93,6 +93,38 @@
         if (!vm._v4cache) vm._v4cache = {};
     }
 
+    function sedesDe(alcance, sector) {
+        return fetch('/api/v1/entity-branches?town_code=' + encodeURIComponent(alcance) + '&sector=' + encodeURIComponent(sector))
+            .then(function (r) { return r.json(); })
+            .then(function (branches) { return Array.isArray(branches) ? branches : []; })
+            .catch(function () { return []; });
+    }
+
+    // «Otra» no tiene el sector de las alcaldías. Se piden los dos catálogos
+    // y se juntan: las sedes ya creadas en Otra y las de Otras instituciones.
+    function sectoresDeEntidad(sector) {
+        if (sector === 'otra') return ['otra', 'otras_instituciones'];
+        return [sector];
+    }
+
+    function opcionesDeSedes(listas) {
+        var seen = {};
+        var opciones = [];
+        listas.forEach(function (branches) {
+            branches.forEach(function (b) {
+                var id = b && b.id != null ? String(b.id) : '';
+                if (!id || seen[id]) return;
+                seen[id] = true;
+                opciones.push({ label: b.name, value: id });
+            });
+        });
+        opciones.sort(function (a, b) {
+            return String(a.label).localeCompare(String(b.label), 'es');
+        });
+        opciones.push({ value: 'otra', label: 'Otra' });
+        return opciones;
+    }
+
     function knownEntities(formState) {
         var seen = {};
         var list = [];
@@ -189,16 +221,13 @@
             if (changed(vm, key + ':e', alcance + '|' + sector)) {
                 row.entidades = [];
                 if (alcance && sector) {
-                    fetch('/api/v1/entity-branches?town_code=' + encodeURIComponent(alcance) + '&sector=' + encodeURIComponent(sector))
-                        .then(function (r) { return r.json(); })
-                        .then(function (branches) {
-                            row.entidades = (Array.isArray(branches) ? branches : []).map(function (b) {
-                                return { label: b.name, value: String(b.id) };
-                            });
-                            row.entidades.push({ value: 'otra', label: 'Otra' });
+                    var pedido = alcance + '|' + sector;
+                    Promise.all(sectoresDeEntidad(sector).map(function (s) { return sedesDe(alcance, s); }))
+                        .then(function (listas) {
+                            if (vm._v4cache[key + ':e'] !== pedido) return;
+                            row.entidades = opcionesDeSedes(listas);
                             knownEntities(fs);
-                        })
-                        .catch(function () { row.entidades = [{ value: 'otra', label: 'Otra' }]; });
+                        });
                 } else {
                     row.entidades = [{ value: 'otra', label: 'Otra' }];
                 }
