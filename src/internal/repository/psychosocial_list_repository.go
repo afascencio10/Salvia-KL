@@ -49,6 +49,9 @@ const psychosocialVictimPhoneSelect = `
 	)
 `
 
+// psychosocialImminentSQL dice si la remisión nació de una Alerta Inminente (se liga en imminent_alert).
+const psychosocialImminentSQL = `EXISTS (SELECT 1 FROM salvia.imminent_alert ia WHERE ia.referral_type = 'psicosocial' AND ia.referral_id = ps.id::text)`
+
 const psychosocialListBaseFrom = `
 FROM salvia.psychosocial_support ps
 INNER JOIN salvia.victim_case vc
@@ -132,6 +135,7 @@ const psychosocialListSelectCols = `
 	(` + psychosocialVictimPhoneSelect + `) AS victim_phone,
 	COALESCE(t.town_name, '') AS municipality,
 	COALESCE(vf2.victim_case_form2_risk_level, 0) AS risk_level,
+	(` + psychosocialImminentSQL + `) AS imminent_risk,
 	` + psychosocialSessionCountSubquery + ` AS session_count,
 	` + psychosocialScheduledCountSubquery + ` AS scheduled_count
 `
@@ -198,6 +202,7 @@ type psychosocialListRow struct {
 	VictimPhone        string  `gorm:"column:victim_phone"`
 	Municipality       string  `gorm:"column:municipality"`
 	RiskLevel          int     `gorm:"column:risk_level"`
+	ImminentRisk       bool    `gorm:"column:imminent_risk"`
 	SessionCount       int     `gorm:"column:session_count"`
 	ScheduledCount     int     `gorm:"column:scheduled_count"`
 }
@@ -267,6 +272,7 @@ func (r *psychosocialListRepository) List(ctx context.Context, filters Psychosoc
 			VictimPhone:      row.VictimPhone,
 			Municipality:     row.Municipality,
 			RiskLevel:        row.RiskLevel,
+			ImminentRisk:     row.ImminentRisk,
 		}
 	}
 
@@ -387,7 +393,8 @@ func buildPsychosocialListOrder(filters PsychosocialListFilters) string {
 	if strings.EqualFold(filters.Order, "asc") {
 		order = "ASC"
 	}
-	return fmt.Sprintf("ORDER BY %s %s", sortCol, order)
+	// Las remisiones de riesgo inminente van primero.
+	return fmt.Sprintf("ORDER BY (%s) DESC, %s %s", psychosocialImminentSQL, sortCol, order)
 }
 
 func psychosocialRoleLabelFromSpecialty(specialty string) string {

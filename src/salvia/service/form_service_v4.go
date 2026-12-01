@@ -231,6 +231,12 @@ func (s *formService) processFollowUpV4(ctx context.Context, fu *models.FollowUp
 	if loaded.direct == nil {
 		loaded.direct = map[string]string{}
 	}
+	// Si concluye el caso y hay una alerta inminente sin atender, se rechaza todo antes de guardar nada.
+	if loaded.direct[v4Key("q:con.concluye")] == "true" {
+		if err := validarCierreCaso(ctx, fu.CaseID); err != nil {
+			return 0, 0, v4Reasignacion{}, err
+		}
+	}
 
 	s.v4Hechos(ctx, fu, actorID, loaded.direct)
 

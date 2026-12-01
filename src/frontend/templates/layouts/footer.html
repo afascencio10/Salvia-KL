@@ -1,6 +1,9 @@
 {{ define "layouts/footer.html" }}
 
 <section class="footer-gov"><img src="/static/images/marca_colombia-p-500.png" loading="lazy" width="54" alt=""><img src="/static/images/header_govco.png" loading="lazy" width="129" alt=""></section>
+{{/* Botón flotante de Alerta Inminente: aparece en todas las pantallas para quien atiende casos (el rol se valida en el script y en la API). */}}
+{{ $rolAlerta := .currentRole }}{{ if not $rolAlerta }}{{ $rolAlerta = .userRole }}{{ end }}
+{{ if $rolAlerta }}<script src="/static/js/alerta-inminente-fab.js" data-role="{{ $rolAlerta }}"></script>{{ end }}
 </body>
 </html>
 {{ end }}

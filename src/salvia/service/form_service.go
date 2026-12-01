@@ -151,6 +151,10 @@ type FormService interface {
 	// seguimiento — usado por el modal "Remisión a equipos" del Equipo Técnico
 	// en Detalle del Caso → Derivaciones. Ver remision_manual_equipos.go.
 	ProcessManualRemision(ctx context.Context, caseID, actorID string, answerMap map[string]string) (int, error)
+
+	// CrearRemisionRiesgoInminente abre la remisión (Medidas o Psicosocial) con la marca de
+	// riesgo inminente que genera el botón flotante de Alerta Inminente.
+	CrearRemisionRiesgoInminente(ctx context.Context, in RemisionRiesgoInminenteInput) (*RemisionRiesgoInminenteResult, error)
 }
 
 type FormServiceDeps struct {
@@ -2930,6 +2934,11 @@ func (s *formService) processCaseClosureSubmission(ctx context.Context, submissi
 		return nil
 	}
 
+	// Un caso con alerta inminente sin atender no se cierra: se rechaza antes de marcar nada.
+	if err := validarCierreCaso(ctx, fu.CaseID); err != nil {
+		return err
+	}
+
 	// 2. Marcar el follow_up como REALIZADO y registrar completed_at
 	if err := s.followUpRepo.UpdateStatus(ctx, fu.ID, models.FollowUpStatusRealizado); err != nil {
 		return fmt.Errorf("processCaseClosureSubmission: actualizar estado followUp: %w", err)
@@ -3245,6 +3254,13 @@ func (s *formService) processFollowUpSubmission(ctx context.Context, submissionI
 	answerMap := make(map[string]string, len(answers))
 	for _, a := range answers {
 		answerMap[a.QuestionID] = a.Value
+	}
+
+	// Si el seguimiento pide cerrar el caso y hay una alerta inminente sin atender, se rechaza todo antes de guardar nada.
+	if answerMap[seguimientoCierraCasoQID] == "true" {
+		if err := validarCierreCaso(ctx, fu.CaseID); err != nil {
+			return err
+		}
 	}
 
 	// ── IDs de las preguntas del formulario de seguimiento ────────────────────
@@ -4221,12 +4237,18 @@ func (s *formService) processEquiposYMedidas(ctx context.Context, caseID string,
 // revisarSinSeguimiento abre esa misma revisión en la remisión manual, que no
 // tiene seguimiento. El formulario psicosocial lo deja en false.
 func (s *formService) createEmergencyMeasureReferral(ctx context.Context, caseID string, followUpID *string, actorID string, measureTypes []string, riesgoInminente bool, revisarSinSeguimiento bool) error {
+	_, err := s.createEmergencyMeasureReferralID(ctx, caseID, followUpID, actorID, measureTypes, riesgoInminente, revisarSinSeguimiento)
+	return err
+}
+
+// createEmergencyMeasureReferralID es createEmergencyMeasureReferral y devuelve el id de la remisión.
+func (s *formService) createEmergencyMeasureReferralID(ctx context.Context, caseID string, followUpID *string, actorID string, measureTypes []string, riesgoInminente bool, revisarSinSeguimiento bool) (string, error) {
 	if len(measureTypes) == 0 {
-		return nil
+		return "", nil
 	}
 	if s.emergencyMeasureReferralRepo == nil {
 		log.Printf("[createEmergencyMeasureReferral] WARN: repositorio de remisiones no inyectado — no se crean medidas")
-		return fmt.Errorf("repositorio de remisiones de medidas no configurado")
+		return "", fmt.Errorf("repositorio de remisiones de medidas no configurado")
 	}
 	var submittedBy *string
 	if actorID = strings.TrimSpace(actorID); actorID != "" {
@@ -4250,7 +4272,7 @@ func (s *formService) createEmergencyMeasureReferral(ctx context.Context, caseID
 		ReferredAt:      &day,
 	}
 	if err := s.emergencyMeasureReferralRepo.CreateWithMeasures(ctx, referral, measureTypes, riesgoInminente); err != nil {
-		return err
+		return "", err
 	}
 	if riesgoInminente {
 		if taskID, ok := s.crearTareaDecidirVia(ctx, caseID, followUpID, referral.ID); ok {
@@ -4261,7 +4283,7 @@ func (s *formService) createEmergencyMeasureReferral(ctx context.Context, caseID
 			s.registrarTimelineMedidasEnRevision(ctx, caseID, followUpID, actorID, taskID, measureTypes)
 		}
 	}
-	return nil
+	return referral.ID, nil
 }
 
 // crearTareaDecidirVia deja la tarea en el rol sm. Un fallo no revierte la remisión:

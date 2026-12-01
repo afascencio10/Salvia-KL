@@ -97,6 +97,15 @@ func (m *MockFormService) TestFunction(ctx context.Context, fn, id, submissionID
 func (m *MockFormService) ProcessVictimCaseEntidadEntries(ctx context.Context, caseID, actorID string, acudidas, activacion []service.VictimCaseEntidadEntryInput) error {
 	return m.Called(ctx, caseID, actorID, acudidas, activacion).Error(0)
 }
+func (m *MockFormService) ProcessManualRemision(ctx context.Context, caseID, actorID string, answerMap map[string]string) (int, error) {
+	args := m.Called(ctx, caseID, actorID, answerMap)
+	return args.Int(0), args.Error(1)
+}
+func (m *MockFormService) CrearRemisionRiesgoInminente(ctx context.Context, in service.RemisionRiesgoInminenteInput) (*service.RemisionRiesgoInminenteResult, error) {
+	args := m.Called(ctx, in)
+	res, _ := args.Get(0).(*service.RemisionRiesgoInminenteResult)
+	return res, args.Error(1)
+}
 
 // ── helper: construye router de test ─────────────────────────────────────────
 

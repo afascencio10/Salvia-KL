@@ -46,6 +46,9 @@ type PsychosocialSupport struct {
 	// remisiones anteriores a este cambio.
 	ReferralCriteria *string `gorm:"type:text;column:referral_criteria" json:"referralCriteria,omitempty"`
 	ReferralEvidence *string `gorm:"type:text;column:referral_evidence" json:"referralEvidence,omitempty"`
+	// ImminentRisk marca la remisión que nace de una Alerta Inminente. No es columna: se calcula
+	// con salvia.imminent_alert (referral_type = 'psicosocial'); la tabla no la altera la app.
+	ImminentRisk bool `gorm:"-" json:"imminentRisk"`
 }
 
 func (PsychosocialSupport) TableName() string {

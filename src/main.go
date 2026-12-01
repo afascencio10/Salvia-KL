@@ -158,6 +158,7 @@ func main() {
 		&models.AppLog{},
 		&models.MapeoActor{},
 		&models.DataLoad{},
+		&models.ImminentAlert{},
 	} {
 		if err := gormDB.AutoMigrate(m); err != nil {
 			log.Printf("[WARN] AutoMigrate %T: %v", m, err)
@@ -333,6 +334,19 @@ func main() {
 
 	// Services
 	casoCierreSvc := service.NewCasoCierreService(victimCaseLightRepo, caseTimelineRepo)
+	// Un caso con una remisión de riesgo inminente sin atender (Medidas o Psicosocial) no se puede cerrar.
+	service.AlertasPendientesDelCaso = func(ctx context.Context, caseICode string) (int64, error) {
+		var n int64
+		err := gormDB.WithContext(ctx).Raw(`
+			SELECT (SELECT COUNT(*) FROM salvia.emergency_measure_referral
+			         WHERE case_id = ? AND urgency = ? AND status IN ? AND deleted_at IS NULL)
+			     + (SELECT COUNT(*) FROM salvia.psychosocial_support
+			         WHERE case_id = ? AND status = ? AND deleted_at IS NULL
+			           AND id::text IN (SELECT referral_id FROM salvia.imminent_alert WHERE referral_type = 'psicosocial'))`,
+			caseICode, models.EmergencyReferralUrgencyRiesgoInminente, models.EmergencyReferralStatusesRiesgo(),
+			caseICode, models.PsychosocialSupportStatusAbierto).Scan(&n).Error
+		return n, err
+	}
 
 	formSectionSvc := service.NewFormSectionService(formSectionRepo)
 	questionSvc := service.NewQuestionService(questionRepo)
@@ -550,6 +564,7 @@ func main() {
 	entityBranchAPICtrl.RegisterRoutes(api)
 	barrierV2GinCtrl.RegisterRoutes(api)
 	caseTaskCtrl.RegisterRoutes(api)
+	salvia_ctrl.NewImminentAlertController(gormDB, formSvc).RegisterRoutes(api)
 	locationCtrl.RegisterRoutes(api)
 	directoryCtrl.RegisterRoutes(api)
 	directoryUserCtrl.RegisterRoutes(api)

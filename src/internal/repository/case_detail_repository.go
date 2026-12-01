@@ -338,6 +338,7 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 			SocialWorkerName      string `gorm:"column:social_worker_name"`
 			ProfessionalName      string `gorm:"column:professional_name"`
 			ProfessionalSpecialty string `gorm:"column:professional_specialty"`
+			ImminentRisk          bool   `gorm:"column:imminent_risk"`
 		}
 		r.db.WithContext(ctx).Raw(`
 			SELECT
@@ -347,7 +348,8 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 				COALESCE(psych_gup.general_user_profile_names || ' ' || psych_gup.general_user_profile_last_names, '') AS psychologist_name,
 				COALESCE(sw_gup.general_user_profile_names || ' ' || sw_gup.general_user_profile_last_names, '') AS social_worker_name,
 				COALESCE(prof_gup.general_user_profile_names || ' ' || prof_gup.general_user_profile_last_names, '') AS professional_name,
-				`+psychosocialProfSpecialtySelect+` AS professional_specialty
+				`+psychosocialProfSpecialtySelect+` AS professional_specialty,
+				`+psychosocialImminentSQL+` AS imminent_risk
 			`+psychosocialListBaseFrom+`
 			WHERE ps.id = ?
 		`, remision.ID).Scan(&enrich)
@@ -382,6 +384,7 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 			  )
 			ORDER BY tc.scheduled_date DESC
 		`, remision.ID, vc.VictimCaseICode).Scan(&sessions)
+		remision.ImminentRisk = enrich.ImminentRisk
 		psViews = append(psViews, PsychosocialSupportView{
 			PsychosocialSupport: remision,
 			Sessions:            sessions,

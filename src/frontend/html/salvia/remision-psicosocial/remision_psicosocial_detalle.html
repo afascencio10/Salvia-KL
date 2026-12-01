@@ -127,6 +127,7 @@
 
         <!-- Tab: Info Remisión -->
         <div v-if="activeTab === 'info'" style="background:#fff;border-radius:0 0 12px 12px;padding:28px;box-shadow:0 1px 4px rgba(0,0,0,.04)">
+            <remision-alerta-inminente :referral-id="remisionID" style="display:block;margin-bottom:24px"></remision-alerta-inminente>
             <p style="font-size:.92rem;font-weight:700;color:#111827;margin:0 0 20px">Datos de la remisión</p>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px 40px">
@@ -790,6 +791,7 @@
 <script src="/static/js/components/case-tasks.js"></script>
 <script src="/static/js/components/case-info.js"></script>
 <script src="/static/js/components/remision-info-view.js"></script>
+<script src="/static/js/components/remision-alerta-inminente.js"></script>
 <script src="/static/js/components/case-task-modal.js"></script>
 <script src="/static/js/components/case-task-history.js"></script>
 <script src="/static/js/components/dinamic-form.js"></script>

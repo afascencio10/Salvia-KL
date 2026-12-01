@@ -4,6 +4,7 @@ import (
 	"bitsflow/internal/models"
 	"bitsflow/internal/repository"
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -16,6 +17,32 @@ import (
 
 const VictimCaseStatusCerrado = "cd"
 const VictimCaseStatusActivo  = "ra"
+
+// ErrCasoConAlertaPendiente impide cerrar un caso mientras tenga una remisión de riesgo inminente sin atender.
+var ErrCasoConAlertaPendiente = errors.New("el caso no se puede cerrar: tiene una alerta inminente sin atender (remisión de riesgo inminente pendiente)")
+
+// seguimientoCierraCasoQID es la pregunta «¿Realiza cierre del caso?» del seguimiento clásico
+// (la misma que qCierraCaso dentro de processFollowUpSubmission).
+const seguimientoCierraCasoQID = "08950a38-3db3-4dc7-852c-3b06b4b1ed72"
+
+// AlertasPendientesDelCaso cuenta las alertas inminentes sin atender de un caso; main.go la inyecta.
+var AlertasPendientesDelCaso func(ctx context.Context, caseICode string) (int64, error)
+
+// validarCierreCaso rechaza el cierre si el caso tiene alertas inminentes sin atender.
+// Se llama antes de guardar nada, para que el rechazo no deje un seguimiento a medias.
+func validarCierreCaso(ctx context.Context, caseICode string) error {
+	if AlertasPendientesDelCaso == nil || caseICode == "" {
+		return nil
+	}
+	n, err := AlertasPendientesDelCaso(ctx, caseICode)
+	if err != nil {
+		return fmt.Errorf("validar alertas inminentes del caso [%s]: %w", caseICode, err)
+	}
+	if n > 0 {
+		return ErrCasoConAlertaPendiente
+	}
+	return nil
+}
 
 // CerrarCasoInput reúne todos los datos necesarios para registrar el cierre.
 type CerrarCasoInput struct {
@@ -64,6 +91,11 @@ func (s *casoCierreService) CerrarCaso(ctx context.Context, input CerrarCasoInpu
 	if vc.Status == VictimCaseStatusCerrado {
 		log.Printf("[CerrarCaso] caso %s ya está cerrado — se omite la operación", input.CaseICode)
 		return nil
+	}
+
+	// 1b. Un caso con alerta inminente sin atender no se cierra
+	if err := validarCierreCaso(ctx, input.CaseICode); err != nil {
+		return err
 	}
 
 	// 2. Actualizar status a "cd"
