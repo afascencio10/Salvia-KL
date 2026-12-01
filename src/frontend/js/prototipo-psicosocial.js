@@ -70,6 +70,18 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
             // La pregunta de seguimiento ya hace de "¿acudió a una entidad?".
             if (path === 'sg.nuevaEntidad') PSICO_BASE.methods.onSet.call(this, 'ident.conocimiento', value);
         },
+        // Atención inmediata: el formulario de la Primera atención se abre solo.
+        next: function () {
+            PSICO_BASE.methods.next.call(this);
+            if (this.done && this.ctx.momento === 'primer' && this.a.pc.programar === 'inmediata') {
+                this.done = false;
+                this.passed = {};
+                this.ctx.momento = 'primera';
+                this.currentSectionId = this.esOsignh() ? 'identidad' : 'primera';
+                this.popupText = 'Atención inmediata: se abrió la Primera atención.';
+                this.popup = true;
+            }
+        },
         addItem: function (id) {
             if (id === 'barr') this.a.barr.list.push(emptyBarreraEntidad());
             else PSICO_BASE.methods.addItem.call(this, id);
@@ -113,7 +125,7 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
                 b.push(this.field('pc.hora', 'input', 'Hora de la atención (HH:MM)', { required: true }));
             }
             if (this.a.pc.programar === 'inmediata') {
-                b.push(this.info('pc-inm', 'Con atención inmediata, la persona profesional sale de este formulario y crea la atención ella misma; no la genera el sistema.'));
+                b.push(this.info('pc-inm', 'Con atención inmediata, al guardar se abre sola la Primera atención.'));
             }
             b.push(this.field('poblacion', 'single', 'La atención psicosocial estará dirigida a', {
                 required: true,
@@ -149,12 +161,16 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
 
         sectionPrimeraAtencion: function () {
             var b = [];
+            b.push(this.info('pa-cons-txt', '[Texto completo del consentimiento informado, pendiente del equipo psicosocial. Se muestra aquí antes de preguntar.]'));
             b.push(this.field('pa.consentimiento', 'bool', '¿La persona da su consentimiento para la atención psicosocial?', { required: true }));
             if (this.a.pa.consentimiento === 'no') {
                 b.push(this.info('pa-nc', 'Sin consentimiento no se continúa la atención.'));
                 return { id: 'primera', title: 'Primera atención', desc: 'Consentimiento, contenido, compromisos y remisiones', blocks: b };
             }
-            b.push(this.field('pa.apoyo', 'bool', 'Confirmación de la persona de apoyo', { required: true }));
+            b.push(this.field('pa.apoyoHay', 'bool', '¿Participa una persona de apoyo en la atención?', { required: true }));
+            if (this.a.pa.apoyoHay === 'si') {
+                b.push(this.field('pa.apoyo', 'bool', 'Confirmación de la persona de apoyo', { required: true }));
+            }
             b.push(this.field('pa.encuesta', 'bool', '¿Da su consentimiento para ser contactada después para la encuesta de satisfacción?', { required: true }));
             b.push(this.field('pa.suicida', 'bool', 'Ingresa por conducta suicida asociada a VBG o VpP', { required: true }));
             if (this.a.pa.suicida === 'si') {
