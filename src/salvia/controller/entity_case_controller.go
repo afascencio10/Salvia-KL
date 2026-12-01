@@ -197,7 +197,9 @@ func (c *EntityCaseController) Create(ctx *gin.Context) {
 		Radicado       *string  `json:"radicado"`
 		CreatedByID    string   `json:"createdById" binding:"required"`
 		ObligationIds  []string `json:"obligationIds"`
-		Otra           *struct {
+		// Acciones escritas a mano (la «Otra» del seguimiento): no están en el catálogo.
+		CustomObligations []string `json:"customObligations"`
+		Otra              *struct {
 			Sector       string `json:"sector"`
 			Nombre       string `json:"nombre"`
 			Departamento string `json:"departamento"`
@@ -240,13 +242,14 @@ func (c *EntityCaseController) Create(ctx *gin.Context) {
 	}
 
 	ec, err := c.svc.Create(ctx.Request.Context(), service.CreateEntityCaseInput{
-		CaseID:         caseID,
-		EntityBranchID: branchID,
-		Objetivo:       body.Objetivo,
-		Solicitud:      body.Solicitud,
-		Radicado:       body.Radicado,
-		CreatedByID:    body.CreatedByID,
-		ObligationIds:  body.ObligationIds,
+		CaseID:            caseID,
+		EntityBranchID:    branchID,
+		Objetivo:          body.Objetivo,
+		Solicitud:         body.Solicitud,
+		Radicado:          body.Radicado,
+		CreatedByID:       body.CreatedByID,
+		ObligationIds:     body.ObligationIds,
+		CustomObligations: body.CustomObligations,
 	})
 	if err != nil {
 		if errors.Is(err, service.ErrEntityCaseDuplicate) {

@@ -91,7 +91,9 @@ app.component('case-entities', {
             cargandoEntidades: false,
             guardando: false,
             errores: {},
-            form: { departamento: '', ciudad: '', municipio: '', sector: '', entidadId: '', otraNombre: '', objetivo: '', solicitud: '', radicado: '', obligaciones: [] },
+            otraAccionAbierta: false,
+            otraAccionTexto: '',
+            form: { departamento: '', ciudad: '', municipio: '', sector: '', entidadId: '', otraNombre: '', objetivo: '', solicitud: '', radicado: '', obligaciones: [], otrasAcciones: [] },
 
             // Checklist de tareas de la entidad seleccionada
             tareasEntidad: [],           // catálogo de tareas de la entidad elegida [{value, label}]
@@ -160,7 +162,9 @@ app.component('case-entities', {
 
         // ── Modal: agregar entidad ──────────────────────────────────────────────
         abrirModalAgregar: function() {
-            this.form = { departamento: '', ciudad: '', municipio: '', sector: '', entidadId: '', otraNombre: '', objetivo: '', solicitud: '', radicado: '', obligaciones: [] };
+            this.form = { departamento: '', ciudad: '', municipio: '', sector: '', entidadId: '', otraNombre: '', objetivo: '', solicitud: '', radicado: '', obligaciones: [], otrasAcciones: [] };
+            this.otraAccionAbierta = false;
+            this.otraAccionTexto = '';
             this.ciudades = [];
             this.municipios = [];
             this.entidadesDisponibles = [];
@@ -293,6 +297,7 @@ app.component('case-entities', {
                 radicado: self.form.radicado.trim() || null,
                 createdById: self.userId,
                 obligationIds: self.esOtra ? [] : self.form.obligaciones,
+                customObligations: self.form.otrasAcciones,
             };
             if (self.esOtra) cuerpo.otra = self.otraParaGuardar();
             else cuerpo.entityBranchId = Number(self.form.entidadId);
@@ -358,6 +363,15 @@ app.component('case-entities', {
                 this.form.obligaciones.push(value);
             }
         },
+
+        // Acción institucional que no está en el catálogo de la entidad (la «Otra» del formulario de seguimiento).
+        agregarOtraAccion: function() {
+            var t = this.otraAccionTexto.trim();
+            if (!t) return;
+            if (this.form.otrasAcciones.indexOf(t) === -1) this.form.otrasAcciones.push(t);
+            this.otraAccionTexto = '';
+        },
+        quitarOtraAccion: function(i) { this.form.otrasAcciones.splice(i, 1); },
 
         obligacionSeleccionada: function(value) {
             return this.form.obligaciones.indexOf(value) > -1;
@@ -515,9 +529,10 @@ app.component('case-entities', {
                         </div>
 
                         <!-- Checklist de tareas de la entidad (solo tras elegir una sede del catálogo) -->
-                        <div class="ce-field" v-if="form.entidadId && !esOtra">
+                        <div class="ce-field" v-if="form.entidadId">
                             <label>Acciones institucionales</label>
-                            <div v-if="cargandoTareas" class="ce-hint">Cargando tareas...</div>
+                            <div v-if="esOtra" class="ce-hint">Esta entidad no tiene catálogo: escriba las acciones que necesita.</div>
+                            <div v-else-if="cargandoTareas" class="ce-hint">Cargando tareas...</div>
                             <div v-else-if="tareasEntidad.length === 0" class="ce-hint">
                                 Esta entidad no tiene tareas configuradas en el catálogo.
                             </div>
@@ -533,6 +548,21 @@ app.component('case-entities', {
                                     <span v-if="obligacionSeleccionada(t.value)">✓ </span>\${ t.label }
                                 </button>
                             </div>
+                            <div v-if="form.otrasAcciones.length" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+                                <span v-for="(a, i) in form.otrasAcciones" :key="a"
+                                    style="display:inline-flex;align-items:center;gap:8px;border:1px solid #5106A7;background:#5106A7;color:#fff;border-radius:20px;padding:7px 12px 7px 16px;font-size:.8rem;font-weight:600">
+                                    \${ a }
+                                    <button type="button" @click="quitarOtraAccion(i)" :aria-label="'Quitar ' + a" style="border:0;background:transparent;color:#fff;font-size:1rem;line-height:1;cursor:pointer;padding:0">×</button>
+                                </span>
+                            </div>
+                            <div v-if="otraAccionAbierta" style="display:flex;gap:8px;margin-top:8px">
+                                <input type="text" v-model="otraAccionTexto" maxlength="300" placeholder="Escriba la otra acción institucional" @keyup.enter="agregarOtraAccion" style="flex:1" />
+                                <button type="button" class="ce-btn-guardar" :disabled="!otraAccionTexto.trim()" @click="agregarOtraAccion">Agregar</button>
+                            </div>
+                            <button v-else type="button" @click="otraAccionAbierta = true"
+                                style="margin-top:8px;border:1px dashed #c4b5fd;background:#fff;color:#5106A7;border-radius:20px;padding:7px 16px;font-size:.8rem;font-weight:600;cursor:pointer">
+                                + Otra acción
+                            </button>
                         </div>
 
                         <div class="ce-field">

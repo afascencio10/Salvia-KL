@@ -29,6 +29,8 @@ type CreateEntityCaseInput struct {
 	// checklist del formulario. Se registran como entity_case_obligation en
 	// estado "pendiente" al crear la entidad.
 	ObligationIds []string
+	// CustomObligations — acciones escritas a mano («Otra»): se guardan con custom_label.
+	CustomObligations []string
 }
 
 // EntityCaseListFilter filtros del listado Casos Entidad (por sede de sesión).
@@ -223,9 +225,39 @@ func (s *entityCaseService) Create(ctx context.Context, input CreateEntityCaseIn
 				log.Printf("[EntityCaseService.Create] WARN: no se pudo crear entity_case_obligation %s para entity_case %s: %v", obligID, ec.ID, err)
 			}
 		}
+		for _, label := range cleanCustomObligations(input.CustomObligations) {
+			l := label
+			eco := &models.EntityCaseObligation{
+				EntityCaseID: ec.ID,
+				Status:       models.EntityCaseObligationStatusPendiente,
+				CreatedByID:  input.CreatedByID,
+				CustomLabel:  &l,
+			}
+			if err := s.obligationRepo.Create(ctx, eco); err != nil {
+				log.Printf("[EntityCaseService.Create] WARN: no se pudo crear la acción «%s» para entity_case %s: %v", l, ec.ID, err)
+			}
+		}
 	}
 
 	return ec, nil
+}
+
+// cleanCustomObligations recorta, descarta vacías y repetidas y limita el largo de cada acción.
+func cleanCustomObligations(in []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, raw := range in {
+		t := strings.TrimSpace(raw)
+		if r := []rune(t); len(r) > 300 {
+			t = string(r[:300])
+		}
+		if t == "" || seen[strings.ToLower(t)] {
+			continue
+		}
+		seen[strings.ToLower(t)] = true
+		out = append(out, t)
+	}
+	return out
 }
 
 func (s *entityCaseService) ListByEntity(ctx context.Context, filter EntityCaseListFilter) (*EntityCaseListResult, error) {
