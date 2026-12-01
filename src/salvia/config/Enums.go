@@ -70,6 +70,7 @@ var HTML_Templates map[string]string = map[string]string{
 	"hacer_seguimiento_v4":         "hacer_seguimiento_v4.html",
 	"prototipo_seguimiento_v4":     "prototipo_seguimiento_v4.html",
 	"prototipo_psicosocial":        "prototipo_psicosocial.html",
+	"prototipo_alerta_inminente":   "prototipo_alerta_inminente.html",
 	"get_follow_up_detail":         "get_follow_up_detail.html",
 	"get_case_detail_sv":           "get_case_detail_sv.html",
 	"get_feminicide_risks":         "get_feminicide_risks.html",

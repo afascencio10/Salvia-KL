@@ -1,0 +1,9 @@
+{{ template "standard_scripts.html" .}}
+
+<div class="container mt-4" id="proto-app"></div>
+
+<script src="/static/js/prototipo-alerta-inminente.js"></script>
+<script>
+    document.getElementById('app').style.display = 'block';
+    Vue.createApp(PrototipoAlertaApp).mount('#proto-app');
+</script>
