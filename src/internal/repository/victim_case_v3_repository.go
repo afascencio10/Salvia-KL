@@ -867,6 +867,10 @@ func (r *victimCaseV3Repository) SaveTamizajeBranch(ctx context.Context, icode s
 			updates["victim_case_form2_tzv3_risk_level"] = riskLevelID
 		}
 		updates["victim_case_form2_tzv3_risk_score"] = riskScore
+		// El detalle del caso, las listas y los reportes leen el nivel 1-4 de victim_case_form2_risk_level.
+		if n, ok := nivelRiesgoLegacyV3[riskLevelCode]; ok {
+			updates["victim_case_form2_risk_level"] = n
+		}
 		updates["victim_case_form2_update_date"] = time.Now()
 
 		// REG-34: Tamizaje por etapas. Con las cinco iniciales en «No» la pantalla solo manda esas cinco: el resto
@@ -898,6 +902,10 @@ func (r *victimCaseV3Repository) SaveTamizajeBranch(ctx context.Context, icode s
 		return nil
 	})
 }
+
+// nivelRiesgoLegacyV3 traduce el nivel del Tamizaje V3 a la escala 1-4 del resto del sistema
+// (1 Bajo, 2 Medio/Moderado, 3 Alto, 4 Extremo).
+var nivelRiesgoLegacyV3 = map[string]int{"ba": 1, "mo": 2, "al": 3, "ex": 4} //nolint:gochecknoglobals
 
 func (r *victimCaseV3Repository) GetTamizajeResult(ctx context.Context, icode string) (string, string, int, error) {
 	row := struct {

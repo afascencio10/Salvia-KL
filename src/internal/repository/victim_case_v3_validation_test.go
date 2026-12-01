@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 )
 
 // REG-11 — validadores puros de lo que la persona escribe en Registro V3.
@@ -24,6 +25,8 @@ func TestNormalizeDateV3(t *testing.T) {
 		{"30/10/2026", "", true},
 		{"", "", true},
 		{"275760-09-13", "", true}, // el máximo de <input type=date> no cabe en un DATE de Postgres
+		{hoyBogotaV3(), hoyBogotaV3(), false},
+		{time.Now().In(zonaBogotaV3).AddDate(0, 0, 2).Format("2006-01-02"), "", true}, // fecha futura
 	}
 	for _, c := range cases {
 		got, err := normalizeDateV3("HV_2", c.in)

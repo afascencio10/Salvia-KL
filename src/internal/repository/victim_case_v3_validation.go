@@ -68,8 +68,21 @@ func normalizeDateV3(key, raw string) (string, error) {
 	if err != nil {
 		return "", invalidAnswerV3(key, "escribe una fecha válida con el formato año-mes-día (por ejemplo 2026-10-30)")
 	}
+	// Las fechas de Registro V3 (nacimiento, inicio en ASP, fecha del hecho) son hechos pasados.
+	if day := t.Format("2006-01-02"); day > hoyBogotaV3() {
+		return "", invalidAnswerV3(key, "la fecha no puede ser posterior a hoy")
+	}
 	return t.Format("2006-01-02"), nil
 }
+
+var zonaBogotaV3 = func() *time.Location { //nolint:gochecknoglobals
+	if loc, err := time.LoadLocation("America/Bogota"); err == nil {
+		return loc
+	}
+	return time.FixedZone("COT", -5*60*60)
+}()
+
+func hoyBogotaV3() string { return time.Now().In(zonaBogotaV3).Format("2006-01-02") }
 
 // normalizeTimeV3 devuelve la hora como "HH:MM:SS". Acepta "HH:MM" y "HH:MM:SS" (24 horas).
 func normalizeTimeV3(key, raw string) (string, error) {

@@ -58,6 +58,9 @@ var RegistroV3App = Vue.createApp({
       resultadosBusqueda: [],
       buscando: false,
       errorBusqueda: '',
+      creandoRegistro: false,
+      // Borrador ya creado que no se pudo abrir: el siguiente clic lo reabre en vez de crear otro.
+      borradorSinAbrir: null,
 
       icode: null,
       resumenCaso: null,
@@ -153,6 +156,8 @@ var RegistroV3App = Vue.createApp({
   },
 
   watch: {
+    // Otro documento u otro teléfono es otra persona: no se reabre el borrador anterior.
+    buscar: { deep: true, handler: function () { this.borradorSinAbrir = null; } },
     // El formulario de entidad es de un solo tipo por módulo; al cambiar de pestaña se reinicia.
     moduloActivo: function (id) {
       if (id !== 'GS' && id !== 'RA') return;
@@ -238,6 +243,11 @@ var RegistroV3App = Vue.createApp({
   },
 
   methods: {
+    // Fecha de hoy (hora local) en "YYYY-MM-DD": tope de las fechas del formulario, que son hechos pasados.
+    hoyISO: function () {
+      var d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    },
     // depto/ciudad/municipio/sector son estado LOCAL del buscador -- nunca se
     // mandan al backend, solo resuelven EntityBranchID (ver
     // buscarEntidadesEntidad). El resto sí se manda, en PascalCase idéntico
@@ -324,7 +334,10 @@ var RegistroV3App = Vue.createApp({
 
     crearNuevoRegistro: function () {
       var self = this;
+      if (this.creandoRegistro) return;
       this.errorBusqueda = '';
+      if (this.borradorSinAbrir) { this.abrirCaso(this.borradorSinAbrir); return; }
+      this.creandoRegistro = true;
       fetch('/api/v1/victim-cases-v3/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -336,13 +349,14 @@ var RegistroV3App = Vue.createApp({
       })
         .then(function (r) { return self.leerRespuesta(r); })
         .then(function (res) {
-          if (res.ok && res.data.icode) { self.abrirCaso(res.data.icode); return; }
+          if (res.ok && res.data.icode) { self.borradorSinAbrir = res.data.icode; self.abrirCaso(res.data.icode); return; }
           // REG-11: antes, si el borrador no se creaba, no pasaba nada y la persona no sabía por qué.
           self.errorBusqueda = 'No se pudo crear el registro. Intenta de nuevo; si el problema continúa, avisa a soporte.';
         })
         .catch(function () {
           self.errorBusqueda = 'No se pudo crear el registro: no hay conexión con el servidor. Intenta de nuevo.';
-        });
+        })
+        .finally(function () { self.creandoRegistro = false; });
     },
 
     // WP-1 T7 (E19): abre el registro creado desde un reporte (?caso=<icode>), directo en el
@@ -366,6 +380,7 @@ var RegistroV3App = Vue.createApp({
             return;
           }
           var data = res.data;
+          self.borradorSinAbrir = null;
           self.icode = icode;
           self.errorGuardado = '';
           self.resumenCaso = data.summary || null;
