@@ -44,9 +44,7 @@
                 cityOptions: [],
                 estadoOptions: [],
 
-                checklists: {},
-
-                // El modal se prellena con la respuesta que ya exista, así que
+                // El panel lateral se prellena con la respuesta que ya exista, así que
                 // "Editar respuesta" no obliga a volver a escribir todo.
                 modal: { visible: false, item: null, radicado: '', ampliacion: '', estado: '' },
                 isSaving: false,
@@ -105,25 +103,23 @@
                 return value || '';
             },
 
-            // El checklist viene indexado por caso y no repetido en cada fila, porque
-            // varias acciones del mismo caso lo comparten. Se devuelve un objeto vacío
-            // por defecto para que la plantilla no tenga que comprobar nulos.
-            checklistDe: function (item) {
-                var checklist = item && this.checklists[item.entityCaseId];
-                if (!checklist) return { total: 0, completadas: 0, items: [] };
-                return {
-                    total: checklist.total || 0,
-                    completadas: checklist.completadas || 0,
-                    items: Array.isArray(checklist.items) ? checklist.items : []
-                };
+            // Días desde que el agente hizo la solicitud: es lo que ordena la urgencia.
+            diasEspera: function (item) {
+                var t = item && item.requestedAt ? new Date(item.requestedAt).getTime() : NaN;
+                if (isNaN(t)) return 0;
+                return Math.max(0, Math.floor((Date.now() - t) / 86400000));
             },
 
-            // Porcentaje para la barra de avance de la tarjeta. Se calcula acá y no
-            // en la plantilla para no dejar aritmética suelta en el HTML.
-            progresoDe: function (item) {
-                var checklist = this.checklistDe(item);
-                if (!checklist.total) return 0;
-                return Math.round((checklist.completadas / checklist.total) * 100);
+            esperaLabel: function (item) {
+                var d = this.diasEspera(item);
+                if (!item || !item.requestedAt) return 'Sin fecha';
+                return d === 0 ? 'Hoy' : (d === 1 ? '1 día' : d + ' días');
+            },
+
+            esFilaActiva: function (item) {
+                var m = this.modal;
+                return !!(m.visible && m.item && m.item.entityCaseId === item.entityCaseId &&
+                    m.item.entityObligationId === item.entityObligationId);
             },
 
             verDetalle: function (item) {
@@ -159,7 +155,6 @@
                 this.currentPage = 0;
                 this.items = [];
                 this.totalItems = 0;
-                this.checklists = {};
                 this.cerrarModal();
                 this.loadAcciones();
             },
@@ -210,7 +205,6 @@
                         self.counts = data.counts || { pendientes: 0, completadas: 0 };
                         self.cityOptions = Array.isArray(data.cityOptions) ? data.cityOptions : [];
                         self.estadoOptions = Array.isArray(data.estadoOptions) ? data.estadoOptions : [];
-                        self.checklists = data.checklists || {};
                         self.isLoading = false;
 
                         // Al completar la última acción de una página, esa página deja de
@@ -272,18 +266,6 @@
                     ampliacion: item.ampliacion || '',
                     estado: item.estado || ''
                 };
-            },
-
-            // Marcar desde el checklist abre el mismo modal que "Completar", con los
-            // datos de la acción elegida y el caso de la tarjeta.
-            marcarAccion: function (item, accion) {
-                this.abrirModalCompletar({
-                    entityCaseId: item.entityCaseId,
-                    entityObligationId: accion.entityObligationId,
-                    label: accion.label,
-                    caseId: item.caseId,
-                    victimFullName: item.victimFullName
-                });
             },
 
             cerrarModal: function () {
