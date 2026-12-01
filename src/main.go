@@ -218,6 +218,12 @@ func main() {
 		log.Printf("[INFO] pregunta de riesgo inminente agregada al seguimiento V.4")
 	}
 
+	if aplicado, err := seed.EnsureSeguimientoV4ConfirmarBajo(gormDB); err != nil {
+		log.Printf("[WARN] confirmación de riesgo bajo del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] confirmación de riesgo bajo agregada al seguimiento V.4")
+	}
+
 	if creadas, err := seed.EnsureEntidadesGenericas(gormDB); err != nil {
 		log.Printf("[WARN] entidades genéricas por sector: %v", err)
 	} else if creadas > 0 {

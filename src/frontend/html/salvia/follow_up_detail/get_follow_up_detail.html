@@ -435,6 +435,7 @@
                         this.formState.hasMedidas = data.hasEmergencyMeasures ? 'true' : '';
                         window.SeguimientoV4.attachCase(this.formState, data.activeBarriers || []);
                     }
+                    this.victimInfo = data.victimInfo || null;
                     this.submissionId   = data.followUp.form_submission_id || null;
 
                     // canEdit: false permanente si el form no es el vivo por defecto
@@ -462,9 +463,6 @@
                         this.canEdit = false;
                         this.noEditReason = 'Tu rol solo tiene acceso de lectura a los seguimientos.';
                     }
-
-                    // Card víctima — viene directo del backend con todos los campos
-                    this.victimInfo = data.victimInfo || null;
 
                 } catch (error) {
                     console.error("Error al obtener detalle CSR:", error);

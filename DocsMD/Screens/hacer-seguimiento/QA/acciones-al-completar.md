@@ -201,7 +201,8 @@ El mismo nombre, sector y territorio devuelve la sede que ya está. Seguimiento 
 | Pregunta y respuesta | Qué crea o actualiza |
 |---|---|
 | ¿Se registraron nuevos hechos de violencia desde el último seguimiento? = Sí | Timeline «Hechos del caso», con el texto y la fecha |
-| Respondiente, factores protectores, factores de riesgo, descripción de la situación | Solo `answer`. Los extremos no crean registro aquí: entran en la reasignación del plan |
+| Respondiente, factores protectores, factores de riesgo, descripción de la situación | Solo `answer`. Protectores y extremos se vuelven a contar en la reasignación del plan |
+| Aviso y «¿Confirmar reasignación del caso a riesgo bajo?» | Solo `answer`. Se ven con el caso en nivel 3 o más, 3 o más protectores distintos de `ninguna` y ningún extremo. El efecto está en la reasignación del plan |
 
 ### Seguimiento a medidas de emergencia
 
@@ -239,7 +240,7 @@ Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, de
 | Pregunta y respuesta | Qué crea |
 |---|---|
 | ¿Ha puesto en conocimiento? = No | Esta sección no crea entidades, obligaciones, canales ni barreras, aunque hubiera filas guardadas antes |
-| ¿Ha puesto en conocimiento? = Sí y eligió una sede real | `entity_case`. Si la sede ya está, reutiliza ese registro. Objetivo = «Otra información asociada a la Ruta». Radicado si lo escribió |
+| ¿Ha puesto en conocimiento? = Sí y eligió una sede real | `entity_case`. Si la sede ya está, reutiliza ese registro. Objetivo = «Otra información asociada a la Ruta». Radicado si lo escribió. Una alcaldía elegida en el sector Otra es una sede real |
 | ¿Ha puesto en conocimiento? = Sí y eligió «Otra» | La sede de [Entidad que no está registrada](#entidad-que-no-está-registrada), y con ella el mismo `entity_case`, las obligaciones y los canales |
 | Acciones completadas | `entity_case_obligation` completada. Si el valor es `otra`, `entity_obligation_id` queda nulo y `custom_label` es el texto de «Cuál acción completada» |
 | Acciones pendientes | Igual, en pendiente, con el texto de «Cuál acción pendiente». Si acuerdo, debida diligencia y Mi Salvia están los tres en sí, las pendientes van al checklist de la tarea y ese checklist usa el texto escrito. Esas filas se crean al confirmar la remisión aprobada por notificaciones |
@@ -262,16 +263,20 @@ Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, de
 | Equipos incluye `estabilizacion` y hay al menos un criterio | `economic_stabilization` tipo `derivacion`, estado `ACTIVE` |
 | Elementos psicosociales, acciones realizadas, ajustes al plan | Solo `answer` |
 
-Reasignación, al final de esta sección. Un extremo en un caso de nivel 1 o 2 gana sobre el desplegable.
+Reasignación, al final de esta sección. Un extremo en un caso de nivel 1 o 2 gana sobre el desplegable y sobre la confirmación de riesgo bajo. `ninguna` no cuenta como extremo ni como protector. El servidor vuelve a contar al completar: un Sí guardado no baja el caso si después cambiaron los factores.
+
+Nivel 3 o 4 borra los seguimientos `PENDIENTE` y crea un calendario nuevo del equipo Riesgo alto. Nivel 2 deja esas fechas y pasa esos seguimientos a un agente de Riesgo bajo. En los dos casos actualiza el equipo y el agente del caso y deja el evento «Reasignación de Caso».
 
 | Situación | Destino |
 |---|---|
-| Nivel actual 1 o 2 y al menos un extremo distinto de `ninguna` | Nivel 4, calendario, equipo «Riesgo alto», timeline «Reasignación de Caso» |
-| Desplegable «Seguimiento de Riesgo» y el nivel actual es 1 o 2 | Nivel 3, calendario, equipo «Riesgo alto» |
+| Nivel actual 1 o 2 y al menos un extremo distinto de `ninguna` | Nivel 4, calendario nuevo, equipo «Riesgo alto» |
+| Desplegable «Seguimiento de Riesgo» y el nivel actual es 1 o 2 | Nivel 3, calendario nuevo, equipo «Riesgo alto» |
 | Desplegable «Seguimiento de Riesgo» y el nivel ya es 3 o más | No mueve el caso |
-| Desplegable «Seguimiento General» y el nivel actual es 3 o más | Nivel 2, calendario, equipo «Riesgo bajo» |
+| Desplegable «Seguimiento General» y el nivel actual es 3 o más | Nivel 2 y equipo «Riesgo bajo», aunque haya extremos o no haya confirmación |
 | Desplegable «Seguimiento General» y el nivel ya es 1 o 2 | No mueve el caso |
-| «Abordaje Integral del Feminicidio» o «Ninguno» | No mueve el caso |
+| Confirmación de riesgo bajo = Sí, nivel 3 o más, 3 o más protectores y ningún extremo | Nivel 2 y equipo «Riesgo bajo» |
+| Confirmación = Sí con menos de 3 protectores, con un extremo, o con el caso ya en nivel 1 o 2 | No mueve el caso por esta vía |
+| «Abordaje Integral del Feminicidio» o «Ninguno», sin la confirmación anterior | No mueve el caso |
 
 ### Conclusión del ciclo de atención
 
@@ -292,7 +297,7 @@ Reasignación, al final de esta sección. Un extremo en un caso de nivel 1 o 2 g
 | Acuerdo y debida diligencia | El acuerdo no abre ni cierra la creación. La activación es un repeater propio, visible si debida diligencia = Sí | Canales solo si las dos son Sí, dentro de cada entidad |
 | Barrera nueva | Sección propia, si en valoración dijo que hay barreras | Tarjeta dentro de la entidad, si «¿nueva barrera?» = Sí |
 | Seguimiento de una barrera que ya existe | Sección propia, una fila por barrera activa del caso. La gestión no crea tareas | Dentro de la entidad, solo las barreras de esa sede. Solo `alerta` crea la tarea de comité |
-| Reasignar de equipo | La pregunta manual no reasigna. Mandan extremos, cantidad de riesgos o protectores, y la confirmación | Manda el extremo, y si no hay, el desplegable del plan |
+| Reasignar de equipo | La pregunta manual no reasigna. Mandan extremos, cantidad de riesgos o protectores, y la confirmación | Un extremo en nivel 1 o 2 sube a 4. «Seguimiento de Riesgo» en nivel 1 o 2 sube a 3. «Seguimiento General» en nivel 3 o más baja a 2. La confirmación de riesgo bajo también baja a 2 si hay 3 protectores y ningún extremo |
 | Salvia Dignidad | La opción existe y no crea remisión | No está en Equipos |
 | OSIGNH | No existe | Crea remisión psicosocial tipo `osignh` y tarea de validación |
 | Criterio de Hombres | Sin `criterio_hombres` no hay remisión | Marcar el equipo basta |

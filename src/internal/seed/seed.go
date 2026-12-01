@@ -43,6 +43,9 @@ var seguimientoRiesgoInminenteSQL string
 //go:embed seguimiento_v4_riesgo_inminente.sql
 var seguimientoV4RiesgoInminenteSQL string
 
+//go:embed seguimiento_v4_confirmar_bajo.sql
+var seguimientoV4ConfirmarBajoSQL string
+
 //go:embed seguimiento_v4_alcance.sql
 var seguimientoV4AlcanceSQL string
 
@@ -350,6 +353,35 @@ func EnsureSeguimientoV4RiesgoInminente(db *gorm.DB) (bool, error) {
 		return false, fmt.Errorf("verificando la pregunta de riesgo inminente del seguimiento V.4 tras agregarla: %w", err)
 	}
 	return activa > 0, nil
+}
+
+// EnsureSeguimientoV4ConfirmarBajo agrega el aviso y la confirmación de
+// reasignación a riesgo bajo, justo después de los factores extremos. El UUID
+// de la pregunta es el de q:risk.confirmarBajo. Si ya está activa, no mueve el
+// orden y solo asegura la visibilidad.
+func EnsureSeguimientoV4ConfirmarBajo(db *gorm.DB) (bool, error) {
+	const questionID = "0a3f89a7-93af-490f-a5bf-5d9d6d1adbcd"
+	var antes int64
+	err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		questionID,
+	).Scan(&antes).Error
+	if err != nil {
+		return false, fmt.Errorf("verificando la confirmación de riesgo bajo del seguimiento V.4: %w", err)
+	}
+
+	if err := db.Exec(seguimientoV4ConfirmarBajoSQL).Error; err != nil {
+		return false, fmt.Errorf("agregando la confirmación de riesgo bajo del seguimiento V.4: %w", err)
+	}
+
+	var despues int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		questionID,
+	).Scan(&despues).Error; err != nil {
+		return false, fmt.Errorf("verificando la confirmación de riesgo bajo del seguimiento V.4 tras agregarla: %w", err)
+	}
+	return antes == 0 && despues > 0, nil
 }
 
 // EnsureEntidadesGenericas crea una salvia.entity por sector del formulario

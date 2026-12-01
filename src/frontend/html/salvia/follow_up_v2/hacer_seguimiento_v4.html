@@ -204,8 +204,8 @@
                     await this.loadCurrentEntities();
                     this.formState.hasMedidas = data.hasEmergencyMeasures ? 'true' : '';
                     SeguimientoV4.attachCase(this.formState, data.activeBarriers || []);
-                    this.submissionId = fu.form_submission_id;
                     this.victimInfo = data.victimInfo;
+                    this.submissionId = fu.form_submission_id;
 
                     if (data.caseStatus === 'cd') {
                         this.canEdit = false;

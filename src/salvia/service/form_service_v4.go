@@ -184,25 +184,25 @@ func v4BothYes(answers map[string]string, acuerdoKey, debidaKey string) bool {
 // Un factor extremo con el caso en nivel 1 o 2 gana sobre el desplegable.
 // riesgo y general no mueven el caso si ya está en ese equipo.
 // feminicidio y ninguno no mueven el caso.
-func v4ReasignacionDestino(currentLevel int, extremosCSV, equipo string) v4Reasignacion {
-	if len(v4CountedValues(extremosCSV)) > 0 && currentLevel >= 1 && currentLevel <= 2 {
+// Confirmar riesgo bajo, con el caso en nivel 3 o más, 3 protectores y ningún
+// extremo, baja a nivel 2 aunque el desplegable no diga Seguimiento General.
+func v4ReasignacionDestino(currentLevel int, extremosCSV, protectoresCSV, equipo, confirmarBajo string) v4Reasignacion {
+	extremos := v4CountedValues(extremosCSV)
+	if len(extremos) > 0 && currentLevel >= 1 && currentLevel <= 2 {
 		return v4Reasignacion{apply: true, level: 4, team: "Riesgo alto"}
 	}
 	switch strings.TrimSpace(equipo) {
 	case "riesgo":
-		if currentLevel >= 3 {
-			return v4Reasignacion{}
-		}
-		if currentLevel >= 1 {
+		if currentLevel >= 1 && currentLevel < 3 {
 			return v4Reasignacion{apply: true, level: 3, team: "Riesgo alto"}
 		}
 	case "general":
-		if currentLevel >= 1 && currentLevel <= 2 {
-			return v4Reasignacion{}
-		}
 		if currentLevel >= 3 {
 			return v4Reasignacion{apply: true, level: 2, team: "Riesgo bajo"}
 		}
+	}
+	if strings.TrimSpace(confirmarBajo) == "true" && currentLevel >= 3 && len(extremos) == 0 && len(v4CountedValues(protectoresCSV)) >= 3 {
+		return v4Reasignacion{apply: true, level: 2, team: "Riesgo bajo"}
 	}
 	return v4Reasignacion{}
 }
@@ -240,7 +240,13 @@ func (s *formService) processFollowUpV4(ctx context.Context, fu *models.FollowUp
 		if err != nil {
 			v4Warn("no se pudo leer el nivel de riesgo del caso %s: %v", fu.CaseID, err)
 		} else {
-			dest = v4ReasignacionDestino(level, loaded.direct[v4Key("q:risk.extremos")], loaded.direct[v4Key("q:plan.equipoReasigna")])
+			dest = v4ReasignacionDestino(
+				level,
+				loaded.direct[v4Key("q:risk.extremos")],
+				loaded.direct[v4Key("q:risk.protectores")],
+				loaded.direct[v4Key("q:plan.equipoReasigna")],
+				loaded.direct[v4Key("q:risk.confirmarBajo")],
+			)
 		}
 	}
 

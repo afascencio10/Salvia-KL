@@ -90,7 +90,32 @@
         if (!fs.ident.barrera) fs.ident.barrera = [];
         if (!fs.seg.barrera) fs.seg.barrera = [];
         if (!fs.entidadesEnSeguimiento) fs.entidadesEnSeguimiento = [];
+        if (fs.canReassignLow == null) fs.canReassignLow = '';
         if (!vm._v4cache) vm._v4cache = {};
+    }
+
+    var Q_PROTECTORES = '44b5dfcf-6006-4bfc-8014-1a273167ca49';
+    var Q_EXTREMOS = '3886b772-0141-48d1-ae72-b0ec8e57f007';
+
+    function countedValues(csv) {
+        return String(csv || '').split(',').map(function (v) { return v.trim(); }).filter(function (v) {
+            return v && v !== 'ninguna' && v !== 'ninguno';
+        });
+    }
+
+    function directValue(payload, questionId) {
+        var direct = (payload && payload.answers && payload.answers.directAnswers) || [];
+        var found = direct.find(function (a) { return a.questionId === questionId; });
+        return found ? (found.value || '') : '';
+    }
+
+    // La confirmación de riesgo bajo solo aparece con el caso en nivel 3 o más,
+    // tres protectores o más y ningún factor extremo. «Ninguna» no cuenta.
+    function updateReasignacionBaja(vm, payload) {
+        var level = Number(vm.victimInfo && vm.victimInfo.riskLevel) || 0;
+        var protectores = countedValues(directValue(payload, Q_PROTECTORES));
+        var extremos = countedValues(directValue(payload, Q_EXTREMOS));
+        vm.formState.canReassignLow = (level >= 3 && extremos.length === 0 && protectores.length >= 3) ? 'true' : '';
     }
 
     function sedesDe(alcance, sector) {
@@ -338,6 +363,7 @@
         Object.keys(BARRERAS).forEach(function (groupId) {
             updateBarrier(vm, BARRERAS[groupId], entries.filter(function (e) { return e.repeaterGroupId === groupId; }));
         });
+        updateReasignacionBaja(vm, payload);
     }
 
     var Q_CANALES = {

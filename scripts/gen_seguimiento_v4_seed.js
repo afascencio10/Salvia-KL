@@ -199,6 +199,10 @@ when('risk.hechosFecha', 'risk.hechos', 'true');
 question(riesgo, { key: 'risk.protectores', type: 'multiple', label: 'Indique si estos factores protectores se presentan en el caso', required: true, options: ctx.PROTECTORES });
 question(riesgo, { key: 'risk.riesgos', type: 'multiple', label: 'Indique si estos factores de riesgo se presentan en el caso', required: true, options: ctx.RIESGOS });
 question(riesgo, { key: 'risk.extremos', type: 'multiple', label: 'Si identifica algún factor de riesgo extremo, remita al equipo de riesgo. Verifique si ya hay articulación interinstitucional y priorice la protección inmediata', required: true, options: ctx.EXTREMOS });
+question(riesgo, { key: 'risk.confirmarBajoAviso', type: 'info', label: 'El caso califica para reasignación al equipo de Riesgo Bajo. Confirma para continuar.' });
+whenState('risk.confirmarBajoAviso', 'QUESTION', 'canReassignLow', 'true');
+question(riesgo, { key: 'risk.confirmarBajo', type: 'boolean', label: '¿Confirmar reasignación del caso a riesgo bajo?', required: true });
+whenState('risk.confirmarBajo', 'QUESTION', 'canReassignLow', 'true');
 question(riesgo, { key: 'risk.descripcion', type: 'text', label: 'Describa la situación de riesgo actual y cómo los factores de riesgo y protectores influyen en que este se mantenga o modifique', required: true });
 
 const medidas = section('medidas', 'Seguimiento a medidas de emergencia', 'Solo cuando el caso ya tiene medidas de emergencia, en cualquier estado');

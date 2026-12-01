@@ -7,7 +7,19 @@ Cada hoja visible es un módulo del formulario nuevo. La hoja `Final` está ocul
 
 Las columnas del Excel no siempre coinciden con el encabezado: en varias filas “Si”, el tipo y las opciones están corridos. Aquí se lee por el contenido de la fila, no por la letra de la columna.
 
-La lectura del Excel queda debajo. Donde choque con el formulario sembrado, manda la nota del 23 de octubre: esa versión ya está en la base. Donde la nota no hable, manda la tercera revisión, luego la segunda y, si tampoco, la primera.
+La lectura del Excel queda debajo. Donde choque con el formulario sembrado, manda la nota del 23 de octubre: esa versión ya está en la base. Donde la nota no hable, manda la tercera revisión, luego la segunda y, si tampoco, la primera. Los ajustes de diciembre de 2026 están en el formulario que se usa hoy.
+
+---
+
+## Ajustes de diciembre de 2026
+
+**Un seguimiento nuevo abre este formulario.** Desde el detalle del caso y desde Mis seguimientos, Iniciar abre `/salvia/hacer-seguimiento-v4/:id`. Si el seguimiento ya tiene un envío del formulario vigente, sigue en `/salvia/hacer-seguimiento/:id`.
+
+**Confirmación de riesgo bajo.** En Valoración del riesgo, después de los factores extremos, aparecen el aviso «El caso califica para reasignación al equipo de Riesgo Bajo. Confirma para continuar.» y la pregunta «¿Confirmar reasignación del caso a riesgo bajo?». Solo se ven si el caso está en nivel 3 o más, hay 3 o más protectores distintos de Ninguna y ningún factor extremo. Contestar Sí baja el caso a nivel 2 y al equipo Riesgo bajo. El efecto al completar está en [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md#seguimiento-al-plan-de-acción). «Seguimiento General» en el plan sigue bajando el caso aunque esa pregunta no aparezca.
+
+**Sector Otra.** En Identificación de entidades, si el sector es Otra, Entidad lista las alcaldías del municipio junto con las sedes ya escritas de la entidad genérica Otra, y al final la opción Otra. Elegir una alcaldía es una sede del catálogo. Elegir Otra y escribir el nombre sigue creando o reutilizando la sede genérica del sector.
+
+---
 
 ---
 
@@ -40,7 +52,7 @@ El formulario nuevo es otro registro.
 | Id | `c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f` |
 | Nombre | Seguimiento V.4 |
 | Seed | `src/internal/seed/seguimiento_v4_form.sql`, generado por `scripts/gen_seguimiento_v4_seed.js` |
-| Arranque | `seed.EnsureSeguimientoV4Form` lo crea si falta. Si la descripción no es la de esta versión, reemplaza la definición. Si ya coincide, no lo reescribe. Si el formulario tiene envíos, el reemplazo aborta. `seed.EnsureSeguimientoV4Medidas` agrega la sección de medidas cuando el formulario ya existe y la sección todavía no está, sin borrar envíos. `seed.EnsureSeguimientoV4RiesgoInminente` agrega la pregunta de riesgo inminente si falta |
+| Arranque | `seed.EnsureSeguimientoV4Form` lo crea si falta. Si la descripción no es la de esta versión, reemplaza la definición. Si ya coincide, no lo reescribe. Si el formulario tiene envíos, el reemplazo aborta. `seed.EnsureSeguimientoV4Medidas` agrega la sección de medidas cuando el formulario ya existe y la sección todavía no está, sin borrar envíos. `seed.EnsureSeguimientoV4RiesgoInminente` agrega la pregunta de riesgo inminente si falta. `seed.EnsureSeguimientoV4ConfirmarBajo` agrega el aviso y la confirmación de riesgo bajo si faltan, sin mover una pregunta que ya está activa |
 
 Al completar todas las secciones visibles, `OnEndFormSubmission` llama a `completeFollowUpV4`. Qué pregunta crea qué registro está en [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md). Guardar una sección intermedia solo persiste respuestas.
 
@@ -246,7 +258,9 @@ Hoja: `1. Analisis del riesgo`. Sección: Valoración del riesgo. Siempre visibl
 | Fecha en la que se presentaron los hechos | Fecha | Sí | Solo si la anterior es Sí | Campo de fecha |
 | Indique si estos factores protectores se presentan en el caso | Múltiple | Sí | Siempre | Ver lista. La propia celda de tipo trae la regla: con 3 factores protectores y ningún riesgo extremo, considerar remisión a seguimiento general; con 4 factores de riesgo, considerar remisión a riesgo |
 | Indique si estos factores de riesgo se presentan en el caso | Múltiple | Sí | Siempre | Ver lista |
-| Si identifica algún factor de riesgo extremo, remita al equipo de riesgo. Verifique si ya hay articulación interinstitucional y priorice la protección inmediata | Múltiple | Sí | Siempre | Ver lista |
+| Si identifica algún factor de riesgo extremo, remita al equipo de riesgo. Verifique si ya hay articulación interinstitucional y priorice la protección inmediata | Múltiple | Sí | Siempre | Ver lista. En el formulario sembrado, Ninguna es una opción y no cuenta como extremo |
+| El caso califica para reasignación al equipo de Riesgo Bajo. Confirma para continuar. | Info | No | `formState.canReassignLow` = `true` | Aviso del formulario sembrado, después de los extremos. Nivel 3 o más, 3 o más protectores distintos de Ninguna y ningún extremo |
+| ¿Confirmar reasignación del caso a riesgo bajo? | Única Sí / No | Sí | La misma condición del aviso | Si es Sí y al completar siguen esas condiciones, el caso baja a nivel 2. Ver [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md#seguimiento-al-plan-de-acción) |
 | ¿Desde la atención anterior se han identificado barreras institucionales que hayan contribuido a mantener o incrementar el riesgo? | Única | No | Siempre | Sí / No. Recordatorio si es Sí: “Registre estas en el módulo de barreras” |
 | Describa la situación de riesgo actual y cómo los factores de riesgo y protectores influyen en que este se mantenga o modifique | Abierta | Sí | Siempre | Campo de texto |
 
@@ -335,7 +349,7 @@ Hoja: `2. Identificación de entidades`. Obligatorio según la hoja Orden. Es el
 | Departamento | Única | Sí | | |
 | Municipio | Única | Sí | | |
 | Ciudad | Única | Sí | | |
-| Entidad | Única | Sí | | Las del mapeo, más Otra |
+| Entidad | Única | Sí | | Las del mapeo del sector, más Otra. Si el sector es Otra, también las alcaldías del municipio y las sedes ya escritas de la entidad genérica Otra |
 | Otra ¿Cuál? | Texto | | Solo si en Entidad marcó Otra | |
 | Número de radicado (NUNC, medida de protección). Escriba tipo y número. Ejemplo: NUNC 2026120956789 | Texto | Sí | | |
 | Fecha en la que reportó a la entidad | Fecha | Sí | | |
@@ -346,7 +360,7 @@ Hoja: `2. Identificación de entidades`. Obligatorio según la hoja Orden. Es el
 
 En el formulario sembrado, la pregunta Ciudad de esta sección se llama Vereda o zona y sigue guardando el centro poblado DIVIPOLA.
 
-Al completar, si Entidad es «Otra», el nombre escrito no busca una sede del catálogo. Crea o reutiliza una sede de la entidad genérica de ese sector y con ella asocia la entidad al caso. El detalle, el territorio y lo que no crea está en [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md#entidad-que-no-está-registrada).
+Si el sector es Otra, Entidad muestra las alcaldías del municipio y las sedes de la entidad genérica Otra. Una alcaldía es una sede del catálogo. Al completar, si Entidad es «Otra», el nombre escrito no busca una sede del catálogo. Crea o reutiliza una sede de la entidad genérica de ese sector y con ella asocia la entidad al caso. El detalle, el territorio y lo que no crea está en [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md#entidad-que-no-está-registrada).
 
 ---
 

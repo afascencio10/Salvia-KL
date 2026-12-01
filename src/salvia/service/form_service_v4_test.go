@@ -20,25 +20,31 @@ func TestSeguimientoV4ID(t *testing.T) {
 
 func TestV4ReasignacionDestino(t *testing.T) {
 	cases := []struct {
-		name     string
-		level    int
-		extremos string
-		equipo   string
-		want     v4Reasignacion
+		name        string
+		level       int
+		extremos    string
+		protectores string
+		equipo      string
+		confirmar   string
+		want        v4Reasignacion
 	}{
-		{"extremo gana al equipo general", 1, "amenazas", "general", v4Reasignacion{apply: true, level: 4, team: "Riesgo alto"}},
-		{"extremo en nivel 2", 2, "ninguna,armas", "ninguno", v4Reasignacion{apply: true, level: 4, team: "Riesgo alto"}},
-		{"solo ninguna no es extremo", 1, "ninguna", "ninguno", v4Reasignacion{}},
-		{"feminicidio no mueve", 1, "", "feminicidio", v4Reasignacion{}},
-		{"riesgo sube a alto", 1, "", "riesgo", v4Reasignacion{apply: true, level: 3, team: "Riesgo alto"}},
-		{"ya en alto no regenera", 4, "", "riesgo", v4Reasignacion{}},
-		{"general baja", 3, "", "general", v4Reasignacion{apply: true, level: 2, team: "Riesgo bajo"}},
-		{"ya en bajo no regenera", 2, "", "general", v4Reasignacion{}},
-		{"extremo no aplica si ya es alto", 3, "amenazas", "general", v4Reasignacion{apply: true, level: 2, team: "Riesgo bajo"}},
+		{"extremo gana al equipo general", 1, "amenazas", "a,b,c", "general", "true", v4Reasignacion{apply: true, level: 4, team: "Riesgo alto"}},
+		{"extremo en nivel 2", 2, "ninguna,armas", "", "ninguno", "", v4Reasignacion{apply: true, level: 4, team: "Riesgo alto"}},
+		{"solo ninguna no es extremo", 1, "ninguna", "", "ninguno", "", v4Reasignacion{}},
+		{"feminicidio no mueve", 1, "", "", "feminicidio", "", v4Reasignacion{}},
+		{"riesgo sube a alto", 1, "", "", "riesgo", "", v4Reasignacion{apply: true, level: 3, team: "Riesgo alto"}},
+		{"ya en alto no regenera", 4, "", "", "riesgo", "", v4Reasignacion{}},
+		{"general baja", 3, "", "", "general", "", v4Reasignacion{apply: true, level: 2, team: "Riesgo bajo"}},
+		{"ya en bajo no regenera", 2, "", "a,b,c", "general", "true", v4Reasignacion{}},
+		{"extremo no aplica si ya es alto", 3, "amenazas", "a,b,c", "general", "true", v4Reasignacion{apply: true, level: 2, team: "Riesgo bajo"}},
+		{"confirmación baja", 3, "ninguna", "a,b,c", "ninguno", "true", v4Reasignacion{apply: true, level: 2, team: "Riesgo bajo"}},
+		{"confirmación con menos de 3", 3, "", "a,ninguna", "ninguno", "true", v4Reasignacion{}},
+		{"confirmación con extremo", 3, "amenazas", "a,b,c", "ninguno", "true", v4Reasignacion{}},
+		{"ninguna no cuenta como protectora", 4, "", "ninguna,a,b", "feminicidio", "true", v4Reasignacion{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.want, v4ReasignacionDestino(tc.level, tc.extremos, tc.equipo))
+			assert.Equal(t, tc.want, v4ReasignacionDestino(tc.level, tc.extremos, tc.protectores, tc.equipo, tc.confirmar))
 		})
 	}
 }
