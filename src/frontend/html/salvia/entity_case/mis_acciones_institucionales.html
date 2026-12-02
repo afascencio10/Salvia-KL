@@ -107,83 +107,51 @@
             </div>
 
             <template v-else>
-                <section class="mai-grid">
-                    <article
+                <section class="mai-table" role="table" aria-label="Acciones institucionales">
+                    <div class="mai-row mai-row--head" role="row">
+                        <span role="columnheader">Persona</span>
+                        <span role="columnheader">Acción solicitada</span>
+                        <span role="columnheader">Riesgo</span>
+                        <span role="columnheader">${ status === 'pendiente' ? 'Espera' : 'Respuesta' }</span>
+                        <span role="columnheader"></span>
+                    </div>
+
+                    <div
                         v-for="item in items"
                         :key="item.entityCaseId + '|' + item.entityObligationId"
-                        class="mai-card"
+                        class="mai-row"
+                        :class="{ 'mai-row--active': esFilaActiva(item) }"
+                        role="row"
+                        @click="abrirModalCompletar(item)"
                     >
-                        <div class="mai-card-head">
-                            <p class="mai-card-name">${ item.victimFullName || 'Sin nombre' }</p>
+                        <div class="mai-cell" role="cell">
+                            <p class="mai-name">${ item.victimFullName || 'Sin nombre' }</p>
+                            <p class="mai-sub">${ item.document || 'Sin documento' } · ${ item.cityName || '—' }</p>
+                        </div>
+                        <div class="mai-cell" role="cell">
+                            <p class="mai-accion">${ item.label }</p>
+                            <p v-if="item.radicado" class="mai-sub">Radicado: ${ item.radicado }</p>
+                        </div>
+                        <div class="mai-cell" role="cell">
                             <span
                                 v-if="item.riskLevel"
                                 class="ce-badge ce-badge--risk"
                                 :class="'ce-badge--risk-' + riskClass(item.riskLevel)"
                             >${ item.riskLevel }</span>
                         </div>
-
-                        <div class="mai-card-meta">
-                            <span><i class="fas fa-folder" aria-hidden="true"></i>${ item.caseId }</span>
-                            <span><i class="fas fa-id-card" aria-hidden="true"></i>${ item.document || 'Sin documento' }</span>
-                            <span><i class="fas fa-map-marker-alt" aria-hidden="true"></i>${ item.cityName || '—' }</span>
+                        <div class="mai-cell" role="cell">
+                            <span v-if="item.estado" class="mai-estado">${ estadoLabel(item.estado) }</span>
+                            <span v-else class="mai-wait" :class="{ 'mai-wait--late': diasEspera(item) >= 3 }">${ esperaLabel(item) }</span>
                         </div>
-
-                        <div class="mai-card-body">
-                            <p class="mai-accion-title">${ item.label }</p>
-                            <p v-if="item.description" class="mai-accion-desc">${ item.description }</p>
-
-                            <!-- Lo que el agente pidió a la entidad en este caso -->
-                            <div v-if="item.objetivo || item.solicitud" class="mai-solicitud">
-                                <p v-if="item.objetivo"><b>Objetivo:</b> ${ item.objetivo }</p>
-                                <p v-if="item.solicitud"><b>Solicitud:</b> ${ item.solicitud }</p>
-                            </div>
-
-                            <template v-if="item.estado">
-                                <span class="mai-estado">${ estadoLabel(item.estado) }</span>
-                                <p v-if="item.radicado" class="mai-radicado">Radicado: ${ item.radicado }</p>
-                            </template>
-                        </div>
-
-                        <!-- El checklist es del caso, no de esta accion: varias acciones
-                             del mismo caso lo comparten, asi que va plegado y a la vista
-                             queda solo el avance. -->
-                        <details class="mai-rel">
-                            <summary>
-                                Relación con entidad
-                                <span class="mai-rel-count">
-                                    ${ checklistDe(item).completadas } de ${ checklistDe(item).total }
-                                </span>
-                            </summary>
-
-                            <ul v-if="checklistDe(item).items.length > 0" class="mai-checklist-list">
-                                <li
-                                    v-for="accion in checklistDe(item).items"
-                                    :key="accion.entityObligationId"
-                                    class="mai-checklist-item"
-                                    :class="{ 'mai-checklist-item--done': accion.completada }"
-                                >
-                                    <span class="mai-checklist-mark" aria-hidden="true">${ accion.completada ? '✓' : '○' }</span>
-                                    <span>${ accion.label }</span>
-                                    <button v-if="!accion.completada" type="button" class="ce-link mai-checklist-marcar" @click="marcarAccion(item, accion)">Marcar</button>
-                                </li>
-                            </ul>
-                            <p v-else class="mai-checklist-empty">Sin acciones registradas para este caso.</p>
-                        </details>
-
-                        <div class="mai-progress" :title="checklistDe(item).completadas + ' de ' + checklistDe(item).total + ' acciones completadas'">
-                            <div class="mai-progress-bar" :style="{ width: progresoDe(item) + '%' }"></div>
-                        </div>
-
-                        <div class="mai-card-foot">
+                        <div class="mai-cell mai-cell--end" role="cell">
                             <button
                                 type="button"
                                 class="mai-btn-completar"
                                 :class="{ 'mai-btn-completar--editar': item.estado }"
-                                @click="abrirModalCompletar(item)"
-                            >${ item.estado ? 'Editar respuesta' : 'Completar' }</button>
-                            <button type="button" class="ce-link" @click="verDetalle(item)">Ver detalle →</button>
+                                @click.stop="abrirModalCompletar(item)"
+                            >${ item.estado ? 'Editar' : 'Responder' }</button>
                         </div>
-                    </article>
+                    </div>
                 </section>
 
                 <nav v-if="totalPages > 1" class="ce-pagination" aria-label="Paginación">
@@ -212,20 +180,39 @@
         </template>
     </template>
 
-    <!-- Completar acción institucional. Es el mismo modal para registrar y para
-         corregir: el backend hace upsert sobre (caso, acción). -->
-    <div v-if="modal.visible" class="mai-modal-overlay" @click.self="cerrarModal">
-        <div class="mai-modal" role="dialog" aria-modal="true" aria-labelledby="mai-modal-title">
-            <div class="mai-modal-header">
-                <h5 id="mai-modal-title">Completar acción institucional</h5>
+    <!-- Responder acción institucional: panel lateral con la solicitud a la vista. Sirve
+         para registrar y para corregir: el backend hace upsert sobre (caso, acción). -->
+    <div v-if="modal.visible && modal.item" class="mai-drawer-overlay" @click.self="cerrarModal">
+        <aside class="mai-drawer" role="dialog" aria-modal="true" aria-labelledby="mai-modal-title">
+            <header class="mai-drawer-head">
+                <div>
+                    <p class="mai-drawer-kicker">${ modal.item.estado ? 'Editar respuesta' : 'Responder acción' }</p>
+                    <h5 id="mai-modal-title">${ modal.item.label }</h5>
+                </div>
                 <button type="button" class="mai-modal-close" @click="cerrarModal" aria-label="Cerrar">&times;</button>
-            </div>
+            </header>
 
-            <div class="mai-modal-body">
-                <p v-if="modal.item" class="mai-modal-context">
-                    <b>${ modal.item.label }</b><br>
-                    Caso ${ modal.item.caseId } · ${ modal.item.victimFullName || 'Sin nombre' }
-                </p>
+            <div class="mai-drawer-body">
+                <div class="mai-drawer-case">
+                    <div class="mai-drawer-case-top">
+                        <b>${ modal.item.victimFullName || 'Sin nombre' }</b>
+                        <span
+                            v-if="modal.item.riskLevel"
+                            class="ce-badge ce-badge--risk"
+                            :class="'ce-badge--risk-' + riskClass(modal.item.riskLevel)"
+                        >${ modal.item.riskLevel }</span>
+                    </div>
+                    <p class="mai-sub">${ modal.item.document || 'Sin documento' } · ${ modal.item.cityName || '—' } · ${ esperaLabel(modal.item) }</p>
+                    <div v-if="modal.item.objetivo">
+                        <p class="mai-drawer-label">Objetivo</p>
+                        <p class="mai-drawer-text">${ modal.item.objetivo }</p>
+                    </div>
+                    <div v-if="modal.item.solicitud">
+                        <p class="mai-drawer-label">Solicitud</p>
+                        <p class="mai-drawer-text">${ modal.item.solicitud }</p>
+                    </div>
+                    <button type="button" class="ce-link" @click="verDetalle(modal.item)">Ver caso completo →</button>
+                </div>
 
                 <div class="mai-field">
                     <label class="ce-label" for="mai-radicado">Radicado / NUNC / MP</label>
@@ -237,7 +224,6 @@
                         placeholder="Ej: NUNC 110016000000202400001"
                         :disabled="isSaving"
                     >
-                    <p class="mai-hint">Número con el que quedó registrada la gestión en tu entidad.</p>
                 </div>
 
                 <div class="mai-field">
@@ -253,27 +239,32 @@
                 </div>
 
                 <div class="mai-field">
-                    <label class="ce-label" for="mai-estado">
-                        Estado general de la respuesta <span class="mai-required">*</span>
-                    </label>
-                    <select id="mai-estado" class="ce-input" v-model="modal.estado" :disabled="isSaving">
-                        <option value="">Selecciona un estado</option>
-                        <option v-for="o in estadoOptions" :key="o.value" :value="o.value">${ o.label }</option>
-                    </select>
+                    <span class="ce-label" id="mai-estado-label">Estado de la respuesta <span class="mai-required">*</span></span>
+                    <div class="mai-pills" role="radiogroup" aria-labelledby="mai-estado-label">
+                        <button
+                            v-for="o in estadoOptions"
+                            :key="o.value"
+                            type="button"
+                            role="radio"
+                            class="mai-pill"
+                            :class="{ 'mai-pill--on': modal.estado === o.value }"
+                            :aria-checked="modal.estado === o.value"
+                            :disabled="isSaving"
+                            @click="modal.estado = o.value"
+                        >${ o.label }</button>
+                    </div>
                 </div>
 
                 <p v-if="saveError" class="mai-modal-error">${ saveError }</p>
-
-                <div class="mai-modal-footer">
-                    <button type="button" class="ce-btn ce-btn--secondary" @click="cerrarModal" :disabled="isSaving">
-                        Cancelar
-                    </button>
-                    <button type="button" class="ce-btn mai-btn-primary" @click="guardarRespuesta" :disabled="isSaving">
-                        ${ isSaving ? 'Guardando…' : 'Guardar respuesta' }
-                    </button>
-                </div>
             </div>
-        </div>
+
+            <footer class="mai-drawer-foot">
+                <button type="button" class="ce-btn ce-btn--secondary" @click="cerrarModal" :disabled="isSaving">Cancelar</button>
+                <button type="button" class="ce-btn mai-btn-primary" @click="guardarRespuesta" :disabled="isSaving">
+                    ${ isSaving ? 'Guardando…' : 'Guardar respuesta' }
+                </button>
+            </footer>
+        </aside>
     </div>
 
 </div>

@@ -27,6 +27,7 @@ type PsychosocialListItem struct {
 	VictimPhone      string    `json:"victimPhone"`
 	Municipality     string    `json:"municipality"`
 	RiskLevel        int       `json:"riskLevel"`
+	ImminentRisk     bool      `json:"imminentRisk"` // remisión nacida de una Alerta Inminente
 }
 
 // DuplaOption ítem del catálogo GET /api/v1/duplas.

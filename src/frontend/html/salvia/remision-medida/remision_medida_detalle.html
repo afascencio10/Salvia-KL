@@ -70,6 +70,7 @@
 
             <div class="rmd-tabbody">
                 <div v-if="activeTab === 'info'" class="rmd-stack">
+                    <remision-alerta-inminente :referral-id="remisionId"></remision-alerta-inminente>
                     <remision-info-view :remision="remision"></remision-info-view>
                     <caracterizacion-view :remision="remision"></caracterizacion-view>
 
@@ -552,6 +553,7 @@
 <script src="/static/js/components/dinamic-form.js"></script>
 <script src="/static/js/components/case-info.js"></script>
 <script src="/static/js/components/remision-info-view.js"></script>
+<script src="/static/js/components/remision-alerta-inminente.js"></script>
 <script src="/static/js/components/case-task-modal.js"></script>
 <script src="/static/js/components/case-task-history.js"></script>
 <script>

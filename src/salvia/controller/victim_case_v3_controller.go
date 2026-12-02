@@ -111,6 +111,7 @@ func (c *VictimCaseV3Controller) CreateDraft(ctx *gin.Context) {
 	}
 	icode, err := c.svc.CreateDraft(ctx.Request.Context(), body.DocType, body.DocNumber, body.Phone, body.ResidenceTown, s.UserICode, body.Channel)
 	if err != nil {
+		log.Printf("[RegistroV3] CreateDraft falló: %v", err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error al crear el registro"})
 		return
 	}
@@ -126,6 +127,7 @@ func (c *VictimCaseV3Controller) GetCase(ctx *gin.Context) {
 	icode := ctx.Param("icode")
 	state, err := c.svc.GetCase(ctx.Request.Context(), icode)
 	if err != nil {
+		log.Printf("[RegistroV3] GetCase falló icode=%s: %v", icode, err)
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error al cargar el caso"})
 		return
 	}

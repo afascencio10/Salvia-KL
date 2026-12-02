@@ -74,7 +74,7 @@
     <div v-else-if="buscando">Buscando...</div>
 
     <hr>
-    <button class="btn btn-primary" @click="crearNuevoRegistro">+ Nuevo registro</button>
+    <button class="btn btn-primary" :disabled="creandoRegistro" @click="crearNuevoRegistro">${ creandoRegistro ? 'Creando…' : '+ Nuevo registro' }</button>
   </div>
 
   <!-- ───────────────────────── Formulario ────────────────────────── -->
@@ -119,7 +119,7 @@
 
         <textarea v-else-if="campo.tipo==='textarea'" class="form-control" rows="3" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)"></textarea>
 
-        <input v-else-if="campo.tipo==='date'" type="date" class="form-control" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)">
+        <input v-else-if="campo.tipo==='date'" type="date" class="form-control" :max="hoyISO()" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)">
 
         <input v-else-if="campo.tipo==='time'" type="time" step="60" class="form-control" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)">
 

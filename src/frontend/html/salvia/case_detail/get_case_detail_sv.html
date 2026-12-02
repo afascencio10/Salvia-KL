@@ -294,6 +294,7 @@
             <div v-for="item in emergencyMeasures" :key="item.id" class="cd-deriv-item">
               <div class="cd-deriv-desc">
                 <strong>${ item.type || '—' }</strong>
+                <span v-if="item.riesgoInminente" style="color:#dc2626;font-weight:700"> · 🔥 Riesgo inminente</span>
                 <span v-if="item.issuingAuthority"> · ${ item.issuingAuthority }</span>
                 <div class="cd-deriv-date">📅 ${ formatFecha(item.createdAt) }</div>
                 <div v-if="item.notes" style="font-size:.78rem;color:#6b7280;margin-top:2px">${ item.notes }</div>
@@ -314,6 +315,7 @@
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;width:100%">
                 <div class="cd-deriv-desc">
                   <strong>${ item.type || '—' }</strong>
+                  <span v-if="item.imminentRisk" style="color:#dc2626;font-weight:700"> · 🔥 Riesgo inminente</span>
                   <span v-if="item.provider"> · ${ item.provider }</span>
                   <div class="cd-deriv-date">📅 ${ formatFecha(item.createdAt) } · Sesiones: ${ (item.sessions && item.sessions.length) || item.sessionCount || 0 }</div>
                   <div class="cd-deriv-date">Remitido por: ${ item.submittedByName || '—' } · Equipo: ${ item.submittedByTeam || '—' }</div>
@@ -2142,7 +2144,8 @@ var home = Vue.createApp({
     labelEstado(s) {
       var m = {
         'ra':'Activo', 'is':'Con novedad', 'cd':'Cerrado', 'ex':'Vencido', 'r':'Por aprobar', 'fc':'Recontacto',
-        'bo':'Borrador', 'in':'Iniciado', 'te':'Terminado', 'c':'Completado', 'iv':'Inválido'
+        // 'te' = Registro V3 terminado: el caso queda activo para seguimiento, como en la lista de casos.
+        'bo':'Borrador', 'in':'Iniciado', 'te':'Activo', 'c':'Completado', 'iv':'Inválido'
       };
       return m[s] || s || '—';
     },
@@ -2200,7 +2203,7 @@ var home = Vue.createApp({
     badgeEstado(s) {
       var m = {
         'ra':'badge-estado badge-activo', 'is':'badge-estado badge-seguimiento', 'cd':'badge-estado badge-cerrado', 'ex':'badge-estado badge-vencido',
-        'bo':'badge-estado badge-borrador', 'in':'badge-estado badge-iniciado', 'te':'badge-estado badge-terminado',
+        'bo':'badge-estado badge-borrador', 'in':'badge-estado badge-iniciado', 'te':'badge-estado badge-activo',
         'c':'badge-estado badge-completado', 'iv':'badge-estado badge-invalido', 'r':'badge-estado badge-por-aprobar', 'fc':'badge-estado badge-recontacto'
       };
       return m[s] || 'badge-estado badge-cerrado';

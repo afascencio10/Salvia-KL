@@ -5,9 +5,8 @@
    los campos de formulario (.ce-input, .ce-label), los botones (.ce-btn), los
    estados de carga/vacío y la paginación. Acá va la distribución propia.
 
-   La pantalla usa rejilla de tarjetas y no la lista de dos columnas de Casos
-   Entidad: cada ítem es una acción con su caso, su estado y su checklist, y en
-   monitores anchos una lista de filas dejaba media pantalla vacía.
+   La pantalla es una tabla de una fila por acción, ordenada por riesgo y espera, y
+   la respuesta se registra en un panel lateral que deja la solicitud a la vista.
    ========================================================================== */
 
 /* ── Barra: pestañas + filtros en una sola fila ─────────────────────────── */
@@ -89,207 +88,66 @@
 .mai-filter--city  { width: 190px; }
 .mai-filter .ce-input { width: 100%; }
 
-/* ── Rejilla de tarjetas ────────────────────────────────────────────────── */
-/* auto-fill: tres columnas en un monitor ancho, dos en uno mediano, una en
-   móvil, sin media queries. */
-.mai-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-    gap: 16px;
-}
-
-.mai-card {
-    display: flex;
-    flex-direction: column;
+/* ── Tabla de acciones ──────────────────────────────────────────────────── */
+.mai-table {
     background: #fff;
     border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    padding: 16px 18px;
-    transition: box-shadow 0.15s, border-color 0.15s;
-}
-
-.mai-card:hover {
-    border-color: #d8d3e8;
-    box-shadow: 0 4px 14px rgba(16, 24, 40, 0.07);
-}
-
-.mai-card-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.mai-card-name {
-    margin: 0;
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: #111827;
-    line-height: 1.3;
-}
-
-/* Caso, documento y ciudad en una línea: son datos de referencia, no el
-   contenido principal de la tarjeta. */
-.mai-card-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    margin: 6px 0 0;
-    font-size: 0.76rem;
-    color: #6b7280;
-}
-
-.mai-card-meta i { margin-right: 3px; opacity: 0.7; }
-
-.mai-card-body {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid #f3f4f6;
-    flex: 1;
-}
-
-.mai-accion-title {
-    margin: 0 0 4px;
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: #111827;
-    line-height: 1.35;
-}
-
-/* Tres líneas: suficiente para entender la acción sin que una descripción larga
-   descuadre la altura de la rejilla. */
-.mai-accion-desc {
-    margin: 0 0 8px;
-    font-size: 0.8rem;
-    color: #4b5563;
-    line-height: 1.45;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
+    border-radius: 14px;
     overflow: hidden;
 }
 
-/* Objetivo y solicitud escritos por el agente. */
-.mai-solicitud {
-    margin: 0 0 8px;
-    padding: 8px 10px;
-    background: #f9fafb;
-    border-left: 3px solid #5106A7;
-    border-radius: 6px;
-    font-size: 0.8rem;
-    color: #374151;
-    line-height: 1.45;
-    white-space: pre-line;
+.mai-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 3fr) 96px 120px 120px;
+    gap: 12px;
+    align-items: center;
+    padding: 14px 20px;
+    border-top: 1px solid #ede9fe;
+    cursor: pointer;
+    transition: background 0.12s;
 }
 
-.mai-solicitud p { margin: 0 0 4px; }
-.mai-solicitud p:last-child { margin-bottom: 0; }
+.mai-row:hover { background: #faf7ff; }
 
-.mai-checklist-marcar { margin-left: auto; font-size: 0.75rem; font-weight: 600; flex-shrink: 0; }
+.mai-row--head {
+    padding: 12px 20px;
+    border-top: 0;
+    background: #f3eefb;
+    color: #4a4260;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: default;
+}
+
+.mai-row--head:hover { background: #f3eefb; }
+
+.mai-row--active,
+.mai-row--active:hover {
+    background: #f7f0ff;
+    box-shadow: inset 3px 0 0 #5106A7;
+}
+
+.mai-cell { min-width: 0; }
+.mai-cell--end { display: flex; justify-content: flex-end; }
+
+.mai-name { margin: 0; font-size: 0.88rem; font-weight: 700; color: #111827; line-height: 1.3; }
+.mai-accion { margin: 0; font-size: 0.86rem; color: #1f2937; line-height: 1.4; }
+.mai-sub { margin: 2px 0 0; font-size: 0.76rem; color: #6b7280; }
+
+.mai-wait { font-size: 0.82rem; font-weight: 600; color: #4a4260; }
+.mai-wait--late { color: #b3261e; }
 
 .mai-estado {
     display: inline-block;
-    margin: 2px 0 6px;
-    padding: 2px 8px;
+    padding: 2px 10px;
     border: 1px solid #bbf7d0;
-    border-radius: 4px;
+    border-radius: 12px;
     background: #f0fdf4;
     color: #15803d;
-    font-size: 0.72rem;
-    font-weight: 600;
-}
-
-.mai-radicado { margin: 0 0 6px; font-size: 0.78rem; color: #6b7280; }
-
-/* ── Relación con entidad (checklist plegable) ──────────────────────────── */
-/* <details> nativo: varias acciones del mismo caso comparten checklist, y
-   mostrarlo desplegado en cada tarjeta repetía lo mismo tres veces. Plegado deja
-   a la vista el avance, que es lo que importa de un golpe. */
-.mai-rel {
-    margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid #f3f4f6;
-}
-
-.mai-rel > summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    list-style: none;
     font-size: 0.74rem;
-    font-weight: 700;
-    color: #6b7280;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.mai-rel > summary::-webkit-details-marker { display: none; }
-
-.mai-rel > summary::before {
-    content: '▸';
-    font-size: 0.7rem;
-    color: #9ca3af;
-    transition: transform 0.15s;
-}
-
-.mai-rel[open] > summary::before { transform: rotate(90deg); }
-
-.mai-rel-count {
-    margin-left: auto;
-    color: #5106A7;
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: none;
-    letter-spacing: 0;
-    white-space: nowrap;
-}
-
-/* Barra de avance: el conteo en una lectura visual, sin abrir el detalle. */
-.mai-progress {
-    height: 4px;
-    margin-top: 8px;
-    border-radius: 999px;
-    background: #ede9fe;
-    overflow: hidden;
-}
-
-.mai-progress-bar {
-    height: 100%;
-    border-radius: 999px;
-    background: #5106A7;
-    transition: width 0.2s;
-}
-
-.mai-checklist-list { margin: 10px 0 0; padding: 0; list-style: none; }
-
-.mai-checklist-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 7px;
-    padding: 2px 0;
-    font-size: 0.79rem;
-    color: #4b5563;
-    line-height: 1.4;
-}
-
-.mai-checklist-item--done { color: #15803d; }
-.mai-checklist-mark { flex-shrink: 0; font-weight: 700; }
-
-.mai-checklist-empty {
-    margin: 10px 0 0;
-    font-size: 0.79rem;
-    color: #9ca3af;
-    font-style: italic;
-}
-
-/* ── Pie de tarjeta ─────────────────────────────────────────────────────── */
-.mai-card-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 14px;
+    font-weight: 600;
 }
 
 .mai-btn-completar {
@@ -314,64 +172,115 @@
 
 .mai-btn-completar--editar:hover { background: #f5f3ff; }
 
-/* ── Modal "Completar acción institucional" ─────────────────────────────── */
-/* Los campos reusan .ce-label / .ce-input y los botones .ce-btn de
-   casos-entidad.css. z-index 9000 como los modales de notificaciones: el sidebar
-   está en 1050 y a esa altura el modal quedaría por debajo. */
-.mai-modal-overlay {
+/* ── Panel lateral "Responder acción" ───────────────────────────────────── */
+/* z-index 9000 como los modales de notificaciones: el sidebar está en 1050 y a esa
+   altura el panel quedaría por debajo. */
+.mai-drawer-overlay {
     position: fixed;
     inset: 0;
     z-index: 9000;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(17, 24, 39, 0.5);
+    justify-content: flex-end;
+    background: rgba(17, 24, 39, 0.35);
 }
 
-.mai-modal {
+.mai-drawer {
+    display: flex;
+    flex-direction: column;
     width: 100%;
-    max-width: 560px;
-    max-height: 90vh;
-    overflow-y: auto;
+    max-width: 460px;
+    height: 100%;
     background: #fff;
-    border-radius: 10px;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    box-shadow: -8px 0 24px rgba(81, 6, 167, 0.12);
 }
 
-.mai-modal-header {
+.mai-drawer-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: 16px 20px;
-    border-bottom: 1px solid #e5e7eb;
+    padding: 20px 24px;
+    border-bottom: 1px solid #ede9fe;
 }
 
-.mai-modal-header h5 { margin: 0; font-size: 1rem; font-weight: 700; color: #111827; }
+.mai-drawer-kicker {
+    margin: 0 0 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #5106A7;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.mai-drawer-head h5 { margin: 0; font-size: 1rem; font-weight: 700; color: #111827; line-height: 1.35; }
 
 .mai-modal-close {
-    padding: 0 4px;
+    flex: none;
+    padding: 0 6px;
     border: none;
     background: none;
     color: #9ca3af;
-    font-size: 1.4rem;
+    font-size: 1.6rem;
     line-height: 1;
     cursor: pointer;
 }
 
 .mai-modal-close:hover { color: #4b5563; }
 
-.mai-modal-body { padding: 16px 20px; }
+.mai-drawer-body { flex: 1; overflow-y: auto; padding: 18px 24px; }
 
-.mai-modal-context { margin: 0 0 14px; font-size: 0.82rem; color: #4b5563; line-height: 1.5; }
-.mai-modal-context b { color: #111827; }
+.mai-drawer-case {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #f7f5fb;
+}
+
+.mai-drawer-case-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mai-drawer-case .mai-sub { margin: 0; }
+.mai-drawer-case .ce-link { align-self: flex-start; }
+
+.mai-drawer-label {
+    margin: 0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #5106A7;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.mai-drawer-text { margin: 2px 0 0; font-size: 0.86rem; color: #1f2937; line-height: 1.5; white-space: pre-line; }
 
 .mai-field { margin-bottom: 14px; }
 .mai-field .ce-input { width: 100%; }
-
-.mai-hint { margin: 4px 0 0; font-size: 0.74rem; color: #9ca3af; }
 .mai-required { color: #dc2626; }
+
+/* Estado como botones de opción: se ven todas las opciones sin abrir un desplegable. */
+.mai-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+.mai-pill {
+    padding: 8px 16px;
+    border: 1px solid #d9cfea;
+    border-radius: 20px;
+    background: #fff;
+    color: #4a4260;
+    font-family: 'Nunito Sans', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mai-pill:hover:not(:disabled) { background: #faf7ff; }
+
+.mai-pill--on {
+    border: 2px solid #5106A7;
+    padding: 7px 15px;
+    background: #f7f0ff;
+    color: #5106A7;
+}
 
 .mai-modal-error {
     margin: 0 0 12px;
@@ -386,18 +295,22 @@
 .mai-btn-primary { background: #5106A7; border-color: #5106A7; color: #fff; }
 .mai-btn-primary:hover:not(:disabled) { background: #41058a; }
 
-.mai-modal-footer {
+.mai-drawer-foot {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    margin-top: 4px;
-    padding-top: 14px;
-    border-top: 1px solid #e5e7eb;
+    padding: 14px 24px;
+    border-top: 1px solid #ede9fe;
 }
 
-/* En pantallas angostas la barra se apila y los filtros ocupan el ancho. */
-@media (max-width: 720px) {
+/* En pantallas angostas la barra se apila, la tabla se vuelve tarjetas simples y
+   el panel ocupa todo el ancho. */
+@media (max-width: 860px) {
     .mai-toolbar { align-items: stretch; }
     .mai-filters { width: 100%; }
     .mai-filter--doc, .mai-filter--city { flex: 1; width: auto; min-width: 150px; }
+
+    .mai-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+    .mai-row--head { display: none; }
+    .mai-cell--end { grid-column: 1 / -1; justify-content: flex-start; }
 }

@@ -311,6 +311,8 @@ func StartRouter(router *gin.Engine) {
 		secRouter.GET("/prototipo-seguimiento-v4", PrototipoSeguimientoV4GET)
 		// Prototipo del formulario de atención psicosocial (estructura nueva). Igual.
 		secRouter.GET("/prototipo-psicosocial", PrototipoPsicosocialGET)
+		// Prototipo del detalle del caso con Alerta Inminente. Igual.
+		secRouter.GET("/prototipo-alerta-inminente", PrototipoAlertaInminenteGET)
 
 		/*
 			Registro de Caso V2 (dinamic-form)

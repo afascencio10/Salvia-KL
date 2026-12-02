@@ -24,6 +24,13 @@ func PrototipoPsicosocialGET(c *gin.Context) {
 	renderPrototipo(c, "prototipo_psicosocial", "psicosocial/", "Prototipo atención psicosocial")
 }
 
+// PrototipoAlertaInminenteGET muestra el prototipo del detalle del caso con
+// Alerta Inminente y detalle de remisiones. Mismas reglas: sin permisos por rol
+// y sin escribir en base de datos.
+func PrototipoAlertaInminenteGET(c *gin.Context) {
+	renderPrototipo(c, "prototipo_alerta_inminente", "case_detail/", "Prototipo alerta inminente")
+}
+
 func renderPrototipo(c *gin.Context, plantilla, carpeta, titulo string) {
 	session := sessions.Default(c)
 	sessionID, ok := session.Get("userData").(string)

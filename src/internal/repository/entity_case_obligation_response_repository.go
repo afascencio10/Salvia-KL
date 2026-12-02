@@ -23,6 +23,9 @@ type EntityObligationRow struct {
 	CityName       string `gorm:"column:city_name"        json:"cityName"`
 	RiskLevel      string `gorm:"column:risk_level"       json:"riskLevel"`
 
+	// Cuándo se pidió la gestión a la entidad: base de los días de espera.
+	RequestedAt time.Time `gorm:"column:requested_at" json:"requestedAt"`
+
 	// Lo que el agente escribió al solicitar la gestión a la entidad.
 	Objetivo  *string `gorm:"column:objetivo"  json:"objetivo,omitempty"`
 	Solicitud *string `gorm:"column:solicitud" json:"solicitud,omitempty"`
@@ -177,6 +180,15 @@ func statusCondition(status string) string {
 	return " AND resp.id IS NULL"
 }
 
+// entityObligationOrder: pendientes por riesgo (extremo primero) y antigüedad; completadas,
+// las respondidas más recientemente. El id cierra el orden para que la paginación sea estable.
+func entityObligationOrder(status string) string {
+	if status == models.EntityCaseObligationStatusCompletada {
+		return `resp.updated_at DESC, eo.id ASC`
+	}
+	return `COALESCE(vf2.victim_case_form2_risk_level, 0) DESC, ec.created_at ASC, eo."order" ASC, eo.id ASC`
+}
+
 func (r *entityCaseObligationResponseRepository) ListForEntityBranch(ctx context.Context, filter EntityObligationListFilter) ([]EntityObligationRow, int64, error) {
 	rows := make([]EntityObligationRow, 0)
 	if filter.EntityBranchID <= 0 {
@@ -210,6 +222,7 @@ SELECT
     COALESCE(case_city.city_id::text, '') AS city_id,
     COALESCE(case_city.city_name, '') AS city_name,
     (` + riskLevelSelect + `)         AS risk_level,
+    ec.created_at                AS requested_at,
     ec.objetivo                  AS objetivo,
     ec.solicitud                 AS solicitud,
     eo.id                        AS entity_obligation_id,
@@ -225,7 +238,7 @@ SELECT
 	// caso, las acciones en el orden del catálogo. Se agrega el id como último
 	// criterio para que la paginación no repita ni se salte filas cuando dos
 	// acciones empatan.
-	paged := selectSQL + where + ` ORDER BY ec.updated_at DESC, eo."order" ASC, eo.id ASC LIMIT ? OFFSET ?`
+	paged := selectSQL + where + ` ORDER BY ` + entityObligationOrder(filter.Status) + ` LIMIT ? OFFSET ?`
 	pagedArgs := append(append([]interface{}{}, args...), pageSize, page*pageSize)
 
 	err := r.db.WithContext(ctx).Raw(paged, pagedArgs...).Scan(&rows).Error

@@ -7,6 +7,7 @@ const vm = require('vm');
 const els = () => ({ appendChild() {}, style: {} });
 global.document = { getElementById: () => null, createElement: els, head: els() };
 global.window = global;
+global.scrollTo = () => {};
 
 const js = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', 'frontend', 'js', f), 'utf8');
 vm.runInThisContext(js('prototipo-seguimiento-v4.js'));
@@ -62,6 +63,22 @@ ok('inmediata no pide fecha', !tiene(c, 'primer', 'pc.fecha'), '');
 set(c, 'pc.voluntariedad', 'si'); set(c, 'pc.ajustes', 'no'); set(c, 'poblacion', 'osignh'); set(c, 'pc.ajustesTexto', '');
 ok('primer contacto completo no falta nada', c.missingOf(c.sections[0]).length === 0, JSON.stringify(c.missingOf(c.sections[0]).map((m) => m.path)));
 
+// Atención inmediata: al terminar el primer contacto se abre sola la Primera atención
+for (const [pob, esperada] of [['mujeres', 'primera'], ['osignh', 'identidad']]) {
+    const d = nuevo();
+    set(d, 'pc.voluntariedad', 'si'); set(d, 'pc.ajustes', 'no'); set(d, 'pc.programar', 'inmediata'); set(d, 'poblacion', pob);
+    ok('inmediata: no menciona que la profesional deba salir', !JSON.stringify(d.sections).includes('sale de este formulario'), '');
+    d.next();
+    ok(`inmediata (${pob}): abre la Primera atención en la sección ${esperada}`,
+        d.ctx.momento === 'primera' && d.currentSectionId === esperada && d.done === false && d.popup === true,
+        `${d.ctx.momento}/${d.currentSectionId}/done=${d.done}`);
+}
+const e = nuevo();
+set(e, 'pc.voluntariedad', 'si'); set(e, 'pc.ajustes', 'no'); set(e, 'pc.programar', 'agenda');
+set(e, 'pc.fecha', '2026-12-01'); set(e, 'pc.hora', '10:00'); set(e, 'poblacion', 'mujeres');
+e.next();
+ok('con agenda el primer contacto termina sin abrir la Primera atención', e.ctx.momento === 'primer' && e.done === true, `${e.ctx.momento}/done=${e.done}`);
+
 // Primera atención
 c = nuevo(); c.ctx.momento = 'primera'; set(c, 'poblacion', 'mujeres');
 ok('primera A: sin sección de identidad', ids(c) === 'primera', ids(c));
@@ -71,7 +88,18 @@ set(c, 'idn.identidad', 'otro');
 ok('identidad Otro pide ¿Cuál?', tiene(c, 'identidad', 'idn.cual'), '');
 set(c, 'pa.consentimiento', 'no');
 ok('sin consentimiento se oculta el resto', !tiene(c, 'primera', 'pa.contenido'), '');
-set(c, 'pa.consentimiento', 'si'); set(c, 'pa.suicida', 'si'); set(c, 'rem.necesita', 'si');
+set(c, 'pa.consentimiento', 'si');
+const bloques = c.sections.find((s) => s.id === 'primera').blocks;
+ok('el consentimiento muestra su texto completo antes de preguntar',
+    bloques.findIndex((b) => b.key === 'pa-cons-txt') >= 0 &&
+    bloques.findIndex((b) => b.key === 'pa-cons-txt') < bloques.findIndex((b) => b.path === 'pa.consentimiento'), '');
+ok('persona de apoyo: sin ella no se pide la confirmación', tiene(c, 'primera', 'pa.apoyoHay') && !tiene(c, 'primera', 'pa.apoyo'), '');
+ok('persona de apoyo: la pregunta previa es obligatoria', c.missingOf(c.sections.find((s) => s.id === 'primera')).some((m) => m.path === 'pa.apoyoHay'), '');
+set(c, 'pa.apoyoHay', 'no');
+ok('sin persona de apoyo no falta la confirmación', !c.missingOf(c.sections.find((s) => s.id === 'primera')).some((m) => m.path === 'pa.apoyo'), '');
+set(c, 'pa.apoyoHay', 'si');
+ok('con persona de apoyo se pide y es obligatoria', tiene(c, 'primera', 'pa.apoyo') && c.missingOf(c.sections.find((s) => s.id === 'primera')).some((m) => m.path === 'pa.apoyo'), '');
+set(c, 'pa.suicida', 'si'); set(c, 'rem.necesita', 'si');
 ok('conducta suicida pide tipo', tiene(c, 'primera', 'pa.suicidaTipo'), '');
 const eqB = campos(c.sections[1]).find((f) => f.path === 'rem.equipos').options.map((o) => o.v);
 ok('remisión B incluye Seguimiento y no psicosocial', eqB.includes('seguimiento') && !eqB.includes('psico') && !eqB.includes('osignh'), eqB.join());
