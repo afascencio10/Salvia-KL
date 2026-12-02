@@ -114,7 +114,7 @@
       <div style="flex:1">
         <p style="margin:0;font-size:.82rem;font-weight:600;color:#1e40af">Próximo seguimiento programado</p>
         <p style="margin:2px 0 0;font-size:.78rem;color:#3b82f6">
-          ${ formatFecha(proximoSeguimiento.scheduled_date) }
+          ${ fechaDMY(diaProgramado(proximoSeguimiento)) }
           <span v-if="proximoSeguimiento.scheduled_time && proximoSeguimiento.scheduled_time !== '00:00'"> a las ${ proximoSeguimiento.scheduled_time }</span>
           <span v-if="proximoSeguimiento.agent_id"> · 👤 ${ proximoSeguimiento.agent_full_name || nombreAgente(proximoSeguimiento.agent_id) }</span>
         </p>
@@ -187,7 +187,7 @@
                 <div class="cd-campo"><div class="cd-lbl">Municipio</div><div class="cd-val">${ townName || caso.victimCaseTownCode || '—' }</div></div>
                 <div class="cd-campo"><div class="cd-lbl">Departamento</div><div class="cd-val">${ deptName || '—' }</div></div>
                 <div class="cd-campo"><div class="cd-lbl">Tipo de agresor</div><div class="cd-val">${ tipoAgresorResumen || (form1 && form1.relationshipWithAggressor ? labelRelAgresor(form1.relationshipWithAggressor) : '—') }</div></div>
-                <div class="cd-campo"><div class="cd-lbl">Fecha de reporte</div><div class="cd-val">${ formatFecha(caso.victimCaseCreatedAt) }</div></div>
+                <div class="cd-campo"><div class="cd-lbl">Fecha de reporte</div><div class="cd-val">${ mostrarFecha(caso.victimCaseCreatedAt) }</div></div>
               </div>
 
               <!-- Contexto del caso -->
@@ -244,7 +244,7 @@
                 <div v-for="(h, idx) in hechosReportados" :key="h.id" style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:12px;margin-bottom:8px">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
                     <span style="font-size:.75rem;font-weight:600;color:#dc2626"><i class="fa fa-file-lines"></i> Hecho #${ idx + 1 }</span>
-                    <span style="font-size:.7rem;color:#9ca3af"><i class="fa fa-calendar-day" style="margin-right:4px"></i>Fecha del suceso: ${ h.date ? h.date.substring(0,10) : 'Sin fecha' }</span>
+                    <span style="font-size:.7rem;color:#9ca3af"><i class="fa fa-calendar-day" style="margin-right:4px"></i>Fecha del suceso: ${ h.date ? fechaDMY(h.date.substring(0,10)) : 'Sin fecha' }</span>
                   </div>
                   <p style="font-size:.82rem;color:#374151;margin:0">${ h.description || 'Sin descripción' }</p>
                 </div>
@@ -296,7 +296,7 @@
                 <strong>${ item.type || '—' }</strong>
                 <span v-if="item.riesgoInminente" style="color:#dc2626;font-weight:700"> · 🔥 Riesgo inminente</span>
                 <span v-if="item.issuingAuthority"> · ${ item.issuingAuthority }</span>
-                <div class="cd-deriv-date">📅 ${ formatFecha(item.createdAt) }</div>
+                <div class="cd-deriv-date">📅 ${ mostrarFecha(item.createdAt) }</div>
                 <div v-if="item.notes" style="font-size:.78rem;color:#6b7280;margin-top:2px">${ item.notes }</div>
               </div>
               <span class="cd-badge-deriv cd-bd-proceso">${ labelDerivacionEstado(item.status) }</span>
@@ -317,7 +317,7 @@
                   <strong>${ item.type || '—' }</strong>
                   <span v-if="item.imminentRisk" style="color:#dc2626;font-weight:700"> · 🔥 Riesgo inminente</span>
                   <span v-if="item.provider"> · ${ item.provider }</span>
-                  <div class="cd-deriv-date">📅 ${ formatFecha(item.createdAt) } · Sesiones: ${ (item.sessions && item.sessions.length) || item.sessionCount || 0 }</div>
+                  <div class="cd-deriv-date">📅 ${ mostrarFecha(item.createdAt) } · Sesiones: ${ (item.sessions && item.sessions.length) || item.sessionCount || 0 }</div>
                   <div class="cd-deriv-date">Remitido por: ${ item.submittedByName || '—' } · Equipo: ${ item.submittedByTeam || '—' }</div>
                   <div style="margin-top:4px;font-size:.78rem;color:#374151">
                     <template v-if="item.duplaId">
@@ -425,7 +425,7 @@
                 <strong>${ item.type || '—' }</strong>
                 <span v-if="item.institution"> · ${ item.institution }</span>
                 <span v-if="item.benefit"> · ${ item.benefit }</span>
-                <div class="cd-deriv-date">📅 ${ formatFecha(item.createdAt) }</div>
+                <div class="cd-deriv-date">📅 ${ mostrarFecha(item.createdAt) }</div>
                 <div v-if="item.notes" style="font-size:.78rem;color:#6b7280;margin-top:2px">${ item.notes }</div>
               </div>
               <span class="cd-badge-deriv cd-bd-articulando">${ labelDerivacionEstado(item.status) }</span>
@@ -465,7 +465,7 @@
               <div v-for="(t, idx) in sesionesMesaTecnicaRecientes" :key="t.id" style="margin:0 16px 14px;background:#fff;border:1px solid #c4b5fd;border-radius:10px;box-shadow:0 1px 4px rgba(81,6,167,.10);overflow:hidden;box-sizing:border-box;max-width:100%">
                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:8px 14px;background:#ede9fe;border-bottom:1px solid #c4b5fd;font-size:.8rem;font-weight:700;color:#5106A7">
                   <span>Sesión ${ analisisMesaTecnica.length - idx } de ${ analisisMesaTecnica.length }</span>
-                  <span style="font-weight:500;color:#6b7280">· 📅 ${ formatFecha(t.completedAt) } · ${ t.assignedUserName || 'Mesa técnica' }</span>
+                  <span style="font-weight:500;color:#6b7280">· 📅 ${ mostrarFecha(t.completedAt) } · ${ t.assignedUserName || 'Mesa técnica' }</span>
                 </div>
                 <div style="padding:12px 14px;font-size:.83rem;color:#374151">
                   <p v-if="t.formData.analisisMesaTecnica" style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap;word-break:break-word">${ t.formData.analisisMesaTecnica }</p>
@@ -501,12 +501,12 @@
                       </div>
                       <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ g.formData.compromiso }</p>
                       <div v-if="g.formData.requiereSeguimiento" style="margin-top:6px;font-size:.78rem;color:#374151">
-                        <i class="fa fa-calendar-check" style="color:#7c3aed;margin-right:5px"></i><strong>Requiere seguimiento</strong><span v-if="g.formData.fechaSeguimiento"> · ${ formatFecha(g.formData.fechaSeguimiento) }</span>
+                        <i class="fa fa-calendar-check" style="color:#7c3aed;margin-right:5px"></i><strong>Requiere seguimiento</strong><span v-if="g.formData.fechaSeguimiento"> · ${ mostrarFecha(g.formData.fechaSeguimiento) }</span>
                       </div>
                       <div v-if="g.formData.sugerenciasRemision" style="margin-top:6px;font-size:.78rem;color:#374151">
                         <i class="fa fa-share" style="color:#7c3aed;margin-right:5px"></i><strong>Sugerencia de remisión:</strong> ${ g.formData.sugerenciasRemision }
                       </div>
-                      <div class="cd-deriv-date">${ g.assignedUserName || 'Enlace territorial' } · 📅 ${ formatFecha(g.formData.fechaContacto || g.completedAt) }</div>
+                      <div class="cd-deriv-date">${ g.assignedUserName || 'Enlace territorial' } · 📅 ${ mostrarFecha(g.formData.fechaContacto || g.completedAt) }</div>
                     </div>
                   </div>
                 </div>
@@ -526,7 +526,7 @@
                 <div v-if="labelResultadoRevision(t.formData.resultado)" style="margin-top:6px;font-size:.78rem;color:#374151">
                   <strong>Resultado:</strong> ${ labelResultadoRevision(t.formData.resultado) }
                 </div>
-                <div class="cd-deriv-date">${ autorConceptoTecnico(t) } · 📅 ${ formatFecha(t.completedAt) }</div>
+                <div class="cd-deriv-date">${ autorConceptoTecnico(t) } · 📅 ${ mostrarFecha(t.completedAt) }</div>
               </div>
             </template>
 
@@ -538,7 +538,7 @@
               </p>
               <div v-for="item in comentariosEquipoTecnico" :key="item.id" class="cd-deriv-item" style="flex-direction:column;align-items:stretch">
                 <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ item.result }</p>
-                <div class="cd-deriv-date">${ item.assignedUserName || 'Equipo Técnico' } · 📅 ${ formatFecha(item.completedAt) }</div>
+                <div class="cd-deriv-date">${ item.assignedUserName || 'Equipo Técnico' } · 📅 ${ mostrarFecha(item.completedAt) }</div>
               </div>
             </template>
 
@@ -555,12 +555,12 @@
                 </div>
                 <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ t.formData.compromiso }</p>
                 <div v-if="t.formData.requiereSeguimiento" style="margin-top:6px;font-size:.78rem;color:#374151">
-                  <i class="fa fa-calendar-check" style="color:#7c3aed;margin-right:5px"></i><strong>Requiere seguimiento</strong><span v-if="t.formData.fechaSeguimiento"> · ${ formatFecha(t.formData.fechaSeguimiento) }</span>
+                  <i class="fa fa-calendar-check" style="color:#7c3aed;margin-right:5px"></i><strong>Requiere seguimiento</strong><span v-if="t.formData.fechaSeguimiento"> · ${ mostrarFecha(t.formData.fechaSeguimiento) }</span>
                 </div>
                 <div v-if="t.formData.sugerenciasRemision" style="margin-top:6px;font-size:.78rem;color:#374151">
                   <i class="fa fa-share" style="color:#7c3aed;margin-right:5px"></i><strong>Sugerencia de remisión:</strong> ${ t.formData.sugerenciasRemision }
                 </div>
-                <div class="cd-deriv-date">${ t.assignedUserName || 'Enlace territorial' } · 📅 ${ formatFecha(t.formData.fechaContacto || t.completedAt) }</div>
+                <div class="cd-deriv-date">${ t.assignedUserName || 'Enlace territorial' } · 📅 ${ mostrarFecha(t.formData.fechaContacto || t.completedAt) }</div>
               </div>
             </template>
 
@@ -574,7 +574,7 @@
               </p>
               <div v-for="t in recomendacionesAgente" :key="'rec-' + t.id" class="cd-deriv-item" style="flex-direction:column;align-items:stretch">
                 <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ t.formData.recomendacionesAgente }</p>
-                <div class="cd-deriv-date">${ t.assignedUserName || 'Equipo Técnico' } · 📅 ${ formatFecha(t.completedAt) }</div>
+                <div class="cd-deriv-date">${ t.assignedUserName || 'Equipo Técnico' } · 📅 ${ mostrarFecha(t.completedAt) }</div>
               </div>
             </template>
           </div>
@@ -651,7 +651,7 @@
                 <div style="font-size:.72rem;color:#6b7280;font-weight:600;margin-bottom:2px;text-transform:uppercase;letter-spacing:.04em">Institución específica</div>
                 <div style="font-size:.83rem;color:#374151">${ b.institutionName }</div>
               </div>
-              <div class="cd-seg-meta">📅 ${ formatFecha(b.createdAt) }</div>
+              <div class="cd-seg-meta">📅 ${ mostrarFecha(b.createdAt) }</div>
               <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
                 <button @click="barrExpandido = barrExpandido === b.id ? null : b.id" style="background:none;border:none;padding:0;font-size:.78rem;color:#6b7280;cursor:pointer;display:flex;align-items:center;gap:4px">
                   ${ barrExpandido === b.id ? '▲ Ocultar detalle' : '▼ Ver descripción y tareas' }
@@ -735,12 +735,12 @@
               <div class="cd-seg-meta">
                 <!-- Realizado: muestra la fecha REAL de ejecución (completed_at). -->
                 <template v-if="(seg.is_completed || seg.status === 'REALIZADO') && seg.completed_at">
-                  📅 Realizado el ${ formatFecha(seg.completed_at) }
-                  <span style="color:#9ca3af"> &nbsp;·&nbsp; Programado: ${ formatFecha(seg.scheduled_date) }</span>
+                  📅 Realizado el ${ mostrarFecha(seg.completed_at) }
+                  <span style="color:#9ca3af"> &nbsp;·&nbsp; Programado: ${ fechaDMY(diaProgramado(seg)) }</span>
                 </template>
                 <!-- Pendiente / vencido: muestra la fecha programada. -->
                 <template v-else>
-                  📅 ${ formatFecha(seg.scheduled_date) }
+                  📅 ${ fechaDMY(diaProgramado(seg)) }
                   <span v-if="seg.scheduled_time && seg.scheduled_time !== '00:00'"> &nbsp;·&nbsp; 🕐 ${ seg.scheduled_time }</span>
                 </template>
                 <span v-if="seg.agent_id"> &nbsp;·&nbsp; 👤 ${ seg.agent_full_name || nombreAgente(seg.agent_id) }</span>
@@ -1617,9 +1617,12 @@ var home = Vue.createApp({
       return this.allTabs.filter(function(t) { return t.id === 'info' || t.id === 'barreras'; });
     },
     proximoSeguimiento() {
-      // Buscar el primer seguimiento PENDIENTE ordenado por fecha (ya vienen ordenados del backend)
+      // Primer seguimiento PENDIENTE de hoy en adelante (ya vienen ordenados por fecha
+      // del backend). Mismo criterio que la columna "Próximo seguimiento" de la lista.
+      var hoy = this.hoyBogota();
       for (var i = 0; i < this.followUpsV2.length; i++) {
-        if (this.followUpsV2[i].status === 'PENDIENTE' && !this.followUpsV2[i].is_completed) {
+        if (this.followUpsV2[i].status === 'PENDIENTE' && !this.followUpsV2[i].is_completed &&
+            this.diaProgramado(this.followUpsV2[i]) >= hoy) {
           return this.followUpsV2[i];
         }
       }
@@ -1684,7 +1687,7 @@ var home = Vue.createApp({
         var fecha = match[1].substring(0, 10);
         var nombre = match[2].trim();
         var rol = match[3].trim();
-        return nombre + ' [' + rol + '] · ' + fecha;
+        return nombre + ' [' + rol + '] · ' + this.fechaDMY(fecha);
       }
       return ultima;
     },
@@ -2052,6 +2055,35 @@ var home = Vue.createApp({
       if (!b) return '';
       return (b.sector || 'Barrera') + (b.institutionName ? ' · ' + b.institutionName : '');
     },
+    // diaProgramado día calendario (YYYY-MM-DD) de un seguimiento. Misma regla que
+    // followUpScheduledDayExpr de cases_list_repository.go, para que el detalle y la
+    // lista de casos muestren el mismo día. El calendario automático guarda las fechas
+    // sin hora a medianoche UTC; convertirlas a Bogotá las corría al día anterior.
+    // Medianoche UTC exacta = fecha sin hora → día UTC (salvo scheduled_time 19:00,
+    // que sí es una hora real en Colombia). Lo demás → día en Bogotá.
+    diaProgramado(seg) {
+      var f = seg && seg.scheduled_date;
+      if (!f) return '';
+      if (f.indexOf('T') === -1) return f.substring(0, 10);
+      var d = new Date(f);
+      if (isNaN(d.getTime())) return f.substring(0, 10);
+      var medianocheUTC = d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0;
+      if (medianocheUTC && String(seg.scheduled_time || '').indexOf('19:00') !== 0) {
+        return d.toISOString().substring(0, 10);
+      }
+      return this.formatFecha(f);
+    },
+    // fechaDMY pasa "YYYY-MM-DD" a "DD/MM/YYYY", el mismo formato de la lista de casos.
+    // Solo para mostrar: las comparaciones de fechas siguen usando YYYY-MM-DD.
+    fechaDMY(ymd) {
+      var s = String(ymd || '');
+      if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return s || '—';
+      return s.substring(8, 10) + '/' + s.substring(5, 7) + '/' + s.substring(0, 4) + s.substring(10);
+    },
+    // mostrarFecha = formatFecha en formato DD/MM/YYYY para pantalla.
+    mostrarFecha(f) {
+      return this.fechaDMY(this.formatFecha(f));
+    },
     formatFecha(f) {
       if (!f) return '—';
       if (f.indexOf('T') === -1) return f.substring(0, 10);
@@ -2066,16 +2098,16 @@ var home = Vue.createApp({
     formatFechaHora(f) {
       if (!f) return '—';
       // Si no tiene hora (solo fecha, sin 'T'), no hay timestamp real que convertir
-      if (f.indexOf('T') === -1) return f.substring(0, 10);
+      if (f.indexOf('T') === -1) return this.fechaDMY(f.substring(0, 10));
       var d = new Date(f);
-      if (isNaN(d.getTime())) return f.substring(0, 10);
+      if (isNaN(d.getTime())) return this.fechaDMY(f.substring(0, 10));
       // Convertir explícitamente a hora de Colombia (el valor viene en UTC desde el backend)
       var parts = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Bogota',
         year: 'numeric', month: '2-digit', day: '2-digit',
         hour: '2-digit', minute: '2-digit', hour12: false
       }).formatToParts(d).reduce(function(acc, p) { acc[p.type] = p.value; return acc; }, {});
-      return parts.year + '-' + parts.month + '-' + parts.day + ' ' + parts.hour + ':' + parts.minute;
+      return parts.day + '/' + parts.month + '/' + parts.year + ' ' + parts.hour + ':' + parts.minute;
     },
     psicosocialStatusLabel(status) {
       var map = {
@@ -2121,7 +2153,7 @@ var home = Vue.createApp({
       if (!seg) return false;
       if (seg.is_completed || seg.status === 'REALIZADO' || seg.status === 'CERRADO') return false;
       if (seg.status === 'VENCIDO') return true;
-      var fechaSeg = seg.scheduled_date ? this.formatFecha(seg.scheduled_date) : '';
+      var fechaSeg = this.diaProgramado(seg);
       if (!fechaSeg) return false;
       return fechaSeg < this.hoyBogota();
     },
@@ -2672,7 +2704,7 @@ var home = Vue.createApp({
     },
     editarSeguimiento(seg) {
       this.editarSegActual = seg;
-      this.editarSeg.fecha = seg.scheduled_date ? seg.scheduled_date.substring(0, 10) : '';
+      this.editarSeg.fecha = this.diaProgramado(seg);
       this.editarSeg.hora = (seg.scheduled_time && seg.scheduled_time !== '00:00') ? seg.scheduled_time : '';
       this.editarSegTocado = false;
       this.guardandoEditSeg = false;

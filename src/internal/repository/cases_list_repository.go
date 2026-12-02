@@ -15,6 +15,19 @@ import (
 // casesListTimezone zona horaria para filtros de fecha calendario (E-09: casos nuevos = hoy).
 const casesListTimezone = "America/Bogota"
 
+// followUpScheduledDayExpr día calendario programado de un follow_up_v2 (columnas sin alias).
+// El calendario automático guarda fechas sin hora a medianoche UTC (now.Truncate(24h));
+// pasarlas a Bogotá las corre al día anterior. Por eso: medianoche UTC exacta = fecha sin
+// hora → día UTC. Excepción: 19:00 en Bogotá también es medianoche UTC; si scheduled_time
+// dice 19:00 es una hora real. Todo lo demás (creados/editados en hora Colombia) → día Bogotá.
+// Debe coincidir con diaProgramado() de get_case_detail_sv.html.
+const followUpScheduledDayExpr = `(CASE
+    WHEN (scheduled_date AT TIME ZONE 'UTC')::time = TIME '00:00'
+     AND COALESCE(scheduled_time, '') NOT LIKE '19:00%'
+    THEN (scheduled_date AT TIME ZONE 'UTC')::date
+    ELSE (scheduled_date AT TIME ZONE '` + casesListTimezone + `')::date
+END)`
+
 // CasesListFilters parámetros de consulta para el listado de casos del componente casos-component.
 // Los filtros chip y dropdown son aditivos (combinables entre sí).
 type CasesListFilters struct {
@@ -203,24 +216,19 @@ const casesListSelectCols = `
         WHERE case_id = vc.victim_case_i_code
           AND status = 'PENDIENTE'
           AND deleted_at IS NULL
-          -- La fecha que pinta el detalle es formatFecha: los 10 primeros
-          -- caracteres del timestamp, sin convertir a America/Bogota.
-          -- scheduled_date suele guardarse a medianoche UTC; AT TIME ZONE
-          -- 'America/Bogota' la corre al día anterior y la lista adelantaba
-          -- el próximo seguimiento. Se compara el día UTC, el mismo del detalle.
-          AND (scheduled_date AT TIME ZONE 'UTC')::date >= (NOW() AT TIME ZONE 'UTC')::date
+          AND ` + followUpScheduledDayExpr + ` >= (NOW() AT TIME ZONE '` + casesListTimezone + `')::date
         ORDER BY scheduled_date ASC
         LIMIT 1
     ) AS next_follow_up_date,
     (
-        -- Misma fecha del próximo seguimiento ya formateada en hora Colombia (string),
-        -- para que el frontend la muestre sin re-convertir y sin desfase de día.
-        SELECT TO_CHAR(scheduled_date AT TIME ZONE '` + casesListTimezone + `', 'YYYY-MM-DD')
+        -- Día programado del próximo seguimiento (YYYY-MM-DD), con la misma regla
+        -- que usa el detalle del caso (diaProgramado); el frontend lo pinta tal cual.
+        SELECT TO_CHAR(` + followUpScheduledDayExpr + `, 'YYYY-MM-DD')
         FROM salvia.follow_up_v2
         WHERE case_id = vc.victim_case_i_code
           AND status = 'PENDIENTE'
           AND deleted_at IS NULL
-          AND (scheduled_date AT TIME ZONE '` + casesListTimezone + `')::date >= (NOW() AT TIME ZONE '` + casesListTimezone + `')::date
+          AND ` + followUpScheduledDayExpr + ` >= (NOW() AT TIME ZONE '` + casesListTimezone + `')::date
         ORDER BY scheduled_date ASC
         LIMIT 1
     ) AS next_follow_up_date_co,

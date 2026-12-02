@@ -143,14 +143,14 @@ COALESCE((
 `
 
 // decisionNextFollowUpExpr es el mismo próximo seguimiento que ordena el listado
-// (día UTC, igual que el detalle). Solo se usa en ORDER BY de la exportación.
+// (followUpScheduledDayExpr, igual que el detalle). Solo se usa en ORDER BY de la exportación.
 const decisionNextFollowUpExpr = `(
     SELECT scheduled_date
     FROM salvia.follow_up_v2
     WHERE case_id = vc.victim_case_i_code
       AND status = 'PENDIENTE'
       AND deleted_at IS NULL
-      AND (scheduled_date AT TIME ZONE 'UTC')::date >= (NOW() AT TIME ZONE 'UTC')::date
+      AND ` + followUpScheduledDayExpr + ` >= (NOW() AT TIME ZONE '` + casesListTimezone + `')::date
     ORDER BY scheduled_date ASC
     LIMIT 1
 )`
