@@ -87,7 +87,11 @@ type MedidaEmergenciaItem struct {
 	QuotedValue  *float64          `json:"quotedValue"`
 	QuoteComment string            `json:"quoteComment"`
 	QuoteLink    string            `json:"quoteLink"`
-	Traza        []MedidaTrazaItem `json:"traza"`
+	// QuoteStatus: decisión de Supervisión del Convenio sobre esta cotización
+	// ("aprobada" | "devuelta" | "" sin revisar) y su motivo si se devolvió.
+	QuoteStatus        string            `json:"quoteStatus"`
+	QuoteReviewComment string            `json:"quoteReviewComment"`
+	Traza              []MedidaTrazaItem `json:"traza"`
 }
 
 // CotizacionEstado resume el estado de la cotización de la remisión.
@@ -165,7 +169,8 @@ func mapTrackingErr(err error) error {
 		errors.Is(err, repository.ErrMeasureNotGrantable):
 		return fmt.Errorf("%w: %s", ErrMedidaConflicto, err.Error())
 	case errors.Is(err, repository.ErrQuoteWindowClosed),
-		errors.Is(err, repository.ErrMeasureNotQuotable):
+		errors.Is(err, repository.ErrMeasureNotQuotable),
+		errors.Is(err, repository.ErrMeasureQuoteApproved):
 		return fmt.Errorf("%w: %s", ErrMedidaConflicto, err.Error())
 	case errors.Is(err, repository.ErrMeasureProgressInvalid):
 		return ErrMedidaAvanceInvalido
@@ -363,7 +368,12 @@ func (s *emergencyMeasureTrackingService) SendQuotes(ctx context.Context, vista,
 			link = *m.QuoteLink
 		}
 		cotizaciones[key] = *m.QuotedValue
-		detalle[key] = map[string]interface{}{"valor": *m.QuotedValue, "comentario": comment, "link": link}
+		yaAprobada := m.QuoteStatus != nil && *m.QuoteStatus == models.EmergencyMeasureQuoteAprobada
+		detalle[key] = map[string]interface{}{"valor": *m.QuotedValue, "comentario": comment, "link": link, "measureId": m.ID, "yaAprobada": yaAprobada}
+		// Las ya aprobadas viajan solo como referencia: no es un reenvío de ellas.
+		if yaAprobada {
+			continue
+		}
 		v := *m.QuotedValue
 		events = append(events, models.EmergencyMeasureEvent{
 			MeasureID:   m.ID,
@@ -519,6 +529,16 @@ func buildMedidaItem(m models.EmergencyMeasure, events []models.EmergencyMeasure
 	}
 	if m.QuoteLink != nil {
 		item.QuoteLink = *m.QuoteLink
+	}
+	if m.QuoteStatus != nil {
+		item.QuoteStatus = *m.QuoteStatus
+	}
+	if m.QuoteReviewComment != nil {
+		item.QuoteReviewComment = *m.QuoteReviewComment
+	}
+	// Cotización aprobada: queda fija, Cruz Roja ya no la edita.
+	if item.QuoteStatus == models.EmergencyMeasureQuoteAprobada {
+		item.Cotizable = false
 	}
 
 	traza := []MedidaTrazaItem{}

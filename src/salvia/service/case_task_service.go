@@ -2162,6 +2162,20 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 	}
 	refID := strings.TrimSpace(*task.EmergencyMeasureReferralID)
 
+	// Aprobación POR MEDIDA (opción B): cada cotización pendiente se aprueba o se
+	// devuelve con su motivo. Las ya aprobadas en una ronda anterior no se tocan.
+	// Si alguna se devuelve, la remisión entera vuelve a Cruz Roja (solo recotiza
+	// las devueltas); si todas quedan aprobadas, avanza a gestión en territorio.
+	// fd["resultado"]/fd["observaciones"] se derivan de las decisiones para que el
+	// resto del flujo (chips, aviso de devolución, precarga) siga igual.
+	decisionesTx, rErr := s.prepararDecisionesCotizacion(ctx, refID, fd)
+	if rErr != nil {
+		return rErr
+	}
+	if b, mErr := json.Marshal(fd); mErr == nil {
+		formData = datatypes.JSON(b)
+	}
+
 	resultado, _ := fd["resultado"].(string)
 	resultado = strings.TrimSpace(resultado)
 
@@ -2195,6 +2209,9 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 			FormData:                   prevFormData,
 		}
 		if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := decisionesTx(tx); err != nil {
+				return err
+			}
 			// Retroceso optimista: por_aprobar_cotizaciones → por_cotizar.
 			res := tx.Exec(`
 				UPDATE salvia.emergency_measure_referral
@@ -2227,7 +2244,7 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 		}); err != nil {
 			return err
 		}
-		s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAprobarCotizacionesDevuelta", models.TimelineEventDevolucionEquipoTecnico, models.TimelineTypeDevolucionEquipoTecnico, "Supervisión del Convenio devolvió las cotizaciones a Cruz Roja. La remisión vuelve a por cotizar y se reabrió la carga de cotizaciones precargada con los valores anteriores. Observaciones: "+observaciones)
+		s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAprobarCotizacionesDevuelta", models.TimelineEventDevolucionEquipoTecnico, models.TimelineTypeDevolucionEquipoTecnico, "Supervisión del Convenio revisó las cotizaciones por medida y devolvió a Cruz Roja las que no cumplen. Las aprobadas quedan fijas; la remisión vuelve a por cotizar solo para recotizar las devueltas. "+resumenDecisionesCotizacion(fd))
 		return nil
 	}
 
@@ -2245,6 +2262,9 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 		EmergencyMeasureReferralID: &refID,
 	}
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := decisionesTx(tx); err != nil {
+			return err
+		}
 		res := tx.Exec(`
 			UPDATE salvia.emergency_measure_referral
 			   SET status = ?,
@@ -2275,8 +2295,149 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 	}); err != nil {
 		return err
 	}
-	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAprobarCotizaciones", models.TimelineEventContactoVictima, models.TimelineTypeContactoVictima, "Se aprobaron las cotizaciones. La remisión pasa a gestión de territorio.")
+	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAprobarCotizaciones", models.TimelineEventContactoVictima, models.TimelineTypeContactoVictima, "Se aprobaron las cotizaciones de todas las medidas. La remisión pasa a gestión de territorio.")
 	return nil
+}
+
+// decisionCotizacion es la decisión de Supervisión del Convenio sobre una medida.
+type decisionCotizacion struct {
+	MeasureID string   `json:"measureId"`
+	Medida    string   `json:"medida"`
+	Valor     *float64 `json:"valor,omitempty"`
+	Decision  string   `json:"decision"` // "aprobada" | "devuelta"
+	Motivo    string   `json:"motivo,omitempty"`
+	// Previa: ya estaba aprobada en una ronda anterior (no se volvió a decidir).
+	Previa bool `json:"previa,omitempty"`
+}
+
+// prepararDecisionesCotizacion valida las decisiones por medida que manda el
+// modal (fd["decisiones"]: { "<measureId>": { "decision": "aprobada|devuelta",
+// "motivo": "..." } }) contra las medidas activas cotizadas de la remisión, y
+// reescribe fd con resultado, observaciones y la lista "decisiones" para el
+// form_data de la tarea. Sin decisiones (cliente antiguo) aplica fd["resultado"]
+// a todas las pendientes. Devuelve la función que, dentro de la transacción,
+// guarda quote_status / quote_review_comment de cada medida decidida.
+func (s *caseTaskService) prepararDecisionesCotizacion(ctx context.Context, refID string, fd map[string]interface{}) (func(tx *gorm.DB) error, error) {
+	type medidaRow struct {
+		ID          string   `gorm:"column:id"`
+		Type        string   `gorm:"column:type"`
+		QuotedValue *float64 `gorm:"column:quoted_value"`
+		QuoteStatus *string  `gorm:"column:quote_status"`
+	}
+	var medidas []medidaRow
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT id::text AS id, type, quoted_value, quote_status
+		  FROM salvia.emergency_measure
+		 WHERE referral_id::text = ?
+		   AND status = ?
+		   AND deleted_at IS NULL
+		 ORDER BY created_at, id
+	`, refID, models.EmergencyMeasureStatusActive).Scan(&medidas).Error; err != nil {
+		return nil, fmt.Errorf("CompleteWithFormData: leer las medidas de la remisión: %w", err)
+	}
+
+	entrantes := map[string]map[string]interface{}{}
+	if raw, ok := fd["decisiones"].(map[string]interface{}); ok {
+		for id, v := range raw {
+			if m, ok := v.(map[string]interface{}); ok {
+				entrantes[strings.TrimSpace(id)] = m
+			}
+		}
+	}
+	legacy := len(entrantes) == 0
+	resultadoLegacy, _ := fd["resultado"].(string)
+	obsLegacy, _ := fd["observaciones"].(string)
+	obsLegacy = strings.TrimSpace(obsLegacy)
+
+	lista := []decisionCotizacion{}
+	aGuardar := []decisionCotizacion{}
+	devueltas := []string{}
+	for _, m := range medidas {
+		label := models.EmergencyMeasureTypeLabel(m.Type)
+		if m.QuoteStatus != nil && *m.QuoteStatus == models.EmergencyMeasureQuoteAprobada {
+			lista = append(lista, decisionCotizacion{MeasureID: m.ID, Medida: label, Valor: m.QuotedValue, Decision: models.EmergencyMeasureQuoteAprobada, Previa: true})
+			continue
+		}
+		d := decisionCotizacion{MeasureID: m.ID, Medida: label, Valor: m.QuotedValue}
+		if legacy {
+			if strings.TrimSpace(resultadoLegacy) == "aprobado" {
+				d.Decision = models.EmergencyMeasureQuoteAprobada
+			} else {
+				d.Decision = models.EmergencyMeasureQuoteDevuelta
+				d.Motivo = obsLegacy
+			}
+		} else {
+			e, ok := entrantes[m.ID]
+			if !ok {
+				return nil, fmt.Errorf("CompleteWithFormData: falta decidir la cotización de %s", label)
+			}
+			dec, _ := e["decision"].(string)
+			motivo, _ := e["motivo"].(string)
+			switch strings.TrimSpace(dec) {
+			case models.EmergencyMeasureQuoteAprobada:
+				d.Decision = models.EmergencyMeasureQuoteAprobada
+			case models.EmergencyMeasureQuoteDevuelta:
+				d.Decision = models.EmergencyMeasureQuoteDevuelta
+				d.Motivo = strings.TrimSpace(motivo)
+			default:
+				return nil, fmt.Errorf("CompleteWithFormData: falta decidir la cotización de %s", label)
+			}
+		}
+		if d.Decision == models.EmergencyMeasureQuoteDevuelta {
+			if d.Motivo == "" {
+				return nil, ErrDevolucionSinObservaciones
+			}
+			devueltas = append(devueltas, label+": "+d.Motivo)
+		}
+		lista = append(lista, d)
+		aGuardar = append(aGuardar, d)
+	}
+
+	fd["decisiones"] = lista
+	if len(devueltas) > 0 {
+		fd["resultado"] = "devuelto"
+		fd["observaciones"] = strings.Join(devueltas, "\n")
+	} else {
+		fd["resultado"] = "aprobado"
+		delete(fd, "observaciones")
+	}
+
+	return func(tx *gorm.DB) error {
+		for _, d := range aGuardar {
+			var comentario interface{}
+			if d.Motivo != "" {
+				comentario = d.Motivo
+			}
+			if err := tx.Exec(`
+				UPDATE salvia.emergency_measure
+				   SET quote_status = ?, quote_review_comment = ?, updated_at = NOW()
+				 WHERE id::text = ?
+			`, d.Decision, comentario, d.MeasureID).Error; err != nil {
+				return fmt.Errorf("CompleteWithFormData: guardar la decisión de %s: %w", d.Medida, err)
+			}
+		}
+		return nil
+	}, nil
+}
+
+// resumenDecisionesCotizacion arma el texto del timeline con las decisiones por medida.
+func resumenDecisionesCotizacion(fd map[string]interface{}) string {
+	lista, _ := fd["decisiones"].([]decisionCotizacion)
+	partes := []string{}
+	for _, d := range lista {
+		if d.Previa {
+			continue
+		}
+		if d.Decision == models.EmergencyMeasureQuoteDevuelta {
+			partes = append(partes, d.Medida+": devuelta ("+d.Motivo+")")
+		} else {
+			partes = append(partes, d.Medida+": aprobada")
+		}
+	}
+	if len(partes) == 0 {
+		return ""
+	}
+	return "Decisiones: " + strings.Join(partes, "; ") + "."
 }
 
 // completeGestionarTerritorio cierra la gestión del Enlace Territorial, deja la

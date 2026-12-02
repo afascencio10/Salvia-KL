@@ -35,7 +35,12 @@ type EmergencyMeasure struct {
 	QuotedValue  *float64       `gorm:"column:quoted_value;type:numeric(18,2)" json:"quotedValue,omitempty"`
 	QuoteComment *string        `gorm:"column:quote_comment;type:text" json:"quoteComment,omitempty"`
 	QuoteLink    *string        `gorm:"column:quote_link;type:text" json:"quoteLink,omitempty"`
-	CreatedAt    time.Time      `json:"createdAt"`
+	// Decisión de Supervisión del Convenio sobre la cotización de ESTA medida
+	// (tarea aprobar_cotizaciones): "aprobada" o "devuelta". Nula = sin revisar.
+	// Una medida aprobada queda bloqueada: Cruz Roja ya no la recotiza.
+	QuoteStatus        *string `gorm:"column:quote_status;type:varchar(20)" json:"quoteStatus,omitempty"`
+	QuoteReviewComment *string `gorm:"column:quote_review_comment;type:text" json:"quoteReviewComment,omitempty"`
+	CreatedAt          time.Time      `json:"createdAt"`
 	UpdatedAt    time.Time      `json:"updatedAt"`
 	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
 }
@@ -43,6 +48,12 @@ type EmergencyMeasure struct {
 func (EmergencyMeasure) TableName() string {
 	return "salvia.emergency_measure"
 }
+
+// Valores de EmergencyMeasure.QuoteStatus.
+const (
+	EmergencyMeasureQuoteAprobada = "aprobada"
+	EmergencyMeasureQuoteDevuelta = "devuelta"
+)
 
 const (
 	EmergencyMeasureStatusActive    = "ACTIVE"

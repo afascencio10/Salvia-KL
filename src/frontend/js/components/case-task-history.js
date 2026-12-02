@@ -319,8 +319,9 @@ app.component('case-task-history', {
         },
         textoResultadoRevision(tipo, f) {
             if (this.esDevuelto(f)) {
-                return tipo === 'aprobar_cotizaciones' ? 'No cumple — devuelta a Cruz Roja' : 'Devuelta';
+                return tipo === 'aprobar_cotizaciones' ? 'Algunas cotizaciones devueltas a Cruz Roja' : 'Devuelta';
             }
+            if (tipo === 'aprobar_cotizaciones') return 'Todas las cotizaciones aprobadas';
             if (tipo === 'revisar_trazabilidad') return 'Preaprobada';
             return 'Aprobada';
         },
@@ -665,7 +666,30 @@ app.component('case-task-history', {
                         <span class="cth-chip" :style="esDevuelto(fd(tarea)) ? 'background:#fffbeb;color:#92400e' : 'background:#ecfdf5;color:#047857'">\${ textoResultadoRevision(tarea.type, fd(tarea)) }</span>
                     </div>
                 </div>
-                <div class="cth-field" v-if="fd(tarea).observaciones">
+                <!-- Aprobación por medida: tabla de decisiones (form_data.decisiones). -->
+                <div v-if="tarea.type === 'aprobar_cotizaciones' && (fd(tarea).decisiones || []).length" style="overflow-x:auto;margin-bottom:12px">
+                    <table style="width:100%;border-collapse:collapse;font-size:13px">
+                        <thead>
+                            <tr style="text-align:left;color:#6b7280;font-size:11px;text-transform:uppercase">
+                                <th style="padding:6px 8px;border-bottom:1px solid #e5e7eb">Medida</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:right">Valor</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e5e7eb">Decisión</th>
+                                <th style="padding:6px 8px;border-bottom:1px solid #e5e7eb">Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(d, i) in fd(tarea).decisiones" :key="d.measureId || i">
+                                <td style="padding:6px 8px;border-bottom:1px solid #f3f4f6">\${ d.medida }</td>
+                                <td style="padding:6px 8px;border-bottom:1px solid #f3f4f6;text-align:right;white-space:nowrap">\${ d.valor != null ? formatearDinero(d.valor) : '—' }</td>
+                                <td style="padding:6px 8px;border-bottom:1px solid #f3f4f6;white-space:nowrap">
+                                    <span class="cth-chip" :style="d.decision === 'devuelta' ? 'background:#fffbeb;color:#92400e' : 'background:#ecfdf5;color:#047857'">\${ d.decision === 'devuelta' ? '↩ Devuelta' : (d.previa ? '✓ Aprobada antes' : '✓ Aprobada') }</span>
+                                </td>
+                                <td style="padding:6px 8px;border-bottom:1px solid #f3f4f6;white-space:pre-wrap">\${ d.motivo || '—' }</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="cth-field" v-else-if="fd(tarea).observaciones">
                     <label class="cth-field-label">\${ esDevuelto(fd(tarea)) ? 'Motivo de la devolución' : 'Observaciones' }</label>
                     <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).observaciones }</div>
                 </div>

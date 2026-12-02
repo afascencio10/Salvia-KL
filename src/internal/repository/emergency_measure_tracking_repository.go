@@ -19,6 +19,7 @@ var (
 	ErrMeasureProgressInvalid = errSentinel("el avance debe ser un entero entre 0 y 100")
 	ErrQuoteWindowClosed      = errSentinel("las cotizaciones solo se pueden cargar mientras la remisión está por cotizar y tiene una tarea de cargar cotizaciones pendiente")
 	ErrMeasureNotQuotable     = errSentinel("la medida no está activa, no se puede cotizar")
+	ErrMeasureQuoteApproved   = errSentinel("la cotización de esta medida ya fue aprobada por Supervisión del Convenio y no se puede modificar")
 )
 
 // EmergencyMeasureTrackingRepository lee y escribe la trazabilidad de las
@@ -186,6 +187,9 @@ func (r *emergencyMeasureTrackingRepository) SaveQuote(ctx context.Context, refe
 		}
 		if m.Status != models.EmergencyMeasureStatusActive {
 			return ErrMeasureNotQuotable
+		}
+		if m.QuoteStatus != nil && *m.QuoteStatus == models.EmergencyMeasureQuoteAprobada {
+			return ErrMeasureQuoteApproved
 		}
 		if err := tx.Model(&models.EmergencyMeasure{}).
 			Where("id::text = ?", m.ID).

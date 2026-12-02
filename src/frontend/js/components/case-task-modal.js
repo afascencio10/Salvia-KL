@@ -637,6 +637,9 @@ app.component('case-task-modal', {
             caracterizacionContextoAbierto: true,
             // true si la entrevista fue devuelta y se abrió con lo diligenciado antes.
             caracterizacionPrecargadaDevolucion: false,
+            // Aprobar cotizaciones por medida: medidas de la remisión con su
+            // cotización vigente (GET /emergency-measure-referrals/:id/medidas).
+            cotAprobar: { cargando: false, error: '', medidas: [] },
             // Resumen de la sección Resultado del formulario (ver cargarResumenCaracterizacion).
             caracterizacionResumen: { cargando: false, listo: false, error: '', hallazgos: '', planAccion: '', enlaceCruzRoja: '', enlaceDeclaracion: '', medidas: [] },
 
@@ -932,6 +935,29 @@ app.component('case-task-modal', {
         // expone en tarea.cotizacionesCargadas ({ "<medida>": valor }). Fallback: si
         // no hay cotizaciones previas, lista las medidas de la remisión
         // (tarea.referralMeasures) con valor 0, para no dejar el panel vacío.
+        // Aprobación por medida: pendientes = activas cuya cotización no se aprobó
+        // en una ronda anterior; previas = ya aprobadas (fijas, solo lectura).
+        cotAprobarPendientes() {
+            return (this.cotAprobar.medidas || []).filter(function(m) {
+                return m.status === 'ACTIVE' && m.quoteStatus !== 'aprobada';
+            });
+        },
+        cotAprobarPrevias() {
+            return (this.cotAprobar.medidas || []).filter(function(m) {
+                return m.status === 'ACTIVE' && m.quoteStatus === 'aprobada';
+            });
+        },
+        cotAprobarHayDevueltas() {
+            var dec = (this.form && this.form.decisiones) || {};
+            return this.cotAprobarPendientes.some(function(m) {
+                return dec[m.id] && dec[m.id].decision === 'devuelta';
+            });
+        },
+        cotAprobarTotal() {
+            return (this.cotAprobar.medidas || []).reduce(function(s, m) {
+                return s + (m.status === 'ACTIVE' ? (Number(m.quotedValue) || 0) : 0);
+            }, 0);
+        },
         cotizacionesAprobarResumen() {
             var cot = (this.tarea && this.tarea.cotizacionesCargadas) || null;
             var filas = [];
@@ -1160,11 +1186,18 @@ app.component('case-task-modal', {
                     return true;
                 }
                 */
-                case 'aprobar_cotizaciones':
-                    // Válido si se aprueba, o si no cumple con observaciones no vacías.
-                    if (f.resultado === 'aprobado') return true;
-                    if (f.resultado === 'no_cumple') return !!(f.observaciones && String(f.observaciones).trim());
-                    return false;
+                case 'aprobar_cotizaciones': {
+                    // Por medida: cada cotización pendiente debe quedar aprobada o
+                    // devuelta (con motivo). Las aprobadas antes no se deciden.
+                    var pend = this.cotAprobarPendientes;
+                    if (this.cotAprobar.cargando || this.cotAprobar.error || !pend.length) return false;
+                    var dec = (f && f.decisiones) || {};
+                    return pend.every(function(m) {
+                        var d = dec[m.id] || {};
+                        if (d.decision === 'aprobada') return true;
+                        return d.decision === 'devuelta' && !!String(d.motivo || '').trim();
+                    });
+                }
                 case 'gestionar_territorio':
                     // Ambos obligatorios: fecha de gestión y acciones (trim) no vacías.
                     return !!(f.fechaGestion && String(f.fechaGestion).trim()) &&
@@ -1474,6 +1507,33 @@ app.component('case-task-modal', {
         // Contexto de la entrevista: detalle de la remisión (motivo, quién remitió,
         // caseICode para <case-info>) y medidas ya registradas en la remisión,
         // separando las de riesgo inminente. Solo lectura; no bloquea el modal.
+        // Carga las medidas de la remisión con su cotización vigente y estado de
+        // revisión, e inicializa una decisión vacía por cada cotización pendiente.
+        async cargarCotizacionesAprobar() {
+            this.cotAprobar = { cargando: true, error: '', medidas: [] };
+            var st = this.cotAprobar;
+            var id = this.tarea && this.tarea.emergencyMeasureReferralId;
+            if (!id) { st.cargando = false; st.error = 'La tarea no tiene remisión.'; return; }
+            try {
+                const res = await fetch('/api/v1/emergency-measure-referrals/' + encodeURIComponent(id) + '/medidas');
+                if (!res.ok) throw new Error('Error ' + res.status);
+                const data = await res.json();
+                st.medidas = (data && data.items) || [];
+                var dec = {};
+                this.cotAprobarPendientes.forEach(function(m) { dec[m.id] = { decision: '', motivo: '' }; });
+                this.form.decisiones = dec;
+            } catch (e) {
+                st.error = 'No se pudieron cargar las cotizaciones de la remisión.';
+            } finally {
+                st.cargando = false;
+            }
+        },
+        decidirCotizacion(medida, decision) {
+            if (!this.form.decisiones) this.form.decisiones = {};
+            var d = this.form.decisiones[medida.id] || { decision: '', motivo: '' };
+            d.decision = decision;
+            this.form.decisiones[medida.id] = Object.assign({}, d);
+        },
         async cargarContextoCaracterizacion() {
             this.caracterizacionContexto = { cargando: true, error: '', remision: null, medidas: [] };
             // Se muta el proxy reactivo (no el objeto crudo) para que la vista se actualice.
@@ -1773,11 +1833,11 @@ app.component('case-task-modal', {
                 }
                 */
                 case 'aprobar_cotizaciones':
-                    // resultado: '' | 'aprobado' | 'no_cumple'; observaciones solo
-                    // aplica cuando no cumple (devolución). El panel de resumen con los
-                    // montos cargados por Cruz Roja y el Total se arman en computeds a
-                    // partir de this.tarea.cotizacionesCargadas.
-                    this.form = { resultado: '', observaciones: '' };
+                    // Aprobación por medida: decisiones { measureId: { decision, motivo } }.
+                    // Las medidas y sus cotizaciones vigentes se leen de la pestaña
+                    // Medidas de la remisión (cargarCotizacionesAprobar).
+                    this.form = { decisiones: {} };
+                    this.cargarCotizacionesAprobar();
                     break;
                 case 'gestionar_territorio':
                     // fechaGestion: string ISO yyyy-mm-dd (input type=date);
@@ -2485,16 +2545,20 @@ app.component('case-task-modal', {
                     return { cotizaciones: cotizaciones };
                 }
                 */
-                case 'aprobar_cotizaciones':
-                    // No cumple → devolución automática: el backend exige observaciones
-                    // y trata cualquier resultado distinto de 'aprobado' como devolución.
-                    // Se envía resultado:'devuelto' para que la tarea cerrada luzca el
-                    // chip ámbar "Devuelto" (el front lo detecta por resultado==='devuelto').
-                    if (f.resultado === 'no_cumple') {
-                        return { resultado: 'devuelto', observaciones: String(f.observaciones || '').trim() };
-                    }
-                    // Camino feliz: avanza a aprobadas y crea gestionar_territorio (rol en).
-                    return { resultado: 'aprobado' };
+                case 'aprobar_cotizaciones': {
+                    // Decisión por medida. El backend deriva resultado/observaciones:
+                    // si alguna se devuelve, vuelve a Cruz Roja solo para esas.
+                    var decisiones = {};
+                    var dec = (f && f.decisiones) || {};
+                    this.cotAprobarPendientes.forEach(function(m) {
+                        var d = dec[m.id] || {};
+                        decisiones[m.id] = {
+                            decision: d.decision,
+                            motivo: d.decision === 'devuelta' ? String(d.motivo || '').trim() : '',
+                        };
+                    });
+                    return { decisiones: decisiones };
+                }
                 case 'gestionar_territorio':
                     // Payload persistido en el form_data de la tarea al cerrarla Done.
                     return {
@@ -4006,26 +4070,48 @@ app.component('case-task-modal', {
             <!-- Panel de resumen (solo lectura): cada medida con el valor cotizado por
                  Cruz Roja (tarea.cotizacionesCargadas), formateado en COP, y una fila
                  final con el Total. Fallback: medidas de la remisión con valor 0. -->
-            <p class="ctm-label" style="margin-bottom:10px">Valores cotizados por Cruz Roja</p>
-            <div class="ctm-context-box">
-                <div v-for="fila in cotizacionesAprobarResumen" :key="fila.label" class="ctm-resumen-row" style="flex-wrap:wrap">
-                    <span class="ctm-resumen-label">\${ fila.label }:</span>
-                    <span class="ctm-resumen-valor">\${ formatCOP(fila.valor) }</span>
-                    <div v-if="fila.comentario" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0">Comentario: \${ fila.comentario }</div>
-                    <div v-if="fila.link" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0">Link: <a :href="fila.link" target="_blank" rel="noopener noreferrer">\${ fila.link }</a></div>
+            <!-- Aprobación POR MEDIDA: cada cotización pendiente se aprueba o se devuelve
+                 con su motivo. Si alguna se devuelve, vuelve a Cruz Roja solo para
+                 recotizar esas; las aprobadas quedan fijas. -->
+            <p v-if="cotAprobar.cargando" class="ctm-hint"><i class="fas fa-circle-notch fa-spin"></i> Cargando cotizaciones…</p>
+            <p v-else-if="cotAprobar.error" class="ctm-hint" style="color:#b91c1c">\${ cotAprobar.error }</p>
+            <template v-else>
+                <p class="ctm-label" style="margin-bottom:6px">Revisa cada medida</p>
+                <p class="ctm-hint" style="margin:0 0 10px">Aprueba o devuelve cada cotización. Las devueltas vuelven a Cruz Roja con tu motivo; la remisión avanza a gestión en territorio cuando todas estén aprobadas.</p>
+                <p v-if="!cotAprobarPendientes.length" class="ctm-hint">No hay cotizaciones pendientes de revisión.</p>
+                <div v-for="m in cotAprobarPendientes" :key="m.id" class="ctm-context-box" style="margin-bottom:10px">
+                    <div class="ctm-resumen-row" style="flex-wrap:wrap">
+                        <span class="ctm-resumen-label">\${ m.typeLabel }:</span>
+                        <span class="ctm-resumen-valor">\${ formatCOP(m.quotedValue) }</span>
+                        <div v-if="m.quoteComment" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0">Comentario: \${ m.quoteComment }</div>
+                        <div v-if="m.quoteLink && (m.quoteLink.toLowerCase().indexOf('http://') === 0 || m.quoteLink.toLowerCase().indexOf('https://') === 0)" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0">Link: <a :href="m.quoteLink" target="_blank" rel="noopener noreferrer">\${ m.quoteLink }</a></div>
+                        <div v-if="m.quoteStatus === 'devuelta'" class="ctm-hint" style="flex-basis:100%;margin:2px 0 0;color:#92400e">Recotizada tras devolución<span v-if="m.quoteReviewComment">. Motivo anterior: \${ m.quoteReviewComment }</span></div>
+                    </div>
+                    <div style="display:flex;gap:8px;margin-top:8px">
+                        <button type="button" class="ctm-resultado" style="margin:0" :class="{ 'is-aprobado': form.decisiones && form.decisiones[m.id] && form.decisiones[m.id].decision === 'aprobada' }" @click="decidirCotizacion(m, 'aprobada')">✓ Aprobar</button>
+                        <button type="button" class="ctm-resultado" style="margin:0" :class="{ 'is-devuelto': form.decisiones && form.decisiones[m.id] && form.decisiones[m.id].decision === 'devuelta' }" @click="decidirCotizacion(m, 'devuelta')">✕ No cumple</button>
+                    </div>
+                    <div v-if="form.decisiones && form.decisiones[m.id] && form.decisiones[m.id].decision === 'devuelta'" class="ctm-field" style="margin:10px 0 0">
+                        <label class="ctm-label">Motivo para Cruz Roja <span class="req">*</span></label>
+                        <textarea class="ctm-textarea" rows="3" maxlength="2000" v-model="form.decisiones[m.id].motivo" placeholder="Explica por qué este valor no se ajusta a la Resolución 860 de 2024..."></textarea>
+                    </div>
                 </div>
-                <div class="ctm-resumen-row" style="border-top:1px solid #e5e7eb;margin-top:6px;padding-top:6px;font-weight:800">
-                    <span class="ctm-resumen-label">Total:</span>
-                    <span class="ctm-resumen-valor">\${ formatCOP(totalCotizacionesAprobar) }</span>
+                <template v-if="cotAprobarPrevias.length">
+                    <p class="ctm-label" style="margin:6px 0">Ya aprobadas en una revisión anterior</p>
+                    <div class="ctm-context-box" style="margin-bottom:10px">
+                        <div v-for="m in cotAprobarPrevias" :key="m.id" class="ctm-resumen-row">
+                            <span class="ctm-resumen-label">\${ m.typeLabel }: ✓</span>
+                            <span class="ctm-resumen-valor">\${ formatCOP(m.quotedValue) }</span>
+                        </div>
+                    </div>
+                </template>
+                <div class="ctm-context-box">
+                    <div class="ctm-resumen-row" style="font-weight:800">
+                        <span class="ctm-resumen-label">Total cotizado:</span>
+                        <span class="ctm-resumen-valor">\${ formatCOP(cotAprobarTotal) }</span>
+                    </div>
                 </div>
-            </div>
-            <p class="ctm-label" style="margin-bottom:10px">Resultado de la revisión</p>
-            <button type="button" class="ctm-resultado" :class="{ 'is-aprobado': form.resultado === 'aprobado' }" @click="form.resultado = 'aprobado'">✓ Aprobar cotizaciones</button>
-            <button type="button" class="ctm-resultado" :class="{ 'is-devuelto': form.resultado === 'no_cumple' }" @click="form.resultado = 'no_cumple'">✕ No cumple</button>
-            <div v-if="form.resultado === 'no_cumple'" class="ctm-field" style="margin-top:12px">
-                <label class="ctm-label">Observaciones para Cruz Roja</label>
-                <textarea class="ctm-textarea" rows="4" maxlength="2000" v-model="form.observaciones" placeholder="Explica qué valores no se ajustan a la Resolución 860 de 2024..."></textarea>
-            </div>
+            </template>
         </template>
 
         <template v-else-if="tarea && tarea.type === 'gestionar_territorio'">
@@ -4125,7 +4211,7 @@ app.component('case-task-modal', {
             Cancelar
         </button>
         <button class="ctm-btn ctm-btn-confirm" @click="confirmar"
-            :class="{ 'is-aprobar': tarea && ((tarea.type === 'revisar_caracterizacion' && form.resultado === 'aprobado') || (tarea.type === 'revisar_trazabilidad' && form.resultado === 'preaprobado') || (tarea.type === 'aprobar_cotizaciones' && form.resultado === 'aprobado') || (tarea.type === 'aprobar_solicitud_entidad' && form.resultado === 'aprobado') || tarea.type === 'cargar_cotizaciones' || tarea.type === 'gestionar_territorio' || tarea.type === 'marcar_otorgadas' || tarea.type === 'remitir_solicitud_entidad'), 'is-devolver': tarea && ((tarea.type === 'revisar_caracterizacion' || tarea.type === 'revisar_trazabilidad') && form.resultado === 'devuelto') || (tarea.type === 'aprobar_cotizaciones' && form.resultado === 'no_cumple') || (tarea.type === 'aprobar_solicitud_entidad' && form.resultado === 'devuelto') }"
+            :class="{ 'is-aprobar': tarea && ((tarea.type === 'revisar_caracterizacion' && form.resultado === 'aprobado') || (tarea.type === 'revisar_trazabilidad' && form.resultado === 'preaprobado') || (tarea.type === 'aprobar_cotizaciones' && !cotAprobarHayDevueltas) || (tarea.type === 'aprobar_solicitud_entidad' && form.resultado === 'aprobado') || tarea.type === 'cargar_cotizaciones' || tarea.type === 'gestionar_territorio' || tarea.type === 'marcar_otorgadas' || tarea.type === 'remitir_solicitud_entidad'), 'is-devolver': tarea && ((tarea.type === 'revisar_caracterizacion' || tarea.type === 'revisar_trazabilidad') && form.resultado === 'devuelto') || (tarea.type === 'aprobar_cotizaciones' && cotAprobarHayDevueltas) || (tarea.type === 'aprobar_solicitud_entidad' && form.resultado === 'devuelto') }"
             :disabled="!formularioValido || guardando || cargandoTarea">
             <template v-if="guardando">
                 <i class="fas fa-circle-notch fa-spin"></i> Guardando…
@@ -4186,7 +4272,7 @@ app.component('case-task-modal', {
                     Enviar cotizaciones
                 </template>
                 <template v-else-if="tarea && tarea.type === 'aprobar_cotizaciones'">
-                    \${ form.resultado === 'no_cumple' ? 'Devolver a Cruz Roja' : 'Aprobar cotizaciones' }
+                    \${ cotAprobarHayDevueltas ? 'Guardar y devolver a Cruz Roja' : 'Aprobar cotizaciones' }
                 </template>
                 <template v-else-if="tarea && tarea.type === 'gestionar_territorio'">
                     Guardar gestión
