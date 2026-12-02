@@ -322,6 +322,37 @@
         }
         .ctm-section-title:first-child { margin-top: 0; }
 
+        /* Contexto de la barrera (comite_caso nacido de "Alerta por barreras") */
+        .ctm-barreras-ctx { margin-bottom: 16px; }
+        .ctm-barrera { border: 1px solid #fecaca; border-radius: 10px; margin-bottom: 8px; overflow: hidden; background: #fff; }
+        .ctm-barrera:last-child { margin-bottom: 0; }
+        .ctm-barrera-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; background: #fef2f2; border: none; cursor: pointer; text-align: left; }
+        .ctm-barrera-head > i.fa-exclamation-triangle { color: #dc2626; font-size: 14px; }
+        .ctm-barrera-titulo { flex: 1; min-width: 0; }
+        .ctm-barrera-titulo strong { display: block; font-size: 12.5px; color: #991b1b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ctm-barrera-titulo small { display: block; font-size: 11px; color: #b91c1c; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ctm-barrera-chevron { color: #b91c1c; font-size: 11px; transition: transform .15s; }
+        .ctm-barrera-chevron.abierto { transform: rotate(180deg); }
+        .ctm-pill { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+        .ctm-pill-open { background: #fee2e2; color: #b91c1c; }
+        .ctm-pill-gestion { background: #fef3c7; color: #92400e; }
+        .ctm-pill-articulada { background: #dbeafe; color: #1d4ed8; }
+        .ctm-pill-managed { background: #dcfce7; color: #15803d; }
+        .ctm-barrera-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+        .ctm-barrera-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+        .ctm-barrera-dato { min-width: 0; }
+        .ctm-barrera-dato.full { grid-column: 1 / -1; }
+        .ctm-barrera-lbl { display: block; font-size: 10.5px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+        .ctm-barrera-val { font-size: 12.5px; color: #111827; line-height: 1.35; word-break: break-word; }
+        .ctm-barrera-val.muted { color: #9ca3af; font-style: italic; }
+        .ctm-barrera-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+        .ctm-chip { font-size: 11.5px; padding: 2px 8px; border-radius: 6px; background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; line-height: 1.4; }
+        .ctm-chip-entidad { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .ctm-barrera-desc { font-size: 12.5px; color: #374151; line-height: 1.45; white-space: pre-wrap; max-height: 96px; overflow-y: auto; padding: 8px 10px; background: #f9fafb; border-radius: 6px; }
+        .ctm-barrera-link { align-self: flex-start; font-size: 12px; font-weight: 600; color: #5106A7; text-decoration: none; }
+        .ctm-barrera-link:hover { text-decoration: underline; }
+        @media (max-width: 480px) { .ctm-barrera-grid { grid-template-columns: 1fr; } }
+
         /* Footer */
         .ctm-footer {
             display: flex;
@@ -663,6 +694,9 @@ app.component('case-task-modal', {
                 scope: '',
             },
 
+            // Contexto de barreras (comite_caso): tarjetas plegables, { barrierId: abierta }
+            barreraCtxAbierto: {},
+
             // Activar Enlace (comite_caso)
             barrerasCaso: [],          // barreras activas del caso (selector opcional, tarea sin barrera)
             enlacesDepartamento: [],   // enlaces 'en' del departamento del caso
@@ -698,6 +732,20 @@ app.component('case-task-modal', {
     },
 
     computed: {
+        // ── Contexto de barreras (comite_caso) ──
+        // Mesa nacida de "Alerta por barreras": la barrera que la generó.
+        // Mesa abierta a mano: las barreras activas del caso (vacío = no se muestra nada).
+        barrerasCtxLista() {
+            const t = this.tarea;
+            if (!t) return [];
+            if (t.barreraContexto) return [t.barreraContexto];
+            return Array.isArray(t.barrerasActivasContexto) ? t.barrerasActivasContexto : [];
+        },
+        barrerasCtxTitulo() {
+            if (this.tarea && this.tarea.barreraContexto) return 'Barrera que generó la alerta';
+            const n = this.barrerasCtxLista.length;
+            return n === 1 ? 'Barrera activa del caso' : 'Barreras activas del caso (' + n + ')';
+        },
         entidadesFiltradas() {
             if (!this.entidadBusqueda) return this.entidades;
             var q = this.entidadBusqueda.toLowerCase();
@@ -1280,6 +1328,42 @@ app.component('case-task-modal', {
     },
 
     methods: {
+        // ── Contexto de barreras (comite_caso): helpers por barrera ──
+        entidadBarreraCtx(b) {
+            if (!b) return '';
+            return b.entidad || b.sede || (b.instituciones && b.instituciones[0]) || b.institucionNombre || '';
+        },
+        ubicacionBarreraCtx(b) {
+            if (!b) return '';
+            const partes = [b.municipio, b.ciudad, b.departamento].filter(Boolean);
+            // Sin repetir cuando municipio y ciudad tienen el mismo nombre
+            return partes.filter(function(p, i) { return partes.indexOf(p) === i; }).join(', ');
+        },
+        pillBarreraCtx(b) {
+            const s = b ? b.status : '';
+            const map = {
+                'OPEN':       { texto: 'Abierta',    clase: 'ctm-pill-open' },
+                'En Gestion': { texto: 'En gestión', clase: 'ctm-pill-gestion' },
+                'Articulada': { texto: 'Articulada', clase: 'ctm-pill-articulada' },
+                'MANAGED':    { texto: 'Gestionada', clase: 'ctm-pill-managed' },
+            };
+            return map[s] || { texto: s || 'Sin estado', clase: 'ctm-pill-open' };
+        },
+        // Cada tarjeta se pliega por separado; la primera arranca abierta.
+        barreraCtxEstaAbierta(b, idx) {
+            const v = this.barreraCtxAbierto[b.id];
+            return v === undefined ? idx === 0 : v;
+        },
+        toggleBarreraCtx(b, idx) {
+            this.barreraCtxAbierto = Object.assign({}, this.barreraCtxAbierto, { [b.id]: !this.barreraCtxEstaAbierta(b, idx) });
+        },
+        // fechaCortaCtx: "YYYY-MM-DD..." → "DD/MM/YYYY" (contexto de la barrera).
+        fechaCortaCtx(f) {
+            const s = String(f || '');
+            if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return s || '—';
+            return s.substring(8, 10) + '/' + s.substring(5, 7) + '/' + s.substring(0, 4);
+        },
+
         /* ── Public API ──────────────────────────────────────────────────── */
 
         async open(taskId) {
@@ -1298,6 +1382,7 @@ app.component('case-task-modal', {
             this.entityName = '';
             this.intentosPrevios = 0;
             this.cargandoIntentos = false;
+            this.barreraCtxAbierto = {};
 
             try {
                 const res = await fetch('/api/v1/case-tasks/' + taskId);
@@ -3159,6 +3244,85 @@ app.component('case-task-modal', {
                 <div style="padding:12px 14px;background:#f5f3ff;border:1.5px solid #e9d5ff;border-radius:8px;color:#374151;font-size:13px;line-height:1.5;white-space:pre-wrap">
                     \${ tarea.description }
                 </div>
+            </div>
+
+            <!-- Contexto de barreras: la que generó la alerta, o (mesa abierta a mano) las
+                 barreras activas del caso. Sin barreras no se muestra nada. -->
+            <div v-if="barrerasCtxLista.length > 0" class="ctm-barreras-ctx">
+            <p class="ctm-section-title" style="color:#b91c1c">
+                <i class="fas fa-exclamation-triangle"></i> \${ barrerasCtxTitulo }
+            </p>
+            <div v-for="(bc, bIdx) in barrerasCtxLista" :key="'bctx-' + bc.id" class="ctm-barrera">
+                <button type="button" class="ctm-barrera-head" @click="toggleBarreraCtx(bc, bIdx)">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span class="ctm-barrera-titulo">
+                        <strong>\${ bc.barreras.length ? bc.barreras[0] + (bc.barreras.length > 1 ? ' +' + (bc.barreras.length - 1) : '') : (bc.otraBarrera || 'Barrera') }</strong>
+                        <small>\${ [bc.sector, entidadBarreraCtx(bc)].filter(Boolean).join(' · ') || 'Sin sector' }</small>
+                    </span>
+                    <span :class="['ctm-pill', pillBarreraCtx(bc).clase]">\${ pillBarreraCtx(bc).texto }</span>
+                    <i :class="['fas fa-chevron-down ctm-barrera-chevron', barreraCtxEstaAbierta(bc, bIdx) ? 'abierto' : '']"></i>
+                </button>
+                <div v-show="barreraCtxEstaAbierta(bc, bIdx)" class="ctm-barrera-body">
+                    <div v-if="bc.barreras.length || bc.otraBarrera">
+                        <span class="ctm-barrera-lbl">Barrera identificada</span>
+                        <div class="ctm-barrera-chips">
+                            <span v-for="b in bc.barreras" :key="'b-' + b" class="ctm-chip">\${ b }</span>
+                            <span v-if="bc.otraBarrera" class="ctm-chip">\${ bc.otraBarrera }</span>
+                        </div>
+                    </div>
+                    <div class="ctm-barrera-grid">
+                        <div class="ctm-barrera-dato full">
+                            <span class="ctm-barrera-lbl">Entidad</span>
+                            <div v-if="bc.entidad || bc.sede" class="ctm-barrera-val">
+                                <strong>\${ bc.entidad || bc.sede }</strong>
+                                <span v-if="bc.entidad && bc.sede && bc.sede !== bc.entidad" style="color:#6b7280"> · Sede: \${ bc.sede }</span>
+                            </div>
+                            <div v-else-if="bc.instituciones.length || bc.institucionNombre" class="ctm-barrera-chips">
+                                <span v-for="i in bc.instituciones" :key="'i-' + i" class="ctm-chip ctm-chip-entidad">\${ i }</span>
+                                <span v-if="bc.institucionNombre" class="ctm-chip ctm-chip-entidad">\${ bc.institucionNombre }</span>
+                            </div>
+                            <div v-else class="ctm-barrera-val muted">Sin entidad registrada</div>
+                        </div>
+                        <div v-if="bc.dependencia" class="ctm-barrera-dato">
+                            <span class="ctm-barrera-lbl">Dependencia / funcionario</span>
+                            <div class="ctm-barrera-val">\${ bc.dependencia }</div>
+                        </div>
+                        <div class="ctm-barrera-dato">
+                            <span class="ctm-barrera-lbl">Ubicación</span>
+                            <div :class="['ctm-barrera-val', ubicacionBarreraCtx(bc) ? '' : 'muted']">\${ ubicacionBarreraCtx(bc) || 'Sin ubicación' }</div>
+                        </div>
+                        <div class="ctm-barrera-dato">
+                            <span class="ctm-barrera-lbl">Identificada</span>
+                            <div class="ctm-barrera-val">
+                                \${ fechaCortaCtx(bc.identificadaEl) }<span v-if="bc.identificadaPor" style="color:#6b7280"> · \${ bc.identificadaPor }</span>
+                            </div>
+                        </div>
+                        <div v-if="bc.fechaBarrera" class="ctm-barrera-dato">
+                            <span class="ctm-barrera-lbl">Fecha de la barrera</span>
+                            <div class="ctm-barrera-val">\${ fechaCortaCtx(bc.fechaBarrera) }</div>
+                        </div>
+                        <div class="ctm-barrera-dato">
+                            <span class="ctm-barrera-lbl">Enlace territorial</span>
+                            <div v-if="bc.enlaceNombre" class="ctm-barrera-val">\${ bc.enlaceNombre }</div>
+                            <div v-else-if="bc.enlaceActivado" class="ctm-barrera-val" style="color:#15803d">Activado</div>
+                            <div v-else class="ctm-barrera-val muted">Sin enlace activado</div>
+                        </div>
+                    </div>
+                    <div v-if="bc.descripcion">
+                        <span class="ctm-barrera-lbl">Descripción</span>
+                        <div class="ctm-barrera-desc">\${ bc.descripcion }</div>
+                    </div>
+                    <div v-if="bc.accionesGestion.length">
+                        <span class="ctm-barrera-lbl">Gestión realizada por el agente</span>
+                        <div class="ctm-barrera-chips">
+                            <span v-for="a in bc.accionesGestion" :key="'a-' + a" class="ctm-chip">\${ a }</span>
+                        </div>
+                    </div>
+                    <a :href="'/salvia/barreras/' + bc.id" target="_blank" rel="noopener" class="ctm-barrera-link">
+                        Ver barrera completa <i class="fas fa-external-link-alt" style="font-size:10px"></i>
+                    </a>
+                </div>
+            </div>
             </div>
 
             <!-- Análisis de la mesa técnica (obligatorio, aplica a toda la sesión) -->

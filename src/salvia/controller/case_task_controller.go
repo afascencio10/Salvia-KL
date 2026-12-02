@@ -167,7 +167,185 @@ func (c *CaseTaskController) GetByID(ctx *gin.Context) {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "tarea no encontrada"})
 		return
 	}
-	ctx.JSON(http.StatusOK, c.enrichTaskWithName(*task))
+	resp := c.enrichTaskWithName(*task)
+	// Decisiones del Comité nacida de "Alerta por barreras": contexto de la barrera
+	// para el modal. Solo aquí (detalle de una tarea), no en los listados.
+	// Mesa técnica abierta a mano (sin barrera): las barreras activas del caso.
+	if task.Type == "comite_caso" {
+		if task.BarrierID != nil && *task.BarrierID != "" {
+			if bc := c.lookupBarreraContexto(*task.BarrierID); bc != nil {
+				resp["barreraContexto"] = bc
+			}
+		} else if activas := c.lookupBarrerasActivasContexto(task.CaseID); len(activas) > 0 {
+			resp["barrerasActivasContexto"] = activas
+		}
+	}
+	ctx.JSON(http.StatusOK, resp)
+}
+
+// lookupBarrerasActivasContexto devuelve el contexto (lookupBarreraContexto) de
+// cada barrera activa del caso (OPEN o En Gestion), más reciente primero. Mismo
+// criterio de "activa" que GET /casos/:id/barreras-activas.
+func (c *CaseTaskController) lookupBarrerasActivasContexto(caseID string) []gin.H {
+	if caseID == "" {
+		return nil
+	}
+	var rows []struct {
+		ID string `gorm:"column:id"`
+	}
+	c.svc.GetDB().Raw(`
+		SELECT b.id::text AS id
+		FROM salvia.barrier_v2 b
+		WHERE b.case_id = ? AND b.deleted_at IS NULL AND b.status IN (?, ?)
+		ORDER BY b.created_at DESC`,
+		caseID, models.BarrierV2StatusOpen, models.BarrierV2StatusEnGestion).Scan(&rows)
+	out := []gin.H{}
+	for _, r := range rows {
+		if bc := c.lookupBarreraContexto(r.ID); bc != nil {
+			out = append(out, bc)
+		}
+	}
+	return out
+}
+
+// lookupBarreraContexto devuelve los datos de la barrera que generó una tarea de
+// comité: sector, barreras, entidad/sede, ubicación, quién la identificó, enlace
+// asignado y estado. Los códigos (CSV) se traducen con salvia.option, el mismo
+// catálogo del formulario de barreras. Solo lectura, sin efectos sobre la barrera.
+func (c *CaseTaskController) lookupBarreraContexto(barrierID string) gin.H {
+	var row struct {
+		ID                   string `gorm:"column:id"`
+		Status               string `gorm:"column:status"`
+		Sector               string `gorm:"column:sector"`
+		SpecificBarriers     string `gorm:"column:specific_barriers"`
+		SpecificInstitutions string `gorm:"column:specific_institutions"`
+		InstitutionName      string `gorm:"column:institution_name"`
+		OtherBarrierDesc     string `gorm:"column:other_barrier_desc"`
+		Description          string `gorm:"column:description"`
+		OfficialDependency   string `gorm:"column:official_dependency"`
+		BarrierDate          string `gorm:"column:barrier_date"`
+		ManagementActions    string `gorm:"column:management_actions"`
+		EnlaceActivado       bool   `gorm:"column:enlace_activado"`
+		CreatedAtCO          string `gorm:"column:created_at_co"`
+		EntityBranchName     string `gorm:"column:entity_branch_name"`
+		EntityName           string `gorm:"column:entity_name"`
+		TownName             string `gorm:"column:town_name"`
+		CityName             string `gorm:"column:city_name"`
+		DepartmentName       string `gorm:"column:department_name"`
+		CreatedByName        string `gorm:"column:created_by_name"`
+		EnlaceName           string `gorm:"column:enlace_name"`
+	}
+	err := c.svc.GetDB().Raw(`
+		SELECT b.id::text AS id,
+		       COALESCE(b.status, '')                AS status,
+		       COALESCE(b.sector, '')                AS sector,
+		       COALESCE(b.specific_barriers, '')     AS specific_barriers,
+		       COALESCE(b.specific_institutions, '') AS specific_institutions,
+		       COALESCE(b.institution_name, '')      AS institution_name,
+		       COALESCE(b.other_barrier_desc, '')    AS other_barrier_desc,
+		       COALESCE(b.description, '')           AS description,
+		       COALESCE(b.official_dependency, '')   AS official_dependency,
+		       COALESCE(b.barrier_date, '')          AS barrier_date,
+		       COALESCE(b.management_actions, '')    AS management_actions,
+		       COALESCE(b.enlace_activado, false)    AS enlace_activado,
+		       TO_CHAR(b.created_at AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD') AS created_at_co,
+		       COALESCE(eb.entity_branch_name, '')   AS entity_branch_name,
+		       COALESCE(e.entity_name, '')           AS entity_name,
+		       COALESCE(t.town_name, '')             AS town_name,
+		       COALESCE(ci.city_name, ci2.city_name, '') AS city_name,
+		       COALESCE(d.department_name, d2.department_name, d3.department_name, '') AS department_name,
+		       COALESCE((SELECT TRIM(gup.general_user_profile_names || ' ' || gup.general_user_profile_last_names)
+		                 FROM security.general_user gu
+		                 JOIN security.general_user_profile gup ON gup.general_user_profile_id = gu.general_user_general_user_profile
+		                 WHERE gu.general_user_i_code = b.created_by_id LIMIT 1), '') AS created_by_name,
+		       COALESCE((SELECT TRIM(gup.general_user_profile_names || ' ' || gup.general_user_profile_last_names)
+		                 FROM security.general_user gu
+		                 JOIN security.general_user_profile gup ON gup.general_user_profile_id = gu.general_user_general_user_profile
+		                 WHERE gu.general_user_i_code = b.user_territory_link_id LIMIT 1), '') AS enlace_name
+		FROM salvia.barrier_v2 b
+		LEFT JOIN salvia.entity_branch eb ON eb.entity_branch_id = b.entity_branch_id
+		LEFT JOIN salvia.entity e         ON e.entity_id = eb.entity_id
+		LEFT JOIN security.town t         ON t.town_code::text = NULLIF(b.town_id, '')
+		LEFT JOIN security.city ci        ON ci.city_id = t.city_id
+		LEFT JOIN security.department d   ON d.department_id = ci.department_id
+		LEFT JOIN security.city ci2       ON t.town_code IS NULL AND ci2.city_id::text = NULLIF(b.city_id, '')
+		LEFT JOIN security.department d2  ON d2.department_id = ci2.department_id
+		LEFT JOIN security.department d3  ON d3.department_id::text = NULLIF(b.department_id, '')
+		WHERE b.id::text = ? AND b.deleted_at IS NULL
+		LIMIT 1`, barrierID).Scan(&row).Error
+	if err != nil || row.ID == "" {
+		return nil
+	}
+
+	csv := func(s string) []string {
+		out := []string{}
+		for _, v := range strings.Split(s, ",") {
+			if v = strings.TrimSpace(v); v != "" {
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+	barreras := csv(row.SpecificBarriers)
+	instituciones := csv(row.SpecificInstitutions)
+	acciones := csv(row.ManagementActions)
+	sector := csv(row.Sector)
+
+	// Traducción de códigos a etiquetas con el catálogo del formulario.
+	codigos := append(append(append(append([]string{}, barreras...), instituciones...), acciones...), sector...)
+	etiquetas := map[string]string{}
+	if len(codigos) > 0 {
+		var opts []struct {
+			Value string `gorm:"column:value"`
+			Label string `gorm:"column:label"`
+		}
+		c.svc.GetDB().Raw(`
+			SELECT DISTINCT ON (o.value) o.value, o.label
+			FROM salvia.option o
+			WHERE o.value IN ? AND o.deleted_at IS NULL
+			ORDER BY o.value, o.label`, codigos).Scan(&opts)
+		for _, o := range opts {
+			etiquetas[o.Value] = o.Label
+		}
+	}
+	traducir := func(codes []string) []string {
+		out := make([]string, 0, len(codes))
+		for _, k := range codes {
+			if l, ok := etiquetas[k]; ok && l != "" {
+				out = append(out, l)
+			} else {
+				out = append(out, k)
+			}
+		}
+		return out
+	}
+	sectorLabel := row.Sector
+	if l, ok := etiquetas[row.Sector]; ok && l != "" {
+		sectorLabel = l
+	}
+
+	return gin.H{
+		"id":                 row.ID,
+		"status":             row.Status,
+		"sector":             sectorLabel,
+		"barreras":           traducir(barreras),
+		"instituciones":      traducir(instituciones),
+		"institucionNombre":  row.InstitutionName,
+		"otraBarrera":        row.OtherBarrierDesc,
+		"descripcion":        row.Description,
+		"dependencia":        row.OfficialDependency,
+		"fechaBarrera":       row.BarrierDate,
+		"accionesGestion":    traducir(acciones),
+		"enlaceActivado":     row.EnlaceActivado,
+		"identificadaEl":     row.CreatedAtCO,
+		"sede":               row.EntityBranchName,
+		"entidad":            row.EntityName,
+		"municipio":          row.TownName,
+		"ciudad":             row.CityName,
+		"departamento":       row.DepartmentName,
+		"identificadaPor":    row.CreatedByName,
+		"enlaceNombre":       row.EnlaceName,
+	}
 }
 
 // Chat devuelve el hilo de revisión de la remisión de la tarea.
