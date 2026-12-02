@@ -710,10 +710,10 @@
             <p>No hay seguimientos registrados para este caso</p>
           </div>
           <div v-for="(seg, idx) in seguimientosOrdenados" :key="seg.id"
-            :class="['cd-seg-item', seg.is_completed || seg.status === 'REALIZADO' ? 'done' : 'pending']"
+            :class="['cd-seg-item', seg.is_completed || seg.status === 'REALIZADO' ? 'done' : 'pending', segEnProceso(seg) ? 'en-proceso' : '']"
             :style="esVencido(seg) ? 'flex-wrap:wrap;cursor:pointer;background:#f3f4f6;border-color:#e5e7eb;opacity:.85' : 'flex-wrap:wrap;cursor:pointer'"
             @click="toggleSegExpand(seg.id)">
-            <div :class="['cd-seg-indicator', seg.is_completed || seg.status === 'REALIZADO' ? 'cd-si-done' : 'cd-si-pending']"
+            <div :class="['cd-seg-indicator', seg.is_completed || seg.status === 'REALIZADO' ? 'cd-si-done' : (segEnProceso(seg) ? 'cd-si-proceso' : 'cd-si-pending')]"
               :style="esVencido(seg) ? 'background:#9ca3af' : ''">
               ${ seg.is_completed || seg.status === 'REALIZADO' ? '✓' : (esVencido(seg) ? '—' : segNumero(seg)) }
             </div>
@@ -725,6 +725,11 @@
                 </span>
                 <span v-else :class="['cd-seg-badge', seg.is_completed || seg.status === 'REALIZADO' ? 'cd-sb-done' : 'cd-sb-pending']">
                   ${ seg.status }
+                </span>
+                <!-- En proceso: el formulario ya se abrió (tiene form_submission) pero no se terminó -->
+                <span v-if="segEnProceso(seg)" class="cd-seg-badge cd-sb-proceso"
+                  title="El formulario de este seguimiento ya se inició pero no se ha terminado">
+                  <span class="cd-sb-proceso-dot"></span>En proceso
                 </span>
                 <!-- Indicador de intentos (esquema 3×3) -->
                 <span v-if="seg.attempts > 0" style="font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:4px"
@@ -748,6 +753,10 @@
               </div>
               <div v-if="seg.summary" style="font-size:.82rem;color:#6b7280;margin-top:4px">
                 ${ seg.summary }
+              </div>
+              <div v-if="segEnProceso(seg)" class="cd-seg-proceso-nota">
+                <i class="fa fa-pen-to-square"></i>
+                <div><strong>Formulario iniciado</strong> <span>· Ya se inició el formulario, pero aún no se ha terminado.</span></div>
               </div>
             </div>
             <!-- Botones para seguimientos EJECUTADOS -->
@@ -1441,10 +1450,18 @@ var home = Vue.createApp({
     window.addEventListener('hashchange', this.aplicarTabDeUrl);
     this.cargarDatos();
     this.cargarTodosAgentes();
+    // Seguimientos al día sin recargar la página (p. ej. la marca "En proceso" cuando
+    // otro agente abre el formulario): al volver a la pestaña del navegador y cada
+    // 60 s mientras la pestaña Seguimientos está visible.
+    this._onVisibleSeg = this.alVolverAPantalla.bind(this);
+    document.addEventListener('visibilitychange', this._onVisibleSeg);
+    this._segTimer = setInterval(this.refrescoPeriodicoSeguimientos.bind(this), 60000);
   },
 
   unmounted() {
     window.removeEventListener('hashchange', this.aplicarTabDeUrl);
+    document.removeEventListener('visibilitychange', this._onVisibleSeg);
+    clearInterval(this._segTimer);
   },
 
   watch: {
@@ -1457,6 +1474,7 @@ var home = Vue.createApp({
       if (location.hash.slice(1) !== id) {
         history.replaceState(null, '', location.pathname + location.search + '#' + id);
       }
+      if (id === 'seguimientos') this.refrescarSeguimientos();
     },
   },
 
@@ -2054,6 +2072,65 @@ var home = Vue.createApp({
       var b = this.barriers.find(function(x) { return x.id === t.barrierId; });
       if (!b) return '';
       return (b.sector || 'Barrera') + (b.institutionName ? ' · ' + b.institutionName : '');
+    },
+    alVolverAPantalla() {
+      if (!document.hidden) this.refrescarSeguimientos();
+    },
+    refrescoPeriodicoSeguimientos() {
+      if (!document.hidden && this.tabActiva === 'seguimientos') this.refrescarSeguimientos();
+    },
+    // refrescarSeguimientos actualiza solo los seguimientos con la consulta liviana
+    // GET /cases/:id/follow-ups (una sola consulta, mismo orden que el detalle), sin
+    // recargar todo el caso. Esa consulta no trae intentos ni nombre del agente: si
+    // cambió la lista, los intentos o el agente, se piden al detalle completo.
+    refrescarSeguimientos() {
+      var self = this;
+      if (!self.caso || self._refrescandoSeg) return;
+      if (!self.tabs.some(function(t) { return t.id === 'seguimientos'; })) return;
+      self._refrescandoSeg = true;
+      fetch('/api/v1/cases/' + encodeURIComponent(CASE_ICODE) + '/follow-ups')
+        .then(function(res) {
+          if (res.status === 404) return [];
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function(nuevos) {
+          nuevos = Array.isArray(nuevos) ? nuevos : [];
+          var actuales = {};
+          self.followUpsV2.forEach(function(s) { actuales[s.id] = s; });
+          var requiereDetalle = nuevos.length !== self.followUpsV2.length ||
+            nuevos.some(function(n) {
+              var a = actuales[n.id];
+              return !a || (a.attempts || 0) !== (n.attempts || 0) || (a.agent_id || '') !== (n.agent_id || '');
+            });
+          if (requiereDetalle) return self.recargarSeguimientosDetalle();
+          var campos = ['status', 'form_id', 'form_submission_id', 'scheduled_date', 'scheduled_time',
+                        'completed_at', 'last_attempt_at', 'summary', 'is_priority', 'sequence_number'];
+          nuevos.forEach(function(n) {
+            var a = actuales[n.id];
+            campos.forEach(function(c) {
+              var v = n[c] === undefined ? null : n[c];
+              if (a[c] !== v && !(a[c] === undefined && v === null)) a[c] = v;
+            });
+          });
+        })
+        .catch(function(e) { console.warn('[seguimientos] no se pudo refrescar:', e); })
+        .finally(function() { self._refrescandoSeg = false; });
+    },
+    recargarSeguimientosDetalle() {
+      var self = this;
+      return fetch(API_URL)
+        .then(function(res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+        .then(function(data) { self.followUpsV2 = data.FollowUpsV2 || []; });
+    },
+    // segEnProceso: el seguimiento tiene formulario iniciado y sin terminar. LoadFollowUp
+    // crea el form_submission y lo guarda en follow_up_v2 al abrir el formulario
+    // ("Sí contestó"); al completarlo pasa a REALIZADO. Los vencidos no se marcan
+    // porque ya no se pueden continuar.
+    segEnProceso(seg) {
+      if (!seg || !seg.form_submission_id) return false;
+      if (seg.is_completed || seg.status === 'REALIZADO' || seg.status === 'CERRADO') return false;
+      return !this.esVencido(seg);
     },
     // diaProgramado día calendario (YYYY-MM-DD) de un seguimiento. Misma regla que
     // followUpScheduledDayExpr de cases_list_repository.go, para que el detalle y la

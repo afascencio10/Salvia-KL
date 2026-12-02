@@ -57,6 +57,17 @@
 .cd-sb-done{background:#dcfce7;color:#15803d}.cd-sb-pending{background:#f3f4f6;color:#6b7280}.cd-sb-gestion{background:#dbeafe;color:#1d4ed8}
 .cd-seg-meta{font-size:.74rem!important;color:#9ca3af!important;min-height:unset!important;margin-top:0!important}
 .cd-seg-actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+/* Seguimiento en proceso: formulario iniciado y sin terminar (segEnProceso) */
+.cd-seg-item.en-proceso{background:#fffbeb;border-color:#fcd34d;border-style:solid;box-shadow:inset 4px 0 0 #f59e0b}
+.cd-si-proceso{background:#f59e0b;color:#fff}
+.cd-sb-proceso{display:inline-flex;align-items:center;gap:6px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.cd-sb-proceso-dot{position:relative;width:7px;height:7px;border-radius:50%;background:#f59e0b;flex-shrink:0}
+.cd-sb-proceso-dot::after{content:'';position:absolute;inset:0;border-radius:50%;background:#f59e0b;animation:cd-pulso 1.6s ease-out infinite}
+@keyframes cd-pulso{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cd-sb-proceso-dot::after{animation:none}}
+.cd-seg-proceso-nota{display:flex;align-items:center;gap:8px;margin-top:8px;padding:7px 10px;background:#fff;border:1px dashed #fcd34d;border-radius:8px;font-size:.76rem;color:#92400e;line-height:1.35}
+.cd-seg-proceso-nota i{color:#f59e0b;font-size:.85rem;flex-shrink:0}
+.cd-seg-proceso-nota span{color:#a16207}
 .btn-iniciar{font-size:.72rem!important;background:#5106A7!important;color:#fff!important;border:none!important;border-radius:8px!important;padding:6px 12px!important;cursor:pointer!important;font-weight:600!important;width:auto!important;min-height:unset!important;margin-top:0!important}
 .btn-iniciar:hover{background:#3d0080!important}
 .cd-deriv-section{border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;margin-bottom:12px}
