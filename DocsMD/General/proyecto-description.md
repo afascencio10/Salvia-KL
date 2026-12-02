@@ -38,7 +38,7 @@ cd SOG_SALVIA/src && PORT=9090 go run . >> /tmp/salvia_server.log 2>&1 &
 
 ---
 
-Los códigos de `victim_case_status` y la acción que escribe cada uno están en [Estados del caso](estados-del-caso.md).
+Los códigos de `victim_case_status` y la acción que escribe cada uno están en [Estados del caso](estados-del-caso.md)  .
 
 ## Índice de pantallas y módulos
 

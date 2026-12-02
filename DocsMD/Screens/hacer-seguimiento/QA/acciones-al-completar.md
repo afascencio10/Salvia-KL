@@ -202,6 +202,7 @@ El mismo nombre, sector y territorio devuelve la sede que ya está. Seguimiento 
 |---|---|
 | ¿Se registraron nuevos hechos de violencia desde el último seguimiento? = Sí | Timeline «Hechos del caso», con el texto y la fecha |
 | Respondiente, factores protectores, factores de riesgo, descripción de la situación | Solo `answer`. Protectores y extremos se vuelven a contar en la reasignación del plan |
+| Aviso «Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.» | Solo `answer`. Se ve si hay al menos un extremo distinto de `ninguna`. No crea la remisión a medidas |
 | Aviso y «¿Confirmar reasignación del caso a riesgo bajo?» | Solo `answer`. Se ven con el caso en nivel 3 o más, 3 o más protectores distintos de `ninguna` y ningún extremo. El efecto está en la reasignación del plan |
 
 ### Seguimiento a medidas de emergencia
@@ -219,7 +220,7 @@ Una fila por entidad marcada en «Selección de la entidad a actualizar», en el
 | Acciones pendientes con la opción Otra, y Mi Salvia no está marcado | Una `entity_case_obligation` pendiente con `custom_label` = el texto de «Otra acción pendiente». El resto de pendientes del catálogo no crea filas nuevas |
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de arriba. Si Mi Salvia está marcado, las pendientes van al checklist y no se crea la obligación «Otra». Esas pendientes se crean al confirmar la remisión aprobada |
 | Acuerdo = No, o debida diligencia = No | No hay tareas de canal |
-| ¿Se identifica alguna nueva barrera? = Sí | Una `barrier_v2` `OPEN` por tarjeta, ligada a la sede de esa entidad. Ver gestión abajo |
+| ¿Se identifica alguna nueva barrera? = Sí | Una `barrier_v2` `OPEN` por tarjeta, ligada a la sede de esa entidad. Guarda departamento, municipio y vereda de la entidad del caso. Ver gestión abajo |
 | ¿Las barreras persisten? / cierre / motivo, en cada barrera que esa sede ya trae | `barrier_follow_up` y timeline «Seguimiento a Barrera» («Persiste» o «No persiste», más la gestión). La fila N de la entidad se empareja con la barrera activa N de esa sede |
 | ¿Se realiza cierre de la barrera? = Sí | Esa `barrier_v2` pasa a `MANAGED` |
 | Gestión de la barrera ya existente = `alerta` | `case_task` Barreras · `comite_caso` · «Alerta por barreras», sin agente |
@@ -232,8 +233,9 @@ Gestión de una barrera **nueva**, en esta sección y en Identificación:
 |---|---|
 | `activacion` Activación de ruta interinstitucional (Generar oficio) | `entity_letter` `por_proyectar` ligado a la barrera y `case_task` Barreras · `proyectar_oficio` · «Activación de ruta interinstitucional (Generar oficio)» |
 | `alerta` Alerta por barreras | `case_task` Barreras · `comite_caso` · «Alerta por barreras», sin agente |
+| `gestion_llamada` Gestión administrativa - Llamada | `case_task` Barreras · `gestion_llamada` · «Gestión administrativa - Llamada», asignada al agente que completa el seguimiento. No crea oficio |
 
-Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, departamento, municipio y descripción se guardan en la barrera. Vereda, perspectiva profesional y «Descripción de la gestión realizada» solo quedan en `answer`.
+Sector, tipos, otra barrera, estructurales, fecha, funcionario y descripción se guardan en la barrera. «¿A qué institución acudió?» ya no se pregunta: la sede queda en `entity_branch_id`. El departamento, el municipio y la vereda salen de la entidad, no de la tarjeta. Perspectiva profesional y «Descripción de la gestión realizada» solo quedan en `answer`.
 
 ### Identificación de entidades
 
@@ -245,7 +247,7 @@ Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, de
 | Acciones completadas | `entity_case_obligation` completada. Si el valor es `otra`, `entity_obligation_id` queda nulo y `custom_label` es el texto de «Cuál acción completada» |
 | Acciones pendientes | Igual, en pendiente, con el texto de «Cuál acción pendiente». Si acuerdo, debida diligencia y Mi Salvia están los tres en sí, las pendientes van al checklist de la tarea y ese checklist usa el texto escrito. Esas filas se crean al confirmar la remisión aprobada por notificaciones |
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de canales |
-| ¿Se identifica alguna nueva barrera? = Sí | `barrier_v2` por tarjeta. Si la entidad era «Otra» y la sede se creó, la barrera queda ligada a esa sede |
+| ¿Se identifica alguna nueva barrera? = Sí | `barrier_v2` por tarjeta. Si la entidad era «Otra» y la sede se creó, la barrera queda ligada a esa sede. Nacional deja el territorio vacío. Departamental guarda solo el departamento. Con municipio y vereda guarda departamento, municipio y el DIVIPOLA de la vereda o zona |
 | Fecha de reporte, sector, lugar, texto de gestiones | Solo `answer` |
 
 ### Seguimiento al plan de acción
@@ -254,6 +256,7 @@ Sector, tipos, institución, otra barrera, estructurales, fecha, funcionario, de
 |---|---|
 | Durante la atención se han generado necesidades de remisión = No | No hay remisiones de equipo ni de medidas |
 | Equipos incluye `medidas` y hay tipos marcados | La misma cabecera, medidas, tarea y timeline del formulario vigente. El Sí o No de «¿La remisión a medidas de emergencia es de riesgo inminente?» decide la fila de riesgo inminente de esa tabla |
+| Motivo de remisión a medidas de emergencia, motivo de remisión a psicosocial, aviso «Remisión:» | Solo `answer`. El aviso muestra «SI cumple» o «NO cumple» con la misma cuenta de la fila de `psico`. No cambia lo que se crea |
 | Equipos incluye `psico`, no incluye `medidas`, está «Mujeres en todas sus diversidades…» (`poblacion`) y el resto suma al menos 3 | `psychosocial_support` tipo `derivacion`, estado `abierto`, más `case_task` `validar_remision` · «Validar que remision a psicosocial es valida». Puntos: conducta suicida 3, interseccionalidad 2, temor / territorio / sin acceso / naturalización 1. `poblacion` vale 0 y es obligatorio |
 | Equipos incluye `psico` y también `medidas` | Se crean las medidas y se omite psicosocial |
 | Equipos incluye `osignh` y no incluye `medidas` | `psychosocial_support` tipo `osignh` y `case_task` `validar_remision` · «Validar que remision a psicosocial OSIGNH es valida». No exige puntaje. El aviso de EPS no bloquea la creación |

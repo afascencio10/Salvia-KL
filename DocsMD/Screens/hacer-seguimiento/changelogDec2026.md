@@ -1,5 +1,56 @@
 # Changelog — hacer seguimiento — diciembre 2026
 
+## 2026-12-02 — La barrera nueva ya no pregunta la institución
+
+En Identificación de entidades y en Seguimiento a entidades, la tarjeta de barrera nueva deja de preguntar «¿A qué institución acudió?» en Salud, Justicia y Protección. La barrera queda ligada a la sede elegida o creada. En Seguimiento usa la sede de la entidad del caso. `specific_institutions` queda vacío en las barreras nuevas.
+
+En una base que ya tiene el formulario, las seis preguntas se ocultan al arrancar. Las respuestas ya guardadas no se borran.
+
+### Archivos de referencia
+
+| Archivo | Qué mirar |
+|---|---|
+| [`formulario-seguimiento-v4.md`](formulario-seguimiento-v4.md) | La tarjeta ya no pregunta la institución |
+| [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md) | La sede queda en `entity_branch_id` |
+| `src/salvia/service/form_service_v4.go` | Ya no escribe `specific_institutions` |
+| `src/internal/seed/seguimiento_v4_sin_institucion.sql` | Oculta las preguntas en bases que ya tienen el formulario |
+
+## 2026-12-02 — Extremos, ubicación de la barrera y llamada
+
+En Valoración del riesgo, al marcar un factor extremo distinto de Ninguna aparece «Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.» El aviso no crea la remisión.
+
+La barrera nueva, en Identificación de entidades y en Seguimiento a entidades, ya no pregunta Departamento, Municipio ni Vereda o zona. Al completar copia la ubicación de su entidad. Nacional queda sin territorio. Departamental guarda solo el departamento. Con municipio y vereda guarda departamento, municipio y el DIVIPOLA de la vereda o zona. En Seguimiento copia los tres datos de la entidad del caso.
+
+Gestión de la barrera, en esas tarjetas, incluye «Gestión administrativa - Llamada». Al completar crea una tarea de Barreras, tipo `gestion_llamada`, asignada al agente, con esa descripción, y no crea oficio. El seguimiento de una barrera que ya existía sigue con activación y alerta.
+
+En una base que ya tiene el formulario, el aviso se agrega al arrancar, las tres preguntas de ubicación se ocultan y la opción de llamada se agrega a las dos gestiones de barrera nueva. Las respuestas ya guardadas no se borran. Si el aviso ya está activo, no se mueve su orden.
+
+### Archivos de referencia
+
+| Archivo | Qué mirar |
+|---|---|
+| [`formulario-seguimiento-v4.md`](formulario-seguimiento-v4.md) | Aviso, ubicación y opción de llamada |
+| [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md) | Qué se guarda y qué tarea se crea |
+| `src/salvia/service/form_service_v4.go` | Copia de la ubicación y tarea `gestion_llamada` |
+| `src/internal/seed/seguimiento_v4_extremo_barrera.sql` | Alta en bases que ya tienen el formulario |
+
+## 2026-12-02 — Aviso de aptitud y motivos de remisión en el V.4
+
+En Seguimiento al plan de acción, al elegir Atención psicosocial el aviso «Remisión:» pasa a «Remisión: SI cumple» o «Remisión: NO cumple» según los criterios. Cumple si está la opción de mujeres en todas sus diversidades y el resto suma al menos 3. Sin criterios el aviso se queda en «Remisión:». Al completar se usa esa misma cuenta. Si también está Medidas de Emergencia, se crean las medidas y la remisión psicosocial no se crea.
+
+«Motivo de remisión a medidas de emergencia» aparece al elegir Medidas de Emergencia. «Motivo de remisión a psicosocial» aparece al elegir Atención psicosocial. Las dos son texto opcional y solo quedan en la respuesta.
+
+En una base que ya tiene el formulario, las tres preguntas se agregan al arrancar. Si una ya está activa, no se mueve su orden.
+
+### Archivos de referencia
+
+| Archivo | Qué mirar |
+|---|---|
+| [`formulario-seguimiento-v4.md`](formulario-seguimiento-v4.md) | Preguntas y cuándo se ven |
+| [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md#seguimiento-al-plan-de-acción) | El aviso y los motivos no crean la remisión |
+| `src/frontend/js/seguimiento-v4-state.js` | `psicoRemisionState` |
+| `src/internal/seed/seguimiento_v4_remision_plan.sql` | Alta en bases que ya tienen el formulario |
+
 ## 2026-12-01 — Un seguimiento nuevo abre el formulario V.4
 
 En el detalle del caso y en Mis seguimientos, Iniciar abre `/salvia/hacer-seguimiento-v4/:id`. Ya no pregunta si se usa el formulario vigente o el V.4. Un seguimiento que ya tiene envío del formulario vigente sigue en `/salvia/hacer-seguimiento/:id`.

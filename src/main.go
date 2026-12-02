@@ -225,6 +225,24 @@ func main() {
 		log.Printf("[INFO] confirmación de riesgo bajo agregada al seguimiento V.4")
 	}
 
+	if aplicado, err := seed.EnsureSeguimientoV4RemisionPlan(gormDB); err != nil {
+		log.Printf("[WARN] motivos de remisión del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] motivos de remisión y aviso de aptitud agregados al seguimiento V.4")
+	}
+
+	if aplicado, err := seed.EnsureSeguimientoV4ExtremoBarrera(gormDB); err != nil {
+		log.Printf("[WARN] aviso de medidas de emergencia del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] aviso de medidas de emergencia agregado al seguimiento V.4")
+	}
+
+	if aplicado, err := seed.EnsureSeguimientoV4SinInstitucion(gormDB); err != nil {
+		log.Printf("[WARN] institución de la barrera nueva del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] institución de la barrera nueva oculta en el seguimiento V.4")
+	}
+
 	if creadas, err := seed.EnsureEntidadesGenericas(gormDB); err != nil {
 		log.Printf("[WARN] entidades genéricas por sector: %v", err)
 	} else if creadas > 0 {
