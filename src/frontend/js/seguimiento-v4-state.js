@@ -91,11 +91,14 @@
         if (!fs.seg.barrera) fs.seg.barrera = [];
         if (!fs.entidadesEnSeguimiento) fs.entidadesEnSeguimiento = [];
         if (fs.canReassignLow == null) fs.canReassignLow = '';
+        if (fs.psicoRemisionState == null) fs.psicoRemisionState = '';
+        if (fs.sugerirMedidas == null) fs.sugerirMedidas = '';
         if (!vm._v4cache) vm._v4cache = {};
     }
 
     var Q_PROTECTORES = '44b5dfcf-6006-4bfc-8014-1a273167ca49';
     var Q_EXTREMOS = '3886b772-0141-48d1-ae72-b0ec8e57f007';
+    var Q_PSICO = 'a1df7e02-a0d1-45e9-a779-f1c6860dc5b4';
 
     function countedValues(csv) {
         return String(csv || '').split(',').map(function (v) { return v.trim(); }).filter(function (v) {
@@ -116,6 +119,23 @@
         var protectores = countedValues(directValue(payload, Q_PROTECTORES));
         var extremos = countedValues(directValue(payload, Q_EXTREMOS));
         vm.formState.canReassignLow = (level >= 3 && extremos.length === 0 && protectores.length >= 3) ? 'true' : '';
+        vm.formState.sugerirMedidas = extremos.length > 0 ? 'true' : '';
+    }
+
+    // La misma cuenta que v4PsicoAplica: poblacion es obligatorio y vale 0.
+    // Conducta suicida vale 3, interseccionalidad 2 y el resto 1. El mínimo es 3.
+    function updatePsicoApto(vm, payload) {
+        var selected = String(directValue(payload, Q_PSICO) || '').split(',').map(function (v) {
+            return v.trim();
+        }).filter(Boolean);
+        if (selected.length === 0) {
+            vm.formState.psicoRemisionState = '';
+            return;
+        }
+        var scores = { poblacion: 0, suicida: 3, temor: 1, inter: 2, territorio: 1, sin_acceso: 1, naturalizacion: 1 };
+        var points = selected.reduce(function (sum, v) { return sum + (scores[v] || 0); }, 0);
+        var cumple = selected.indexOf('poblacion') !== -1 && points >= 3;
+        vm.formState.psicoRemisionState = cumple ? 'Remisión: SI cumple' : 'Remisión: NO cumple';
     }
 
     function sedesDe(alcance, sector) {
@@ -327,30 +347,15 @@
         var cfg = BARRERAS[ctx.repeaterId];
         if (!cfg) return {};
         var sector = '';
-        var depto = '';
-        var municipio = '';
         if (cfg.bucket === 'ident') {
             sector = SECTOR_BARRERA[String(ctx.readParent(Q_IDENT.sector) || '').trim()] || '';
-            depto = String(ctx.readParent(Q_IDENT.depto) || '').trim();
-            municipio = String(ctx.readParent(Q_IDENT.municipio) || '').trim();
-            if (!depto || depto === NIVEL_NACIONAL) {
-                depto = '';
-                municipio = '';
-            } else if (!municipio || municipio === NIVEL_DEPARTAMENTAL) {
-                municipio = '';
-            }
         } else {
             var list = (ctx.formState && ctx.formState.entidadesEnSeguimiento) || [];
             var entity = list[Math.max(0, (ctx.parentIteration || 1) - 1)] || {};
             sector = SECTOR_BARRERA[String(entity.sector || '').trim()] || '';
-            var lugar = territorioSede(ctx.formState || {}, entity);
-            depto = lugar.depto;
-            municipio = lugar.municipio;
         }
         var out = {};
         if (sector) out[cfg.sector] = sector;
-        if (depto) out[cfg.depto] = depto;
-        if (municipio) out[cfg.municipio] = municipio;
         return out;
     }
 
@@ -364,6 +369,7 @@
             updateBarrier(vm, BARRERAS[groupId], entries.filter(function (e) { return e.repeaterGroupId === groupId; }));
         });
         updateReasignacionBaja(vm, payload);
+        updatePsicoApto(vm, payload);
     }
 
     var Q_CANALES = {

@@ -34,6 +34,7 @@ const repeaters = [];
 const questions = [];
 const options = [];
 const conditions = [];
+const modifications = [];
 const byKey = {};
 
 function section(key, name, description) {
@@ -103,6 +104,15 @@ function when(targetKey, triggerKey, value, op) {
         statePath: null,
     });
 }
+function renderSet(targetKey, statePath) {
+    const target = byKey[targetKey];
+    if (!target) throw new Error('render ' + targetKey);
+    modifications.push({
+        id: id('rm:' + targetKey + ':' + statePath),
+        targetId: target.id,
+        statePath: statePath,
+    });
+}
 function whenState(targetKey, targetType, path, value) {
     conditions.push({
         id: id('vcstate:' + targetKey + ':' + path + ':' + value),
@@ -121,12 +131,12 @@ const SECTOR_BARRERA = [
 const GESTION_BARRERA = [
     ['activacion', 'Activación de ruta interinstitucional (Generar oficio)'],
     ['alerta', 'Alerta por barreras'],
+    ['gestion_llamada', 'Gestión administrativa - Llamada'],
 ];
 const GESTION_SEG = [
     ['activacion', 'Activación de ruta'],
     ['alerta', 'Alerta por barreras'],
 ];
-const VEREDA = [['cabecera', 'Cabecera'], ['rural', 'Vereda o zona rural'], ['no', 'No precisa']];
 const RESPONDIENTE = [
     ['directo', 'Contacto directo con la víctima'],
     ['institucion', 'Contacto con institución'],
@@ -139,8 +149,6 @@ function barrierQuestions(rep, prefix) {
     when(prefix + '.infoSalud', prefix + '.sector', 'salud');
     question(rep, { key: prefix + '.tiposSalud', type: 'multiple', label: 'Barreras en salud', options: ctx.SALUD_B });
     when(prefix + '.tiposSalud', prefix + '.sector', 'salud');
-    question(rep, { key: prefix + '.instSalud', type: 'dropdown', label: '¿A qué institución acudió?', options: ctx.INST.salud.map(function (n) { return [slug(n), n]; }) });
-    when(prefix + '.instSalud', prefix + '.sector', 'salud');
     question(rep, { key: prefix + '.otraTipoSalud', type: 'text', label: 'Otra barrera en sector Salud' });
     when(prefix + '.otraTipoSalud', prefix + '.sector', 'salud');
 
@@ -148,8 +156,6 @@ function barrierQuestions(rep, prefix) {
     when(prefix + '.infoJusticia', prefix + '.sector', 'justicia');
     question(rep, { key: prefix + '.tiposJusticia', type: 'multiple', label: 'Barreras en justicia', options: ctx.JUSTICIA_B });
     when(prefix + '.tiposJusticia', prefix + '.sector', 'justicia');
-    question(rep, { key: prefix + '.instJusticia', type: 'dropdown', label: '¿A qué institución acudió?', options: ctx.INST.justicia.map(function (n) { return [slug(n), n]; }) });
-    when(prefix + '.instJusticia', prefix + '.sector', 'justicia');
     question(rep, { key: prefix + '.otraTipoJusticia', type: 'text', label: 'Otra barrera en sector Justicia' });
     when(prefix + '.otraTipoJusticia', prefix + '.sector', 'justicia');
 
@@ -157,8 +163,6 @@ function barrierQuestions(rep, prefix) {
     when(prefix + '.infoProteccion', prefix + '.sector', 'proteccion');
     question(rep, { key: prefix + '.tiposProteccion', type: 'multiple', label: 'Barreras en protección', options: ctx.PROTECCION_B });
     when(prefix + '.tiposProteccion', prefix + '.sector', 'proteccion');
-    question(rep, { key: prefix + '.instProteccion', type: 'dropdown', label: '¿A qué institución acudió?', options: ctx.INST.proteccion.map(function (n) { return [slug(n), n]; }) });
-    when(prefix + '.instProteccion', prefix + '.sector', 'proteccion');
     question(rep, { key: prefix + '.otraTipoProteccion', type: 'text', label: 'Otra barrera en el marco del sector Protección' });
     when(prefix + '.otraTipoProteccion', prefix + '.sector', 'proteccion');
 
@@ -173,9 +177,6 @@ function barrierQuestions(rep, prefix) {
 
     question(rep, { key: prefix + '.fecha', type: 'date', label: 'Fecha en la que se presentó la barrera (aproximada)', required: true });
     question(rep, { key: prefix + '.funcionario', type: 'text', label: 'Funcionario/a o dependencia donde se presentó la barrera', required: true });
-    question(rep, { key: prefix + '.depto', type: 'dropdown', label: 'Departamento', required: true, statePath: 'statesColombia' });
-    question(rep, { key: prefix + '.municipio', type: 'dropdown', label: 'Municipio', required: true, statePath: prefix + '.{_entryIndex}.municipios' });
-    question(rep, { key: prefix + '.vereda', type: 'dropdown', label: 'Vereda o zona', required: true, options: VEREDA });
     question(rep, { key: prefix + '.descripcion', type: 'text', label: 'Descripción de la barrera (tiempo, modo y lugar)', required: true });
     question(rep, { key: prefix + '.gestion', type: 'multiple', label: 'Gestión de la barrera', required: true, options: GESTION_BARRERA });
     question(rep, { key: prefix + '.perspectiva', type: 'text', label: '¿Cuál es su perspectiva profesional frente a la barrera?', required: true });
@@ -183,9 +184,6 @@ function barrierQuestions(rep, prefix) {
     question(rep, { key: prefix + '.infoAlerta', type: 'info', label: 'Alerta por barreras notificaría al equipo técnico. Esta versión todavía no envía la notificación.' });
     when(prefix + '.infoAlerta', prefix + '.gestion', 'alerta', 'INCLUDES');
     question(rep, { key: prefix + '.gestionTexto', type: 'text', label: 'Descripción de la gestión realizada con relación a las barreras', required: true });
-}
-function slug(n) {
-    return n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 }
 
 const riesgo = section('riesgo', 'Valoración del riesgo', 'Seguimiento al riesgo de feminicidio, homicidio abyecto o fútil');
@@ -199,6 +197,8 @@ when('risk.hechosFecha', 'risk.hechos', 'true');
 question(riesgo, { key: 'risk.protectores', type: 'multiple', label: 'Indique si estos factores protectores se presentan en el caso', required: true, options: ctx.PROTECTORES });
 question(riesgo, { key: 'risk.riesgos', type: 'multiple', label: 'Indique si estos factores de riesgo se presentan en el caso', required: true, options: ctx.RIESGOS });
 question(riesgo, { key: 'risk.extremos', type: 'multiple', label: 'Si identifica algún factor de riesgo extremo, remita al equipo de riesgo. Verifique si ya hay articulación interinstitucional y priorice la protección inmediata', required: true, options: ctx.EXTREMOS });
+question(riesgo, { key: 'risk.sugerirMedidas', type: 'info', label: 'Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.' });
+whenState('risk.sugerirMedidas', 'QUESTION', 'sugerirMedidas', 'true');
 question(riesgo, { key: 'risk.confirmarBajoAviso', type: 'info', label: 'El caso califica para reasignación al equipo de Riesgo Bajo. Confirma para continuar.' });
 whenState('risk.confirmarBajoAviso', 'QUESTION', 'canReassignLow', 'true');
 question(riesgo, { key: 'risk.confirmarBajo', type: 'boolean', label: '¿Confirmar reasignación del caso a riesgo bajo?', required: true });
@@ -305,9 +305,19 @@ when('plan.medidasTipos', 'plan.equipos', 'medidas', 'INCLUDES');
 question(plan, { key: 'plan.riesgoInminente', type: 'boolean', label: '¿La remisión a medidas de emergencia es de riesgo inminente?', required: true });
 when('plan.riesgoInminente', 'plan.remision', 'true');
 when('plan.riesgoInminente', 'plan.equipos', 'medidas', 'INCLUDES');
+question(plan, { key: 'plan.motivoMedidas', type: 'text', label: 'Motivo de remisión a medidas de emergencia' });
+when('plan.motivoMedidas', 'plan.remision', 'true');
+when('plan.motivoMedidas', 'plan.equipos', 'medidas', 'INCLUDES');
 question(plan, { key: 'plan.psico', type: 'multiple', label: 'Criterios de remisión a psicosocial', required: true, options: ctx.PSICO_CRIT });
 when('plan.psico', 'plan.remision', 'true');
 when('plan.psico', 'plan.equipos', 'psico', 'INCLUDES');
+question(plan, { key: 'plan.psicoApto', type: 'info', label: 'Remisión:' });
+when('plan.psicoApto', 'plan.remision', 'true');
+when('plan.psicoApto', 'plan.equipos', 'psico', 'INCLUDES');
+renderSet('plan.psicoApto', 'psicoRemisionState');
+question(plan, { key: 'plan.motivoPsico', type: 'text', label: 'Motivo de remisión a psicosocial' });
+when('plan.motivoPsico', 'plan.remision', 'true');
+when('plan.motivoPsico', 'plan.equipos', 'psico', 'INCLUDES');
 question(plan, { key: 'plan.osignh', type: 'multiple', label: 'Criterios de psicosocial para personas OSIGNH', required: true, options: [
     ['obligatorio', 'Ser OSIGNH, mayor de 18 años, víctima de VpP, en post-emergencia, con voluntariedad y disponibilidad. Obligatorio'],
     ['eps', 'No aplica si ya recibe atención psicosocial por EPS, salvo barreras por orientación sexual o identidad de género'],
@@ -395,6 +405,8 @@ lines.push('IF n_envios > 0 THEN');
 lines.push("  RAISE EXCEPTION 'el formulario de seguimiento V.4 ya tiene envíos y no se reemplaza';");
 lines.push('END IF;');
 lines.push('');
+lines.push('DELETE FROM salvia.render_modification');
+lines.push('  WHERE target_id IN (SELECT id FROM salvia.question WHERE form_id = ' + sql(FORM_ID) + ');');
 lines.push('DELETE FROM salvia.visibility_condition');
 lines.push('  WHERE trigger_question_id IN (SELECT id FROM salvia.question WHERE form_id = ' + sql(FORM_ID) + ')');
 lines.push('     OR target_id IN (SELECT id FROM salvia.question WHERE form_id = ' + sql(FORM_ID) + ')');
@@ -452,6 +464,13 @@ lines.push(conditions.map(function (c) {
     return '  (' + [sql(c.id), sql(c.targetType), sql(targetId(c)), sql(trigger.id), sql(c.statePath), sql(c.value), sql(c.op)].join(', ') + ')';
 }).join(',\n') + '\nON CONFLICT (id) DO NOTHING;');
 lines.push('');
+if (modifications.length) {
+    lines.push('INSERT INTO salvia.render_modification (id, target_type, target_id, target_field, modification_type, state_path) VALUES');
+    lines.push(modifications.map(function (m) {
+        return '  (' + [sql(m.id), sql('QUESTION'), sql(m.targetId), sql('description'), sql('SET'), sql(m.statePath)].join(', ') + ')';
+    }).join(',\n') + '\nON CONFLICT (id) DO NOTHING;');
+    lines.push('');
+}
 lines.push('UPDATE salvia.form SET deleted_at = NULL, status = ' + sql('active') + ',');
 lines.push('  name = ' + sql('Seguimiento V.4') + ',');
 lines.push('  description = ' + sql(FORM_DESCRIPTION));
@@ -461,7 +480,7 @@ lines.push('END $$;');
 lines.push('');
 
 const seen = {};
-[sections, repeaters, questions, options, conditions].forEach(function (list) {
+[sections, repeaters, questions, options, conditions, modifications].forEach(function (list) {
     list.forEach(function (row) {
         if (seen[row.id]) throw new Error('id repetido ' + row.id + ' ' + (row.key || row.label || ''));
         seen[row.id] = true;

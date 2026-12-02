@@ -41,22 +41,21 @@ type v4Loaded struct {
 }
 
 type v4BarrierQ struct {
-	sector, tiposSalud, instSalud, otraSalud          string
-	tiposJusticia, instJusticia, otraJusticia         string
-	tiposProteccion, instProteccion, otraProteccion   string
-	talento, eco, terr, diferencial                   string
-	fecha, funcionario, depto, municipio, descripcion string
-	gestion                                           string
+	sector, tiposSalud, otraSalud            string
+	tiposJusticia, otraJusticia              string
+	tiposProteccion, otraProteccion          string
+	talento, eco, terr, diferencial          string
+	fecha, funcionario, descripcion, gestion string
 }
 
 func v4BarrierQuestions(prefix string) v4BarrierQ {
 	k := func(field string) string { return v4Key("q:" + prefix + "." + field) }
 	return v4BarrierQ{
-		sector: k("sector"), tiposSalud: k("tiposSalud"), instSalud: k("instSalud"), otraSalud: k("otraTipoSalud"),
-		tiposJusticia: k("tiposJusticia"), instJusticia: k("instJusticia"), otraJusticia: k("otraTipoJusticia"),
-		tiposProteccion: k("tiposProteccion"), instProteccion: k("instProteccion"), otraProteccion: k("otraTipoProteccion"),
+		sector: k("sector"), tiposSalud: k("tiposSalud"), otraSalud: k("otraTipoSalud"),
+		tiposJusticia: k("tiposJusticia"), otraJusticia: k("otraTipoJusticia"),
+		tiposProteccion: k("tiposProteccion"), otraProteccion: k("otraTipoProteccion"),
 		talento: k("talento"), eco: k("eco"), terr: k("terr"), diferencial: k("diferencial"),
-		fecha: k("fecha"), funcionario: k("funcionario"), depto: k("depto"), municipio: k("municipio"),
+		fecha: k("fecha"), funcionario: k("funcionario"),
 		descripcion: k("descripcion"), gestion: k("gestion"),
 	}
 }
@@ -342,7 +341,12 @@ func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2,
 			}
 		}
 		if entry.answers[v4Key("q:ident.nuevaBarrera")] == "true" {
-			count += s.v4NewBarriers(ctx, fu, actorID, branchPtr, v4Kids(kids, entry.entry.ID), v4IdentBarrier)
+			lugar := v4UbicacionIdent(
+				entry.answers[v4Key("q:ident.depto")],
+				entry.answers[v4Key("q:ident.municipio")],
+				entry.answers[v4Key("q:ident.ciudad")],
+			)
+			count += s.v4NewBarriers(ctx, fu, actorID, branchPtr, v4Kids(kids, entry.entry.ID), v4IdentBarrier, lugar)
 		}
 	}
 	return count
@@ -385,7 +389,8 @@ func (s *formService) v4ProcessSeg(ctx context.Context, fu *models.FollowUpV2, a
 		branch := ec.EntityBranchID
 		s.v4SeguimientoEntidad(ctx, fu, actorID, ec.RelID, branch, entry.answers, acuerdo, debida)
 		if entry.answers[v4Key("q:seg.nuevaBarrera")] == "true" {
-			count += s.v4NewBarriers(ctx, fu, actorID, &branch, v4Kids(newKids, entry.entry.ID), v4SegBarrier)
+			lugar := v4Ubicacion{DepartmentID: strings.TrimSpace(ec.DepartmentID), CityID: strings.TrimSpace(ec.CityID), TownID: strings.TrimSpace(ec.TownCode)}
+			count += s.v4NewBarriers(ctx, fu, actorID, &branch, v4Kids(newKids, entry.entry.ID), v4SegBarrier, lugar)
 		}
 		s.v4ActiveBarriers(ctx, fu, actorID, v4Kids(activeKids, entry.entry.ID), v4BarriersForBranch(active, branch))
 	}
@@ -672,7 +677,30 @@ func (s *formService) v4Task(ctx context.Context, task *models.CaseTask) {
 	}
 }
 
-func (s *formService) v4NewBarriers(ctx context.Context, fu *models.FollowUpV2, actorID string, branch *int64, kids []v4Entry, q v4BarrierQ) int {
+// v4Ubicacion es el territorio de la entidad, copiado a la barrera nueva.
+type v4Ubicacion struct {
+	DepartmentID string
+	CityID       string
+	TownID       string
+}
+
+// v4UbicacionIdent traduce lo elegido en Identificación. Nacional no tiene
+// territorio. Departamental guarda solo el departamento. Municipal guarda
+// departamento, municipio y el DIVIPOLA de la vereda o zona.
+func v4UbicacionIdent(depto, municipio, ciudad string) v4Ubicacion {
+	depto = strings.TrimSpace(depto)
+	municipio = strings.TrimSpace(municipio)
+	ciudad = strings.TrimSpace(ciudad)
+	if depto == "" || depto == "__nacional__" {
+		return v4Ubicacion{}
+	}
+	if municipio == "" || municipio == "__departamental__" {
+		return v4Ubicacion{DepartmentID: depto}
+	}
+	return v4Ubicacion{DepartmentID: depto, CityID: municipio, TownID: ciudad}
+}
+
+func (s *formService) v4NewBarriers(ctx context.Context, fu *models.FollowUpV2, actorID string, branch *int64, kids []v4Entry, q v4BarrierQ, lugar v4Ubicacion) int {
 	if s.barrierV2Repo == nil {
 		if len(kids) > 0 {
 			v4Warn("barrierV2Repo es nil — no se crean barreras nuevas")
@@ -694,17 +722,18 @@ func (s *formService) v4NewBarriers(ctx context.Context, fu *models.FollowUpV2, 
 			OfficialDependency:      m[q.funcionario],
 			Description:             m[q.descripcion],
 			ManagementActions:       m[q.gestion],
-			DepartmentID:            strings.TrimSpace(m[q.depto]),
-			CityID:                  strings.TrimSpace(m[q.municipio]),
+			DepartmentID:            lugar.DepartmentID,
+			CityID:                  lugar.CityID,
+			TownID:                  lugar.TownID,
 			EntityBranchID:          branch,
 		}
 		switch sector {
 		case "salud":
-			b.SpecificBarriers, b.SpecificInstitutions, b.OtherBarrierDesc = m[q.tiposSalud], m[q.instSalud], m[q.otraSalud]
+			b.SpecificBarriers, b.OtherBarrierDesc = m[q.tiposSalud], m[q.otraSalud]
 		case "justicia":
-			b.SpecificBarriers, b.SpecificInstitutions, b.OtherBarrierDesc = m[q.tiposJusticia], m[q.instJusticia], m[q.otraJusticia]
+			b.SpecificBarriers, b.OtherBarrierDesc = m[q.tiposJusticia], m[q.otraJusticia]
 		case "proteccion":
-			b.SpecificBarriers, b.SpecificInstitutions, b.OtherBarrierDesc = m[q.tiposProteccion], m[q.instProteccion], m[q.otraProteccion]
+			b.SpecificBarriers, b.OtherBarrierDesc = m[q.tiposProteccion], m[q.otraProteccion]
 		}
 		if err := s.barrierV2Repo.Create(ctx, b); err != nil {
 			v4Warn("no se pudo crear la barrera: %v", err)
@@ -743,6 +772,15 @@ func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.Foll
 			})
 		case "alerta":
 			s.v4AlertaComite(ctx, fu, barrierID)
+		case "gestion_llamada":
+			id := barrierID
+			s.v4Task(ctx, &models.CaseTask{
+				Category: "Barreras", Type: "gestion_llamada",
+				Description:    "Gestión administrativa - Llamada",
+				AssignedUserID: actorID, Status: models.CaseTaskStatusToDo,
+				CaseID: fu.CaseID, FollowUpID: &fu.ID,
+				BarrierID: &id,
+			})
 		}
 	}
 }

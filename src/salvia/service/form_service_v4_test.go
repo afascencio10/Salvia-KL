@@ -469,17 +469,30 @@ func TestCompleteFollowUpV4ChannelsAndOtra(t *testing.T) {
 	assert.Empty(t, otra.tasks.rows)
 }
 
+func TestV4UbicacionIdent(t *testing.T) {
+	assert.Equal(t, v4Ubicacion{}, v4UbicacionIdent("__nacional__", "05001", "05001000"))
+	assert.Equal(t, v4Ubicacion{DepartmentID: "05"}, v4UbicacionIdent("05", "__departamental__", "05001000"))
+	assert.Equal(t, v4Ubicacion{DepartmentID: "05", CityID: "05001", TownID: "05001000"}, v4UbicacionIdent("05", "05001", "05001000"))
+	assert.Equal(t, v4Ubicacion{}, v4UbicacionIdent("  ", "", ""))
+}
+
 func TestCompleteFollowUpV4Barriers(t *testing.T) {
 	w := newV4World(1)
+	w.entities.items[0].DepartmentID = "11"
+	w.entities.items[0].CityID = "11001"
+	w.entities.items[0].TownCode = "11001000"
 	w.direct("q:ident.conocimiento", "true")
 	w.entry("repeater:identEntidades", "ident-1", 1, "",
 		"q:ident.entidad", "42",
 		"q:ident.nuevaBarrera", "true",
 		"q:ident.acuerdo", "false",
+		"q:ident.depto", "05",
+		"q:ident.municipio", "05001",
+		"q:ident.ciudad", "05001000",
 	)
 	w.entry("repeater:identBarreras", "ident-b", 1, "ident-1",
 		"q:ident.barrera.sector", "salud",
-		"q:ident.barrera.gestion", "activacion",
+		"q:ident.barrera.gestion", "activacion,gestion_llamada",
 		"q:ident.barrera.descripcion", "demora",
 	)
 	w.direct("q:seg.entidadesSel", "ec-1")
@@ -488,8 +501,11 @@ func TestCompleteFollowUpV4Barriers(t *testing.T) {
 		"q:seg.completadas", "obl-1",
 		"q:seg.pendientes", "obl-1,otra",
 		"q:seg.otraPendiente", "Visita",
-		"q:seg.nuevaBarrera", "false",
+		"q:seg.nuevaBarrera", "true",
 		"q:seg.acuerdo", "false",
+	)
+	w.entry("repeater:segBarreras", "seg-b", 1, "seg-1",
+		"q:seg.barrera.sector", "justicia",
 	)
 	w.entry("repeater:segBarrerasActivas", "seg-a", 1, "seg-1",
 		"q:seg.barreraActiva.persisten", "true",
@@ -499,14 +515,22 @@ func TestCompleteFollowUpV4Barriers(t *testing.T) {
 	)
 	w.run(t)
 
-	assert.Len(t, w.barriers.rows, 1)
+	assert.Len(t, w.barriers.rows, 2)
 	assert.Equal(t, "salud", w.barriers.rows[0].Sector)
+	assert.Equal(t, "05", w.barriers.rows[0].DepartmentID)
+	assert.Equal(t, "05001", w.barriers.rows[0].CityID)
+	assert.Equal(t, "05001000", w.barriers.rows[0].TownID)
 	assert.NotNil(t, w.barriers.rows[0].EntityBranchID)
 	assert.Equal(t, int64(42), *w.barriers.rows[0].EntityBranchID)
 	assert.Len(t, w.letters.rows, 1)
 	assert.Equal(t, w.barriers.rows[0].ID, w.letters.rows[0].BarrierID)
-	assert.Equal(t, []string{"proyectar_oficio"}, taskTypes(w.tasks.rows))
+	assert.Equal(t, []string{"proyectar_oficio", "gestion_llamada"}, taskTypes(w.tasks.rows))
 	assert.Equal(t, "Barreras", w.tasks.rows[0].Category)
+	assert.Equal(t, "Gestión administrativa - Llamada", w.tasks.rows[1].Description)
+	assert.Equal(t, "agent-1", w.tasks.rows[1].AssignedUserID)
+	assert.Equal(t, "11", w.barriers.rows[1].DepartmentID)
+	assert.Equal(t, "11001", w.barriers.rows[1].CityID)
+	assert.Equal(t, "11001000", w.barriers.rows[1].TownID)
 
 	assert.Len(t, w.barFollows.rows, 1)
 	assert.Equal(t, "b-active", w.barFollows.rows[0].BarrierID)

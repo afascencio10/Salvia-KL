@@ -46,6 +46,15 @@ var seguimientoV4RiesgoInminenteSQL string
 //go:embed seguimiento_v4_confirmar_bajo.sql
 var seguimientoV4ConfirmarBajoSQL string
 
+//go:embed seguimiento_v4_remision_plan.sql
+var seguimientoV4RemisionPlanSQL string
+
+//go:embed seguimiento_v4_extremo_barrera.sql
+var seguimientoV4ExtremoBarreraSQL string
+
+//go:embed seguimiento_v4_sin_institucion.sql
+var seguimientoV4SinInstitucionSQL string
+
 //go:embed seguimiento_v4_alcance.sql
 var seguimientoV4AlcanceSQL string
 
@@ -382,6 +391,72 @@ func EnsureSeguimientoV4ConfirmarBajo(db *gorm.DB) (bool, error) {
 		return false, fmt.Errorf("verificando la confirmación de riesgo bajo del seguimiento V.4 tras agregarla: %w", err)
 	}
 	return antes == 0 && despues > 0, nil
+}
+
+// EnsureSeguimientoV4RemisionPlan agrega el motivo de medidas, el aviso de
+// aptitud psicosocial y el motivo de psicosocial. Si una pregunta ya está
+// activa, no mueve el orden. El aviso lee formState.psicoRemisionState.
+func EnsureSeguimientoV4RemisionPlan(db *gorm.DB) (bool, error) {
+	const ids = "'a186dd5e-582a-4a08-b7e7-03e996ccecbc', '0815b8d9-465b-47ec-8a9f-89b6a087c298', '6f883e62-10a3-4647-9a1d-0ce0a2884bdf'"
+	contar := `SELECT COUNT(*) FROM salvia.question WHERE id IN (` + ids + `) AND deleted_at IS NULL`
+	var antes int64
+	if err := db.Raw(contar).Scan(&antes).Error; err != nil {
+		return false, fmt.Errorf("verificando los motivos de remisión del seguimiento V.4: %w", err)
+	}
+	if err := db.Exec(seguimientoV4RemisionPlanSQL).Error; err != nil {
+		return false, fmt.Errorf("agregando los motivos de remisión del seguimiento V.4: %w", err)
+	}
+	var despues int64
+	if err := db.Raw(contar).Scan(&despues).Error; err != nil {
+		return false, fmt.Errorf("verificando los motivos de remisión del seguimiento V.4 tras agregarlos: %w", err)
+	}
+	return antes < despues, nil
+}
+
+// EnsureSeguimientoV4ExtremoBarrera agrega el aviso de medidas de emergencia,
+// oculta departamento, municipio y vereda de la barrera nueva, y agrega
+// Gestión administrativa - Llamada. Si el aviso ya está activo, no mueve el orden.
+func EnsureSeguimientoV4ExtremoBarrera(db *gorm.DB) (bool, error) {
+	const questionID = "b16284c9-344c-4f1e-b034-f35217359b8e"
+	var antes int64
+	err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		questionID,
+	).Scan(&antes).Error
+	if err != nil {
+		return false, fmt.Errorf("verificando el aviso de medidas de emergencia del seguimiento V.4: %w", err)
+	}
+	if err := db.Exec(seguimientoV4ExtremoBarreraSQL).Error; err != nil {
+		return false, fmt.Errorf("agregando el aviso de medidas de emergencia del seguimiento V.4: %w", err)
+	}
+	var despues int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		questionID,
+	).Scan(&despues).Error; err != nil {
+		return false, fmt.Errorf("verificando el aviso de medidas de emergencia del seguimiento V.4 tras agregarlo: %w", err)
+	}
+	return antes == 0 && despues > 0, nil
+}
+
+// EnsureSeguimientoV4SinInstitucion oculta «¿A qué institución acudió?» de la
+// barrera nueva. La sede sigue en entity_branch_id. Las respuestas ya guardadas
+// no se borran.
+func EnsureSeguimientoV4SinInstitucion(db *gorm.DB) (bool, error) {
+	const ids = "'41d098f8-4944-4ea0-a298-263e2e747aa3', 'a9ba47c7-94ba-4d36-ac5a-1510276ad861', '0c531625-e6ec-4669-97d5-afd1cf349758', '19531c57-621e-4b79-b6de-c5f25fab0194', '82e975bc-fcc5-497d-b145-305c330e5450', '2cc4e647-1405-4007-84ce-ad88792c7418'"
+	contar := `SELECT COUNT(*) FROM salvia.question WHERE id IN (` + ids + `) AND deleted_at IS NULL`
+	var antes int64
+	if err := db.Raw(contar).Scan(&antes).Error; err != nil {
+		return false, fmt.Errorf("verificando la institución de la barrera nueva del seguimiento V.4: %w", err)
+	}
+	if err := db.Exec(seguimientoV4SinInstitucionSQL).Error; err != nil {
+		return false, fmt.Errorf("ocultando la institución de la barrera nueva del seguimiento V.4: %w", err)
+	}
+	var despues int64
+	if err := db.Raw(contar).Scan(&despues).Error; err != nil {
+		return false, fmt.Errorf("verificando la institución de la barrera nueva del seguimiento V.4 tras ocultarla: %w", err)
+	}
+	return antes > despues, nil
 }
 
 // EnsureEntidadesGenericas crea una salvia.entity por sector del formulario

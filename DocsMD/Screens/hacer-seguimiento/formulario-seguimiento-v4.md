@@ -19,6 +19,18 @@ La lectura del Excel queda debajo. Donde choque con el formulario sembrado, mand
 
 **Sector Otra.** En Identificación de entidades, si el sector es Otra, Entidad lista las alcaldías del municipio junto con las sedes ya escritas de la entidad genérica Otra, y al final la opción Otra. Elegir una alcaldía es una sede del catálogo. Elegir Otra y escribir el nombre sigue creando o reutilizando la sede genérica del sector.
 
+**Aptitud de la remisión a psicosocial.** Al elegir Atención psicosocial, después de los criterios aparece el aviso «Remisión:». Sin criterios queda así. Con criterios pasa a «Remisión: SI cumple» o «Remisión: NO cumple». Cumple si está «Mujeres en todas sus diversidades…» y el resto suma al menos 3. Conducta suicida vale 3, interseccionalidad 2, y temor, territorio, sin acceso y naturalización valen 1. Al completar se usa la misma cuenta. Si también está Medidas de Emergencia, se crean las medidas y la remisión psicosocial no se crea, aunque el aviso diga que cumple.
+
+**Motivos de remisión.** «Motivo de remisión a medidas de emergencia» aparece si Equipos incluye Medidas de Emergencia. «Motivo de remisión a psicosocial» aparece si incluye Atención psicosocial. Las dos son texto opcional y solo quedan en la respuesta.
+
+**Aviso de factor extremo.** En Valoración del riesgo, justo después de los factores extremos, aparece «Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.» Solo se ve si hay al menos un extremo distinto de Ninguna. El aviso no crea la remisión: el agente la marca en Seguimiento al plan de acción.
+
+**Ubicación de la barrera nueva.** En Identificación de entidades y en Seguimiento a entidades, la tarjeta de la barrera nueva no pregunta Departamento, Municipio ni Vereda o zona. Al completar, la barrera guarda la ubicación de su entidad. Nacional deja el territorio vacío. Departamental guarda solo el departamento. Si hay municipio y vereda, guarda departamento, municipio y el DIVIPOLA de la vereda o zona. En Seguimiento copia departamento, municipio y vereda de la entidad que el caso ya tiene.
+
+**Gestión administrativa - Llamada.** En esas mismas tarjetas, Gestión de la barrera incluye «Gestión administrativa - Llamada» junto a activación y alerta. Al completar crea una tarea de Barreras, tipo `gestion_llamada`, asignada al agente que completa el seguimiento, con la descripción «Gestión administrativa - Llamada». No crea oficio. El seguimiento de una barrera que la entidad ya trae sigue con activación y alerta.
+
+**Institución de la barrera nueva.** En Identificación de entidades y en Seguimiento a entidades, la tarjeta ya no pregunta «¿A qué institución acudió?». La barrera queda ligada a la sede elegida o a la que se crea con «Otra». En Seguimiento, a la sede de la entidad del caso.
+
 ---
 
 ---
@@ -52,7 +64,7 @@ El formulario nuevo es otro registro.
 | Id | `c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f` |
 | Nombre | Seguimiento V.4 |
 | Seed | `src/internal/seed/seguimiento_v4_form.sql`, generado por `scripts/gen_seguimiento_v4_seed.js` |
-| Arranque | `seed.EnsureSeguimientoV4Form` lo crea si falta. Si la descripción no es la de esta versión, reemplaza la definición. Si ya coincide, no lo reescribe. Si el formulario tiene envíos, el reemplazo aborta. `seed.EnsureSeguimientoV4Medidas` agrega la sección de medidas cuando el formulario ya existe y la sección todavía no está, sin borrar envíos. `seed.EnsureSeguimientoV4RiesgoInminente` agrega la pregunta de riesgo inminente si falta. `seed.EnsureSeguimientoV4ConfirmarBajo` agrega el aviso y la confirmación de riesgo bajo si faltan, sin mover una pregunta que ya está activa |
+| Arranque | `seed.EnsureSeguimientoV4Form` lo crea si falta. Si la descripción no es la de esta versión, reemplaza la definición. Si ya coincide, no lo reescribe. Si el formulario tiene envíos, el reemplazo aborta. `seed.EnsureSeguimientoV4Medidas` agrega la sección de medidas cuando el formulario ya existe y la sección todavía no está, sin borrar envíos. `seed.EnsureSeguimientoV4RiesgoInminente` agrega la pregunta de riesgo inminente si falta. `seed.EnsureSeguimientoV4ConfirmarBajo` agrega el aviso y la confirmación de riesgo bajo si faltan, sin mover una pregunta que ya está activa. `seed.EnsureSeguimientoV4RemisionPlan` agrega el motivo de medidas, el aviso de aptitud psicosocial y el motivo de psicosocial si faltan. `seed.EnsureSeguimientoV4ExtremoBarrera` agrega el aviso de factor extremo, oculta departamento, municipio y vereda de la barrera nueva, y agrega Gestión administrativa - Llamada. Si el aviso ya está activo, no mueve el orden. `seed.EnsureSeguimientoV4SinInstitucion` oculta «¿A qué institución acudió?» de la barrera nueva. |
 
 Al completar todas las secciones visibles, `OnEndFormSubmission` llama a `completeFollowUpV4`. Qué pregunta crea qué registro está en [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md). Guardar una sección intermedia solo persiste respuestas.
 
@@ -506,7 +518,10 @@ La hoja Orden dice que, si en la conclusión se marca que sí se realizó una ac
 | Equipos | Múltiple | | Si la anterior es Sí | Medidas de Emergencia. Atención psicosocial. Psicosocial Personas OSIGNH. Atención Hombres. Equipo Discapacidad. Estabilización. Regla de la hoja: si remite a medidas, no puede remitir a psicosocial |
 | Medidas de emergencia | Múltiple | | Si eligió Medidas de Emergencia | Alojamiento. Transporte. Alimentación. Vestuario. Apoyo psicosocial. Otras ME |
 | ¿La remisión a medidas de emergencia es de riesgo inminente? | Booleana | Sí | Si hay remisión a equipos y Equipos incluye Medidas de Emergencia | Sí / No. Id `10164e84-0e54-4ebc-80f2-8143c90820e1` (`q:plan.riesgoInminente`) |
+| Motivo de remisión a medidas de emergencia | Texto | No | Si hay remisión y Equipos incluye Medidas de Emergencia | Solo queda en la respuesta |
 | Criterios de remisión a psicosocial | Múltiple | | Si eligió Atención psicosocial | Ver lista y puntajes |
+| Remisión: | Info | No | La misma condición de los criterios | Pasa a «Remisión: SI cumple» o «Remisión: NO cumple» según los criterios marcados. Sin criterios se queda en «Remisión:» |
+| Motivo de remisión a psicosocial | Texto | No | Si hay remisión y Equipos incluye Atención psicosocial | Solo queda en la respuesta |
 | Criterios OSIGNH | | | Si eligió Psicosocial Personas OSIGNH | Dos ítems, abajo |
 | Atención Hombres | | | Si eligió ese equipo | Hombres diversos victimarios o posibles victimarios |
 | Equipo Discapacidad | Múltiple | | Si eligió ese equipo | Apoyo comunicativo en LSC. Apoyo con enfoque de discapacidad (ley de capacidad legal) |
