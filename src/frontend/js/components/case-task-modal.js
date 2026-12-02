@@ -913,10 +913,26 @@ app.component('case-task-modal', {
         // (tarea.referralMeasures); "Plan de acción" es placeholder por ahora.
         resumenRevisarTrazabilidad() {
             var medidas = this.medidasRequeridasTexto;
+            var r = (this.tarea && this.tarea.caracterizacionResumen) || {};
+            var v = function(x) { var t = String(x || '').trim(); return t || '—'; };
             return [
                 { label: 'Medidas requeridas', valor: medidas || 'Sin medidas registradas en la remisión.' },
-                { label: 'Plan de acción', valor: 'Pendiente de la caracterización del agente.' },
+                { label: 'Hallazgos', valor: v(r.hallazgos) },
+                { label: 'Plan de acción', valor: v(r.planAccion) },
             ];
+        },
+        // revisadoSnapshot: copia de lo que se tenía en pantalla al decidir, para
+        // que el detalle de la tarea completada muestre qué se revisó.
+        revisadoSnapshot() {
+            var r = (this.tarea && this.tarea.caracterizacionResumen) || {};
+            var m = (this.tarea && this.tarea.referralMeasures) || [];
+            return {
+                medidas: Array.isArray(m) ? m.slice() : [],
+                hallazgos: String(r.hallazgos || '').trim(),
+                planAccion: String(r.planAccion || '').trim(),
+                enlaceCruzRoja: String(r.enlaceCruzRoja || '').trim(),
+                enlaceDeclaracion: String(r.enlaceDeclaracion || '').trim(),
+            };
         },
 
         // cotizacionMedidas: lista de labels de medidas para el modal de cargar
@@ -2517,17 +2533,18 @@ app.component('case-task-modal', {
                         // medidas salen de la lista "Medida solicitada" del formulario.
                     };
                 case 'revisar_caracterizacion':
+                    // 'revisado': lo que había en pantalla al decidir (para el detalle).
                     if (f.resultado === 'devuelto') {
-                        return { resultado: 'devuelto', observaciones: String(f.observaciones || '').trim() };
+                        return { resultado: 'devuelto', observaciones: String(f.observaciones || '').trim(), revisado: this.revisadoSnapshot };
                     }
-                    return { resultado: 'aprobado' };
+                    return { resultado: 'aprobado', revisado: this.revisadoSnapshot };
                 case 'revisar_trazabilidad':
                     if (f.resultado === 'devuelto') {
-                        return { resultado: 'devuelto', observaciones: String(f.observaciones || '').trim() };
+                        return { resultado: 'devuelto', observaciones: String(f.observaciones || '').trim(), revisado: this.revisadoSnapshot };
                     }
                     // Camino feliz: 'preaprobado' (el backend lo acepta como
                     // sinónimo de 'aprobado' para disparar la transición a cotizar).
-                    return { resultado: 'preaprobado' };
+                    return { resultado: 'preaprobado', revisado: this.revisadoSnapshot };
                 /* ── MODAL DE cargar_cotizaciones DESACTIVADO (_buildFormData) ──
                  * Reemplazado por la pestaña "Medidas de emergencia" (que envía el mismo
                  * form_data.cotizaciones desde el backend). Ver la nota en formularioValido.

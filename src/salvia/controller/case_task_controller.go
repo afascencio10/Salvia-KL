@@ -1089,7 +1089,8 @@ func (c *CaseTaskController) taskToJSON(t models.CaseTask, assignedUserName, ent
 		// Para la tarea revisar_caracterizacion (rol sm): exponer lo que el agente
 		// guardó en la última entrevista (hallazgos, plan, enlaces). Análogo a
 		// cotizacionesCargadas.
-		if t.Type == models.CaseTaskTypeRevisarCaracterizacion {
+		// También revisar_trazabilidad (rol sc): muestra el plan de acción real.
+		if t.Type == models.CaseTaskTypeRevisarCaracterizacion || t.Type == models.CaseTaskTypeRevisarTrazabilidad {
 			if res := c.lookupCaracterizacionResumen(*t.EmergencyMeasureReferralID); res != nil {
 				result["caracterizacionResumen"] = res
 			}

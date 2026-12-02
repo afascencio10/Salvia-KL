@@ -693,6 +693,31 @@ app.component('case-task-history', {
                     <label class="cth-field-label">\${ esDevuelto(fd(tarea)) ? 'Motivo de la devolución' : 'Observaciones' }</label>
                     <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).observaciones }</div>
                 </div>
+                <!-- Lo que se tenía en pantalla al decidir (form_data.revisado). Solo
+                     existe en las revisiones completadas después de este cambio. -->
+                <template v-if="tarea.type !== 'aprobar_cotizaciones' && fd(tarea).revisado">
+                    <p class="cth-section-title">Información revisada</p>
+                    <div class="cth-field" v-if="(fd(tarea).revisado.medidas || []).length">
+                        <label class="cth-field-label">Medidas requeridas</label>
+                        <div class="cth-chips" style="margin-bottom:0"><span class="cth-chip" v-for="m in fd(tarea).revisado.medidas" :key="m">\${ m }</span></div>
+                    </div>
+                    <div class="cth-field" v-if="fd(tarea).revisado.hallazgos">
+                        <label class="cth-field-label">Hallazgos de la entrevista</label>
+                        <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).revisado.hallazgos }</div>
+                    </div>
+                    <div class="cth-field" v-if="fd(tarea).revisado.planAccion">
+                        <label class="cth-field-label">Plan de acción</label>
+                        <div class="cth-field-value" style="white-space:pre-wrap">\${ fd(tarea).revisado.planAccion }</div>
+                    </div>
+                    <div class="cth-field" v-if="fd(tarea).revisado.enlaceCruzRoja">
+                        <label class="cth-field-label">Enlace — remisión a Cruz Roja</label>
+                        <div class="cth-field-value"><a :href="fd(tarea).revisado.enlaceCruzRoja" target="_blank" rel="noopener noreferrer" style="word-break:break-all">\${ fd(tarea).revisado.enlaceCruzRoja }</a></div>
+                    </div>
+                    <div class="cth-field" v-if="fd(tarea).revisado.enlaceDeclaracion">
+                        <label class="cth-field-label">Enlace — declaración jurada</label>
+                        <div class="cth-field-value"><a :href="fd(tarea).revisado.enlaceDeclaracion" target="_blank" rel="noopener noreferrer" style="word-break:break-all">\${ fd(tarea).revisado.enlaceDeclaracion }</a></div>
+                    </div>
+                </template>
             </template>
 
             <!-- Cargar cotizaciones (Cruz Roja): lo enviado desde la pestaña Medidas -->
