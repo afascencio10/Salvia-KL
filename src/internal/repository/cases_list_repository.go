@@ -28,6 +28,14 @@ const followUpScheduledDayExpr = `(CASE
     ELSE (scheduled_date AT TIME ZONE '` + casesListTimezone + `')::date
 END)`
 
+// FollowUpFuturoAbiertoSQL condición (columnas de follow_up_v2 sin alias) de un
+// seguimiento no completado de hoy en adelante: lo único que se mueve al reasignar
+// un caso. Excluye REALIZADO, CERRADO y VENCIDO, y los de fecha pasada aunque su
+// estado aún diga PENDIENTE (vencidos por fecha, igual que el detalle del caso).
+const FollowUpFuturoAbiertoSQL = `status NOT IN ('REALIZADO', 'CERRADO', 'VENCIDO')
+    AND deleted_at IS NULL
+    AND ` + followUpScheduledDayExpr + ` >= (NOW() AT TIME ZONE '` + casesListTimezone + `')::date`
+
 // CasesListFilters parámetros de consulta para el listado de casos del componente casos-component.
 // Los filtros chip y dropdown son aditivos (combinables entre sí).
 type CasesListFilters struct {

@@ -96,8 +96,7 @@ func (r *casesReassignRepository) UpdateFollowUpsForReassign(ctx context.Context
 		    team = ?,
 		    updated_at = ?
 		WHERE case_id = ?
-		  AND status NOT IN ('REALIZADO', 'CERRADO')
-		  AND deleted_at IS NULL
+		  AND `+FollowUpFuturoAbiertoSQL+`
 	`, agentICode, agentTeam, time.Now(), caseICode)
 	return result.RowsAffected, result.Error
 }

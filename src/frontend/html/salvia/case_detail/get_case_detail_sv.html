@@ -1646,23 +1646,20 @@ var home = Vue.createApp({
       }
       return null;
     },
-    // seguimientosOrdenados agrupa la lista para que no salga todo mezclado:
-    // primero los REALIZADOS y debajo los no realizados (pendientes y vencidos).
-    // Dentro de cada grupo conserva el orden original (por fecha) que viene del
-    // backend. No altera la numeración: segNumero() sigue calculando sobre
-    // followUpsV2, así que los pendientes mantienen su # correcto.
+    // seguimientosOrdenados: lista en orden cronológico por la fecha que muestra cada
+    // tarjeta (realizado = día en que se hizo; resto = día programado). Así los
+    // realizados quedan antes que los futuros y los vencidos en su lugar en el tiempo.
+    // Desempate: fecha/hora programada y luego sequence_number. segNumero() numera
+    // sobre este mismo orden, así que el # nunca salta ni se repite.
     seguimientosOrdenados() {
-      var realizados = [];
-      var pendientes = [];
-      for (var i = 0; i < this.followUpsV2.length; i++) {
-        var s = this.followUpsV2[i];
-        if (s.is_completed || s.status === 'REALIZADO') {
-          realizados.push(s);
-        } else {
-          pendientes.push(s);
-        }
-      }
-      return realizados.concat(pendientes);
+      var self = this;
+      return this.followUpsV2.slice().sort(function(a, b) {
+        var fa = self.fechaOrdenSeg(a), fb = self.fechaOrdenSeg(b);
+        if (fa !== fb) return fa < fb ? -1 : 1;
+        var ha = String(a.scheduled_date || ''), hb = String(b.scheduled_date || '');
+        if (ha !== hb) return ha < hb ? -1 : 1;
+        return (a.sequence_number || 0) - (b.sequence_number || 0);
+      });
     },
     agentesParaReasignarSeg() {
       // Supervisor: usa agentesRO (filtrado por team del caso)
@@ -2211,15 +2208,25 @@ var home = Vue.createApp({
     esContactoSinVoluntariedad(s) {
       return !!s && s.isCompleted && !s.isPsicoSession && s.sessionType === 'PRIMER_CONTACTO';
     },
+    // fechaOrdenSeg: día (YYYY-MM-DD) con el que se ordena la tarjeta.
+    fechaOrdenSeg(seg) {
+      if ((seg.is_completed || seg.status === 'REALIZADO') && seg.completed_at) return this.formatFecha(seg.completed_at);
+      return this.diaProgramado(seg) || '9999-12-31';
+    },
+    // nombreAgente resuelve el nombre del agente; nunca devuelve el id. El backend
+    // ya manda agent_full_name; esto es el respaldo con los catálogos cargados.
     nombreAgente(agentId) {
-      // Buscar en todosAgentes (sin filtro de team) para resolver nombres siempre
+      if (!agentId) return 'Sin agente asignado';
       var ag = this.todosAgentes.find(function(a) { return a.icode === agentId; });
       if (!ag) ag = this.agentesRO.find(function(a) { return a.icode === agentId; });
       if (!ag) ag = this.operadores.find(function(a) { return a.icode === agentId; });
-      if (ag) return ag.fullName || (ag.profile ? ag.profile.names + ' ' + ag.profile.lastNames : agentId);
+      if (ag) {
+        var nombre = ag.fullName || (ag.profile ? ((ag.profile.names || '') + ' ' + (ag.profile.lastNames || '')).trim() : '');
+        if (nombre) return nombre;
+      }
       // Si es el usuario actual (op autoasignado), usar su nombre de sesión
-      if (agentId === this.userICode) return this.currentUser;
-      return agentId;
+      if (agentId === this.userICode && this.currentUser) return this.currentUser;
+      return 'Agente no identificado';
     },
     // esVencido determina si una tarjeta de seguimiento está vencida.
     // Se apoya en el estado 'VENCIDO' que ya calcula el backend al abrir el
@@ -2242,8 +2249,9 @@ var home = Vue.createApp({
     segNumero(seg) {
       if (!seg) return '';
       var n = 0;
-      for (var i = 0; i < this.followUpsV2.length; i++) {
-        var actual = this.followUpsV2[i];
+      var lista = this.seguimientosOrdenados;
+      for (var i = 0; i < lista.length; i++) {
+        var actual = lista[i];
         if (this.esVencido(actual)) continue;
         n++;
         if (actual.id === seg.id) return n;
@@ -2853,11 +2861,11 @@ var home = Vue.createApp({
       var self = this;
       var seg = this.reasignarSegActual;
       var ag = this.agentesRO.find(function(a) { return a.icode === self.reasignarSegAgente; });
-      var nombreAg = ag ? (ag.fullName || (ag.profile ? ag.profile.names + ' ' + ag.profile.lastNames : '')) : '';
+      var nombreAg = (ag && (ag.fullName || (ag.profile ? ((ag.profile.names || '') + ' ' + (ag.profile.lastNames || '')).trim() : ''))) ||
+                     self.nombreAgente(self.reasignarSegAgente);
 
-      // Determinar el número del seguimiento por posición en la lista (ordenada por fecha)
-      var numSeg = self.followUpsV2.findIndex(function(s) { return s.id === seg.id; }) + 1;
-      if (numSeg <= 0) numSeg = '?';
+      // Mismo número que muestra la tarjeta (los vencidos no cuentan)
+      var numSeg = self.segNumero(seg) || '?';
 
       self.reasignandoSeg = true;
 

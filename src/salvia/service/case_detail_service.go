@@ -382,8 +382,11 @@ func (s *caseDetailService) reasignarCasoInternal(ctx context.Context, caseICode
 	newEntry := "(" + timestamp + ") " + fullName + " [Operador]"
 	db.Exec(`UPDATE salvia.victim_case SET victim_case_owner_description = COALESCE(victim_case_owner_description, '') || ' , ' || ? WHERE victim_case_i_code = ?`, newEntry, caseICode)
 
-	// 6. Reasignar seguimientos PENDIENTES al nuevo operador
-	db.Exec(`UPDATE salvia.follow_up_v2 SET agent_id = ? WHERE case_id = ? AND status = 'PENDIENTE'`, newOperadorICode, caseICode)
+	// 6. Reasignar al nuevo operador solo los seguimientos no completados de hoy en
+	// adelante (PENDIENTE o REPROGRAMADO). Los realizados, cerrados y vencidos
+	// (incluidos los de fecha pasada) conservan el agente que tenían.
+	db.Exec(`UPDATE salvia.follow_up_v2 SET agent_id = ?, updated_at = NOW() WHERE case_id = ? AND `+repository.FollowUpFuturoAbiertoSQL,
+		newOperadorICode, caseICode)
 
 	// 7. Reasignar tareas pendientes (CaseTask) al nuevo operador
 	db.Exec(`UPDATE salvia.case_task SET assigned_user_id = ? WHERE case_id = ? AND status = 'ToDo'`, newOperadorICode, caseICode)
