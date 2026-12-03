@@ -243,6 +243,18 @@ func main() {
 		log.Printf("[INFO] institución de la barrera nueva oculta en el seguimiento V.4")
 	}
 
+	if aplicado, err := seed.EnsureSeguimientoV4ConclusionAcciones(gormDB); err != nil {
+		log.Printf("[WARN] acciones de la conclusión del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] descripción y aviso de la conclusión agregados al seguimiento V.4")
+	}
+
+	if aplicado, err := seed.EnsureSeguimientoV4Protectores(gormDB); err != nil {
+		log.Printf("[WARN] factores protectores del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] texto de factores protectores actualizado en el seguimiento V.4")
+	}
+
 	if creadas, err := seed.EnsureEntidadesGenericas(gormDB); err != nil {
 		log.Printf("[WARN] entidades genéricas por sector: %v", err)
 	} else if creadas > 0 {

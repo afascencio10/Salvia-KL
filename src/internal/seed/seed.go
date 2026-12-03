@@ -55,6 +55,12 @@ var seguimientoV4ExtremoBarreraSQL string
 //go:embed seguimiento_v4_sin_institucion.sql
 var seguimientoV4SinInstitucionSQL string
 
+//go:embed seguimiento_v4_conclusion_acciones.sql
+var seguimientoV4ConclusionAccionesSQL string
+
+//go:embed seguimiento_v4_protectores.sql
+var seguimientoV4ProtectoresSQL string
+
 //go:embed seguimiento_v4_alcance.sql
 var seguimientoV4AlcanceSQL string
 
@@ -457,6 +463,36 @@ func EnsureSeguimientoV4SinInstitucion(db *gorm.DB) (bool, error) {
 		return false, fmt.Errorf("verificando la institución de la barrera nueva del seguimiento V.4 tras ocultarla: %w", err)
 	}
 	return antes > despues, nil
+}
+
+// EnsureSeguimientoV4ConclusionAcciones agrega el texto de las acciones
+// desplegadas y el aviso de registrar las entidades destinatarias. Si una
+// pregunta ya está activa, no mueve su orden.
+func EnsureSeguimientoV4ConclusionAcciones(db *gorm.DB) (bool, error) {
+	const ids = "'94eb1e7a-aaa1-4b29-99c7-ec60e888caa7', '0446659b-9f5b-45b3-b98e-56fb62b57ae6'"
+	contar := `SELECT COUNT(*) FROM salvia.question WHERE id IN (` + ids + `) AND deleted_at IS NULL`
+	var antes int64
+	if err := db.Raw(contar).Scan(&antes).Error; err != nil {
+		return false, fmt.Errorf("verificando las acciones de la conclusión del seguimiento V.4: %w", err)
+	}
+	if err := db.Exec(seguimientoV4ConclusionAccionesSQL).Error; err != nil {
+		return false, fmt.Errorf("agregando las acciones de la conclusión del seguimiento V.4: %w", err)
+	}
+	var despues int64
+	if err := db.Raw(contar).Scan(&despues).Error; err != nil {
+		return false, fmt.Errorf("verificando las acciones de la conclusión del seguimiento V.4 tras agregarlas: %w", err)
+	}
+	return antes < despues, nil
+}
+
+// EnsureSeguimientoV4Protectores renombra la pregunta de factores protectores.
+// Si el texto ya es el nuevo, no cambia nada.
+func EnsureSeguimientoV4Protectores(db *gorm.DB) (bool, error) {
+	res := db.Exec(seguimientoV4ProtectoresSQL)
+	if res.Error != nil {
+		return false, fmt.Errorf("renombrando los factores protectores del seguimiento V.4: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
 }
 
 // EnsureEntidadesGenericas crea una salvia.entity por sector del formulario

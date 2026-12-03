@@ -287,6 +287,7 @@ Nivel 3 o 4 borra los seguimientos `PENDIENTE` y crea un calendario nuevo del eq
 |---|---|
 | ¿Se concluye el ciclo de atención? = Sí | Caso en `cd` y timeline «Cierre de Caso», con motivo, «Otro ¿cuál?» y la descripción. Un fallo no deshace el `REALIZADO` |
 | ¿Se realizó alguna acción institucional? = No | Nada más |
+| Descripción de las acciones desplegadas y aviso de oficio | Solo `answer` el texto. El aviso no se responde. No crean entidad ni tareas |
 | Acción institucional = Sí y eligió una sede real | `entity_case` de esa sede, si no existía, y los canales de la tabla. Mi Salvia lleva checklist vacío |
 | Acción institucional = Sí y eligió «Otra» | No crea entidad ni tareas |
 

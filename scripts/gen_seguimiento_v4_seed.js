@@ -194,7 +194,7 @@ question(riesgo, { key: 'risk.hechosTexto', type: 'text', label: 'Registre los n
 when('risk.hechosTexto', 'risk.hechos', 'true');
 question(riesgo, { key: 'risk.hechosFecha', type: 'date', label: 'Fecha en la que se presentaron los hechos', required: true });
 when('risk.hechosFecha', 'risk.hechos', 'true');
-question(riesgo, { key: 'risk.protectores', type: 'multiple', label: 'Indique si estos factores protectores se presentan en el caso', required: true, options: ctx.PROTECTORES });
+question(riesgo, { key: 'risk.protectores', type: 'multiple', label: 'Indique los factores protectores que se presentan en el caso', required: true, options: ctx.PROTECTORES });
 question(riesgo, { key: 'risk.riesgos', type: 'multiple', label: 'Indique si estos factores de riesgo se presentan en el caso', required: true, options: ctx.RIESGOS });
 question(riesgo, { key: 'risk.extremos', type: 'multiple', label: 'Si identifica algún factor de riesgo extremo, remita al equipo de riesgo. Verifique si ya hay articulación interinstitucional y priorice la protección inmediata', required: true, options: ctx.EXTREMOS });
 question(riesgo, { key: 'risk.sugerirMedidas', type: 'info', label: 'Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.' });
@@ -368,6 +368,10 @@ question(conclusion, { key: 'con.descripcion', type: 'text', label: 'Descripció
 when('con.descripcion', 'con.concluye', 'true');
 question(conclusion, { key: 'con.accion', type: 'boolean', label: '¿Se realizó alguna acción institucional en la conclusión del caso?', required: true });
 when('con.accion', 'con.concluye', 'true');
+question(conclusion, { key: 'con.accionesDesc', type: 'text', label: 'Describa las acciones desplegadas a partir de la conclusión del ciclo de atención:' });
+when('con.accionesDesc', 'con.accion', 'true');
+question(conclusion, { key: 'con.alertaOficio', type: 'info', label: 'ALERTA: Si durante la gestión se elaboró y remitió un oficio a alguna entidad, recuerde registrar cada entidad destinataria en el apartado «Identificación de entidades».' });
+when('con.alertaOficio', 'con.accion', 'true');
 question(conclusion, { key: 'con.entidad', type: 'dropdown', label: 'Seleccione la entidad con la que realizará acción institucional', required: true, statePath: 'entidadesConocidas' });
 when('con.entidad', 'con.accion', 'true');
 question(conclusion, { key: 'con.otraEntidad', type: 'text', label: 'Otra ¿cuál?', required: true });

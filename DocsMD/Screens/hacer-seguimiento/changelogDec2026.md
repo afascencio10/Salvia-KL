@@ -1,5 +1,30 @@
 # Changelog — hacer seguimiento — diciembre 2026
 
+## 2026-12-03 — Texto de los factores protectores
+
+En Valoración del riesgo, la pregunta pasa a «Indique los factores protectores que se presentan en el caso». Las opciones no cambian. En una base que ya tiene el formulario, el texto se actualiza al arrancar.
+
+### Archivos de referencia
+
+| Archivo | Qué mirar |
+|---|---|
+| [`formulario-seguimiento-v4.md`](formulario-seguimiento-v4.md) | Texto vigente de la pregunta |
+| `src/internal/seed/seguimiento_v4_protectores.sql` | Renombre en bases que ya tienen el formulario |
+
+## 2026-12-03 — Descripción y alerta en la conclusión
+
+En Conclusión del ciclo de atención, al responder Sí a «¿Se realizó alguna acción institucional en la conclusión del caso?», aparecen el texto opcional «Describa las acciones desplegadas a partir de la conclusión del ciclo de atención:» y el aviso para registrar en Identificación de entidades cada destinataria de un oficio. El texto queda en la respuesta. El aviso no se responde y no bloquea el guardado. La entidad y los canales siguen igual.
+
+En una base que ya tiene el formulario, las dos preguntas se agregan al arrancar. Si una ya está activa, no se mueve su orden.
+
+### Archivos de referencia
+
+| Archivo | Qué mirar |
+|---|---|
+| [`formulario-seguimiento-v4.md`](formulario-seguimiento-v4.md) | Texto y aviso al marcar Sí |
+| [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md#conclusión-del-ciclo-de-atención) | El texto no crea entidad ni tareas |
+| `src/internal/seed/seguimiento_v4_conclusion_acciones.sql` | Alta en bases que ya tienen el formulario |
+
 ## 2026-12-02 — La barrera nueva ya no pregunta la institución
 
 En Identificación de entidades y en Seguimiento a entidades, la tarjeta de barrera nueva deja de preguntar «¿A qué institución acudió?» en Salud, Justicia y Protección. La barrera queda ligada a la sede elegida o creada. En Seguimiento usa la sede de la entidad del caso. `specific_institutions` queda vacío en las barreras nuevas.
