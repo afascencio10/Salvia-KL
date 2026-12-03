@@ -261,6 +261,12 @@ func main() {
 		log.Printf("[INFO] %d entidad(es) genérica(s) por sector creada(s)", creadas)
 	}
 
+	if creadas, err := service.AsegurarDirectoriosDeSedesOtra(gormDB); err != nil {
+		log.Printf("[WARN] directorio de sedes Otra: %v", err)
+	} else if creadas > 0 {
+		log.Printf("[INFO] %d directorio(s) de sedes Otra creado(s)", creadas)
+	}
+
 	if escritas, err := seed.EnsureMapeoActores(gormDB); err != nil {
 		log.Printf("[WARN] carga del mapeo de actores: %v", err)
 	} else if escritas > 0 {

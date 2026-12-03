@@ -188,6 +188,8 @@ Solo en Identificación de entidades, y solo al completar por primera vez. Si en
 
 La genérica ya existe al arrancar (`generica-salud`, `generica-justicia`, `generica-proteccion`, `generica-educacion`, `generica-ministerio`, `generica-territorial`, `generica-osc`, `generica-clave`, `generica-otra`). No se crea otra organización. La sede queda con dirección «Sin dirección registrada».
 
+Con esa misma sede se crea, si todavía no existe, una fila en `salvia.directories` enlazada por `entity_branch_id`. El nombre y la dirección son los de la sede, el tipo es Otra y el sector del directorio solo se llena cuando hay equivalente (Salud, Justicia, Protección, Educación, Ministerio Público). El municipio se resuelve si el DIVIPOLA es de un centro poblado. Una sede departamental guarda solo el departamento. Una nacional no guarda territorio. Si el directorio no se puede crear, la sede y el caso siguen. Un directorio que ya está no se vuelve a escribir.
+
 | Lo que eligió | Territorio que se guarda |
 |---|---|
 | Entidad nacional | Vacío |

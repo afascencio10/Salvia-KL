@@ -50,3 +50,23 @@ func SectorFormAEntitySector(sectorForm string) string {
 	}
 	return ""
 }
+
+// SectorEntidadADirectorio traduce el código de salvia.entity.entity_sector
+// al sector del Directorio, cuando existe uno equivalente. Territorial, OSC,
+// entidades clave, Otra y otras instituciones no tienen sector en el directorio.
+func SectorEntidadADirectorio(sectorEntidad string) (string, bool) {
+	switch strings.TrimSpace(sectorEntidad) {
+	case "he":
+		return DirectorySectorSalud, true
+	case "js":
+		return DirectorySectorJusticia, true
+	case "pt":
+		return DirectorySectorProteccion, true
+	case "ed":
+		return DirectorySectorEducacion, true
+	case "mp":
+		return DirectorySectorMinisterioPublico, true
+	default:
+		return "", false
+	}
+}

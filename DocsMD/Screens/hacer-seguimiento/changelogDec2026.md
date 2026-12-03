@@ -1,5 +1,16 @@
 # Changelog — hacer seguimiento — diciembre 2026
 
+## 2026-12-03 — La sede de «Otra» entra al Directorio
+
+Al completar Identificación de entidades con Entidad = Otra, la sede que se crea o se reutiliza deja también un registro en el Directorio de entidades, con el mismo nombre, la dirección «Sin dirección registrada» y el id de la sede. El tipo queda en Otra. El municipio se llena cuando el DIVIPOLA es de un centro poblado; el departamental guarda el departamento y el nacional no guarda territorio. El formulario no cambia. Al arrancar se completan las sedes que ya existían y todavía no tenían directorio.
+
+### Archivos de referencia
+
+| Archivo | Qué mirar |
+|---|---|
+| [`QA/acciones-al-completar.md`](QA/acciones-al-completar.md) | Qué fila se crea en el directorio |
+| `src/salvia/service/otra_sede.go` | Alta y relleno de las sedes que faltan |
+
 ## 2026-12-03 — Texto de los factores protectores
 
 En Valoración del riesgo, la pregunta pasa a «Indique los factores protectores que se presentan en el caso». Las opciones no cambian. En una base que ya tiene el formulario, el texto se actualiza al arrancar.

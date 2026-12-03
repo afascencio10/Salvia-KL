@@ -77,12 +77,12 @@ type DirectoryResponse struct {
 }
 
 type DirectoryListFilters struct {
-	CityName     string
-	CityICode    string
-	Type         string
-	Sector       string
-	DepartmentID *uint64
-	NameQuery    string
+	CityName        string
+	CityICode       string
+	Type            string
+	Sector          string
+	DepartmentID    *uint64
+	NameQuery       string
 	IncludeInactive bool
 	// Missing filtra a los registros a los que les falta alguno de estos datos:
 	// phone, email, hours, geo, sector, o "any" para los de contacto.
@@ -445,6 +445,9 @@ func uniqueCityICodes(items []models.Directory) []string {
 	unique := make(map[string]struct{}, len(items))
 	icodes := make([]string, 0, len(items))
 	for _, item := range items {
+		if strings.TrimSpace(item.CityID) == "" {
+			continue
+		}
 		if _, ok := unique[item.CityID]; ok {
 			continue
 		}
