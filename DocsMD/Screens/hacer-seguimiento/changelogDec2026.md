@@ -1,5 +1,26 @@
 # Changelog — hacer seguimiento — diciembre 2026
 
+## 2026-12-04 — Entidades y barreras del seguimiento V.4
+
+En Seguimiento a entidades y en Identificación de entidades, «Acciones institucionales pendientes» gana «Ninguna», exclusiva. El seguimiento de las barreras que la entidad ya trae se dibuja después de la actualización de la ruta y el encabezado muestra el nombre de la barrera.
+
+«Gestión de la barrera por parte de Salvia» ofrece las tres opciones de «Gestión de la barrera» y «Orientación y enrutamiento - Llamada». Al completar, la activación crea el oficio, la alerta abre el comité y la llamada crea la tarea `gestion_llamada`. La orientación solo queda en el seguimiento.
+
+La pregunta de motivo pasa a «¿Se realiza conclusión del seguimiento de la barrera?». Sale «La barrera fue superada de manera efectiva» y entran las dos opciones nuevas. Después va «Descripción», opcional, solo si el cierre es Sí. Ese texto queda en la respuesta y en las actuaciones del seguimiento.
+
+En la barrera nueva, salud, justicia y protección son obligatorias y tienen «Otra». El texto de la otra barrera solo aparece al marcarla. La fecha aproximada no puede ser posterior a hoy.
+
+En una base que ya tiene el formulario, el cambio entra al arrancar y no borra envíos.
+
+### Archivos de referencia
+
+| Archivo | Qué mirar |
+|---|---|
+| [`formulario-seguimiento-v4.md`](formulario-seguimiento-v4.md) | Textos, orden y cuándo se ve cada pregunta |
+| `src/frontend/js/components/dinamic-form.js` | Ninguna, título de la barrera y fecha futura |
+| `src/salvia/service/form_service_v4.go` | Oficio, alerta, llamada y descripción al completar |
+| `src/internal/seed/seguimiento_v4_entidades_dic.sql` | Alta en bases que ya tienen el formulario |
+
 ## 2026-12-03 — La sede de «Otra» entra al Directorio
 
 Al completar Identificación de entidades con Entidad = Otra, la sede que se crea o se reutiliza deja también un registro en el Directorio de entidades, con el mismo nombre, la dirección «Sin dirección registrada» y el id de la sede. El tipo queda en Otra. El municipio se llena cuando el DIVIPOLA es de un centro poblado; el departamental guarda el departamento y el nacional no guarda territorio. El formulario no cambia. Al arrancar se completan las sedes que ya existían y todavía no tenían directorio.

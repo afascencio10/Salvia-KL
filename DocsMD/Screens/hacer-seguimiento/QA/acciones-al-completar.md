@@ -223,10 +223,10 @@ Una fila por entidad marcada en «Selección de la entidad a actualizar», en el
 | Acuerdo = Sí y debida diligencia = Sí | Canales de la tabla de arriba. Si Mi Salvia está marcado, las pendientes van al checklist y no se crea la obligación «Otra». Esas pendientes se crean al confirmar la remisión aprobada |
 | Acuerdo = No, o debida diligencia = No | No hay tareas de canal |
 | ¿Se identifica alguna nueva barrera? = Sí | Una `barrier_v2` `OPEN` por tarjeta, ligada a la sede de esa entidad. Guarda departamento, municipio y vereda de la entidad del caso. Ver gestión abajo |
-| ¿Las barreras persisten? / cierre / motivo, en cada barrera que esa sede ya trae | `barrier_follow_up` y timeline «Seguimiento a Barrera» («Persiste» o «No persiste», más la gestión). La fila N de la entidad se empareja con la barrera activa N de esa sede |
-| ¿Se realiza cierre de la barrera? = Sí | Esa `barrier_v2` pasa a `MANAGED` |
-| Gestión de la barrera ya existente = `alerta` | `case_task` Barreras · `comite_caso` · «Alerta por barreras», sin agente |
-| Gestión de la barrera ya existente = `activacion` | Solo queda en el seguimiento de la barrera. No crea oficio ni tarea |
+| ¿Las barreras persisten? / cierre / motivo / Descripción, en cada barrera que esa sede ya trae | `barrier_follow_up` y timeline «Seguimiento a Barrera» («Persiste» o «No persiste», más la gestión). Descripción queda en `actions`. La fila N de la entidad se empareja con la barrera activa N de esa sede |
+| ¿Se realiza cierre de la barrera? = Sí | Esa `barrier_v2` pasa a `MANAGED`. El motivo y la descripción solo se guardan; no crean otra tarea |
+| Gestión de la barrera ya existente = `activacion`, `alerta` o `gestion_llamada` | El mismo efecto que la gestión de una barrera nueva: oficio, comité o tarea de llamada |
+| Gestión de la barrera ya existente = `orientacion_llamada` | Nada más. El valor queda en `barrier_follow_up.management_actions` |
 | Texto de gestiones de activación | Solo `answer` |
 
 Gestión de una barrera **nueva**, en esta sección y en Identificación:
@@ -302,7 +302,7 @@ Nivel 3 o 4 borra los seguimientos `PENDIENTE` y crea un calendario nuevo del eq
 | Canal de activación | `notificacion`, `llamada`, `mi_salvia` | `notificacion`, `articulacion`, `denuncia`, `misalvia`, `ninguna` |
 | Acuerdo y debida diligencia | El acuerdo no abre ni cierra la creación. La activación es un repeater propio, visible si debida diligencia = Sí | Canales solo si las dos son Sí, dentro de cada entidad |
 | Barrera nueva | Sección propia, si en valoración dijo que hay barreras | Tarjeta dentro de la entidad, si «¿nueva barrera?» = Sí |
-| Seguimiento de una barrera que ya existe | Sección propia, una fila por barrera activa del caso. La gestión no crea tareas | Dentro de la entidad, solo las barreras de esa sede. Solo `alerta` crea la tarea de comité |
+| Seguimiento de una barrera que ya existe | Sección propia, una fila por barrera activa del caso. La gestión no crea tareas | Dentro de la entidad, solo las barreras de esa sede. `activacion`, `alerta` y `gestion_llamada` crean el mismo oficio, comité o tarea que una barrera nueva. `orientacion_llamada` no crea tarea ni oficio |
 | Reasignar de equipo | La pregunta manual no reasigna. Mandan extremos, cantidad de riesgos o protectores, y la confirmación | Un extremo en nivel 1 o 2 sube a 4. «Seguimiento de Riesgo» en nivel 1 o 2 sube a 3. «Seguimiento General» en nivel 3 o más baja a 2. La confirmación de riesgo bajo también baja a 2 si hay 3 protectores y ningún extremo |
 | Salvia Dignidad | La opción existe y no crea remisión | No está en Equipos |
 | OSIGNH | No existe | Crea remisión psicosocial tipo `osignh` y tarea de validación |

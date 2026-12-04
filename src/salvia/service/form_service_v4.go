@@ -781,6 +781,8 @@ func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.Foll
 				CaseID: fu.CaseID, FollowUpID: &fu.ID,
 				BarrierID: &id,
 			})
+		case "orientacion_llamada":
+			// Queda en el seguimiento de la barrera. No crea tarea ni oficio.
 		}
 	}
 }
@@ -840,6 +842,7 @@ func (s *formService) v4ActiveBarriers(ctx context.Context, fu *models.FollowUpV
 	qPersiste := v4Key("q:seg.barreraActiva.persisten")
 	qCierre := v4Key("q:seg.barreraActiva.cierre")
 	qMotivo := v4Key("q:seg.barreraActiva.motivoCierre")
+	qDesc := v4Key("q:seg.barreraActiva.descripcion")
 	qGestion := v4Key("q:seg.barreraActiva.gestion")
 	for i, kid := range kids {
 		if i >= len(barriers) {
@@ -855,8 +858,8 @@ func (s *formService) v4ActiveBarriers(ctx context.Context, fu *models.FollowUpV
 			}
 		}
 		gestion := strings.TrimSpace(m[qGestion])
-		if gestion == "alerta" {
-			s.v4AlertaComite(ctx, fu, barrierID)
+		if gestion != "" {
+			s.v4GestionBarreraNueva(ctx, fu, actorID, barrierID, barriers[i].EntityBranchID, gestion)
 		}
 		if s.caseTimelineRepo != nil {
 			persiste := "No persiste"
@@ -880,6 +883,7 @@ func (s *formService) v4ActiveBarriers(ctx context.Context, fu *models.FollowUpV
 			row := &models.BarrierFollowUp{
 				BarrierID: barrierID, FollowUpID: &fu.ID, CreatedByID: actorID,
 				Persists: m[qPersiste] == "true", ManagementActions: gestion,
+				Actions:       strings.TrimSpace(m[qDesc]),
 				ClosesBarrier: closes, ClosureReason: m[qMotivo],
 			}
 			if err := s.barrierFollowUpRepo.Create(ctx, row); err != nil {

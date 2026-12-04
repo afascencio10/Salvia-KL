@@ -776,8 +776,34 @@ function applyRenderModifications(text, modifications, fieldName, formState, ent
  *
  * entryIndex (opcional): índice 0-based de la entry del repeater.
  */
+const Q_PENDIENTES_NINGUNA = {
+    'ef11ca49-d15b-452d-933f-53a0ee0b4851': true,
+    'eae97d87-952f-4bff-a78f-cb7aac2a18eb': true,
+};
+const Q_FECHA_BARRERA = {
+    'd066b40a-aeb3-44f7-887f-e48ef61ccf88': true,
+    'f1e77e10-76bd-44ac-b461-9df37a53a284': true,
+};
+const FECHA_BARRERA_FUTURA = 'La fecha no puede ser posterior a hoy';
+
+function hoyBogota() {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+}
+
+function fechaBarreraError(questionId, value) {
+    if (!Q_FECHA_BARRERA[questionId] || !value) return '';
+    return value > hoyBogota() ? FECHA_BARRERA_FUTURA : '';
+}
+
 function resolveQuestionOptions(question, formState, entryIndex) {
-    if (!question.stateOptionsPath) return question.options || [];
+    const conNinguna = (list) => {
+        if (!Q_PENDIENTES_NINGUNA[question.id]) return list;
+        if (list.some(o => o && o.value === 'ninguna')) return list;
+        return list.concat([{ id: 'ninguna', value: 'ninguna', label: 'Ninguna' }]);
+    };
+    if (!question.stateOptionsPath) return conNinguna(question.options || []);
 
     const path = (entryIndex !== undefined && entryIndex !== null)
         ? question.stateOptionsPath.replace('{_entryIndex}', String(entryIndex))
@@ -785,11 +811,11 @@ function resolveQuestionOptions(question, formState, entryIndex) {
 
     const raw = getObjectProperty(formState || {}, path);
 
-    if (!Array.isArray(raw) || raw.length === 0) return [];
+    if (!Array.isArray(raw) || raw.length === 0) return conNinguna([]);
 
     // Validar que cada elemento tenga label y value
     const valid = raw.every(o => o && typeof o === 'object' && 'label' in o && 'value' in o);
-    return valid ? raw : [];
+    return conNinguna(valid ? raw : []);
 }
 
 /* ─── checkVisibility ────────────────────────────────────────────────────────
@@ -918,9 +944,10 @@ function repeaterItem(r, sectionOrder, entryIndex) {
     };
 }
 
-function mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState) {
+function mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState, entryIndex) {
+    const idx = entryIndex != null ? entryIndex : (entry && entry.iteration ? entry.iteration - 1 : null);
     return (r.questions || []).map(q => {
-        const qVisItem = repeaterQuestionItem(q, sectionOrder, r.order, r.id);
+        const qVisItem = repeaterQuestionItem(q, sectionOrder, r.order, r.id, idx);
         const qVis = fs ? checkVisibility(fs, submission, entry.answers, qVisItem, formState) : { visible: true };
         return {
             question: q,
@@ -989,7 +1016,7 @@ function buildRepeaterView(r, sectionOrder, fs, submission, formState, entriesBy
                         _stateValue: key,
                     };
                 if (parentEntry) entry.parentEntryId = parentEntry.id;
-                return { entry, questions: mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState) };
+                return { entry, questions: mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState, idx) };
             });
         } else {
             const savedByIteration = {};
@@ -1007,13 +1034,17 @@ function buildRepeaterView(r, sectionOrder, fs, submission, formState, entriesBy
                     answers: [],
                 };
                 if (parentEntry) entry.parentEntryId = parentEntry.id;
-                return { entry, questions: mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState) };
+                const qIndex = parentIndex != null ? parentIndex : idx;
+                return { entry, questions: mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState, qIndex) };
             });
         }
     } else {
         entries = rawSource.map(entry => ({
             entry,
-            questions: mapRepeaterQuestions(r, entry, sectionOrder, fs, submission, formState),
+            questions: mapRepeaterQuestions(
+                r, entry, sectionOrder, fs, submission, formState,
+                parentIndex != null ? parentIndex : (entry.iteration ? entry.iteration - 1 : null)
+            ),
         }));
     }
 
@@ -1022,8 +1053,17 @@ function buildRepeaterView(r, sectionOrder, fs, submission, formState, entriesBy
 function directQuestionItem(q, sectionOrder) {
     return { id: q.id, name: q.description, conditions: q.conditions || [], sectionOrder, orderInSection: q.order, repeaterGroupId: null, orderInRepeater: 0 };
 }
-function repeaterQuestionItem(q, sectionOrder, repeaterOrder, repeaterGroupId) {
-    return { id: q.id, name: q.description, conditions: q.conditions || [], sectionOrder, orderInSection: repeaterOrder, repeaterGroupId, orderInRepeater: q.order };
+function repeaterQuestionItem(q, sectionOrder, repeaterOrder, repeaterGroupId, entryIndex) {
+    return {
+        id: q.id,
+        name: q.description,
+        conditions: q.conditions || [],
+        sectionOrder,
+        orderInSection: repeaterOrder,
+        repeaterGroupId,
+        orderInRepeater: q.order,
+        entryIndex: entryIndex == null ? null : entryIndex,
+    };
 }
 
 /* ─── buildSectionRenderData ─────────────────────────────────────────────── */
@@ -1207,12 +1247,17 @@ app.component('dinamic-form', {
     },
     methods: {
         /* ── Render modifications ── */
-        stateEntryTitle(repeater, entryData) {
-            if (repeater && repeater.stateItems === 'entidadesEnSeguimiento') {
-                const list = getObjectProperty(this.formState || {}, repeater.stateItems);
+        stateEntryTitle(repeater, entryData, parentIndex) {
+            if (repeater && repeater.stateItems) {
+                let path = repeater.stateItems;
+                if (parentIndex != null) path = path.replace('{_entryIndex}', String(parentIndex));
+                const list = getObjectProperty(this.formState || {}, path);
                 const item = Array.isArray(list) ? list[(entryData.entry.iteration || 1) - 1] : null;
                 if (item && item.label) return String(item.label);
             }
+            return this._stateEntryFallback(repeater, entryData);
+        },
+        _stateEntryFallback(repeater, entryData) {
             const name = applyRenderModifications(
                 repeater.itemName || repeater.name,
                 repeater.modifications,
@@ -1550,8 +1595,11 @@ app.component('dinamic-form', {
             const key      = this.answerKey(questionId, entryId);
             const question = this._findQuestionInRender(questionId, entryId);
             const errors   = { ...this.questionErrors };
+            const fecha = fechaBarreraError(questionId, value);
             if (question && question.required && value === '') {
                 errors[key] = 'Este campo es requerido';
+            } else if (fecha) {
+                errors[key] = fecha;
             } else {
                 delete errors[key];
             }
@@ -1707,11 +1755,20 @@ app.component('dinamic-form', {
             }
             const value = this.getLocalAnswer(questionId, entryId);
             console.log('[onBlur] value:', JSON.stringify(value));
+            const key = this.answerKey(questionId, entryId);
+            const fecha = fechaBarreraError(questionId, value);
+            if (fecha) {
+                this.questionErrors = { ...this.questionErrors, [key]: fecha };
+                return;
+            }
             if (value === '') {
-                const key = this.answerKey(questionId, entryId);
                 console.log('[onBlur] seteando error en key:', key);
                 this.questionErrors = { ...this.questionErrors, [key]: 'Este campo es requerido' };
             }
+        },
+        dateInputMax(question) {
+            if (!question || !Q_FECHA_BARRERA[question.id]) return null;
+            return hoyBogota();
         },
 
         // Construye un tempSubmission combinando base (sin sección actual) + respuestas actuales
@@ -1943,11 +2000,11 @@ app.component('dinamic-form', {
 
                     for (const entryData of item.entries) {
                         const entryAnswers = (tempSubmission.repeaterEntries.find(e => e.id === entryData.entry.id) || {}).answers || [];
+                        const parentIndex = entryData.entry.iteration - 1;
                         for (const qData of entryData.questions) {
                             qData.isVisible = checkVisibility(fs, tempSubmission, entryAnswers,
-                                repeaterQuestionItem(qData.question, ord, item.repeater.order, item.repeater.id), fst).visible;
+                                repeaterQuestionItem(qData.question, ord, item.repeater.order, item.repeater.id, parentIndex), fst).visible;
                         }
-                        const parentIndex = entryData.entry.iteration - 1;
                         for (const child of entryData.childRepeaters || []) {
                             child.isVisible = checkVisibility(fs, tempSubmission, entryAnswers,
                                 repeaterItem(child.repeater, ord, parentIndex), fst).visible;
@@ -1959,7 +2016,7 @@ app.component('dinamic-form', {
                                 const childAnswers = (tempSubmission.repeaterEntries.find(e => e.id === childEntry.entry.id) || {}).answers || [];
                                 for (const qData of childEntry.questions) {
                                     qData.isVisible = checkVisibility(fs, tempSubmission, childAnswers,
-                                        repeaterQuestionItem(qData.question, ord, child.repeater.order, child.repeater.id), fst).visible;
+                                        repeaterQuestionItem(qData.question, ord, child.repeater.order, child.repeater.id, parentIndex), fst).visible;
                                 }
                             }
                         }
@@ -2148,8 +2205,9 @@ app.component('dinamic-form', {
             if (parentEntryId) newEntry.parentEntryId = parentEntryId;
 
             const sectionOrder = this.currentSection.order;
+            const entryIndex = parentEntryId ? null : iteration - 1;
             const questions = (item.repeater.questions || []).map(q => {
-                const qVisItem = repeaterQuestionItem(q, sectionOrder, item.repeater.order, item.repeater.id);
+                const qVisItem = repeaterQuestionItem(q, sectionOrder, item.repeater.order, item.repeater.id, entryIndex);
                 const qVis     = checkVisibility(this.formStructure, this.formSubmission, [], qVisItem, this.formState);
                 return { question: q, answer: null, isVisible: qVis.visible };
             });
@@ -2295,9 +2353,14 @@ app.component('dinamic-form', {
             let valid = true;
 
             for (const item of this.currentSectionRender.formItems) {
-                if (item.type === 'question' && item.isVisible && item.question.required && item.question.questionTypeId !== 'info') {
-                    if (this.getLocalAnswer(item.question.id) === '') {
+                if (item.type === 'question' && item.isVisible && item.question.questionTypeId !== 'info') {
+                    const value = this.getLocalAnswer(item.question.id);
+                    const fecha = fechaBarreraError(item.question.id, value);
+                    if (item.question.required && value === '') {
                         errors[this.answerKey(item.question.id)] = 'Este campo es requerido';
+                        valid = false;
+                    } else if (fecha) {
+                        errors[this.answerKey(item.question.id)] = fecha;
                         valid = false;
                     }
                 }
@@ -2326,9 +2389,14 @@ app.component('dinamic-form', {
                     }
                     for (const entryData of item.entries) {
                         for (const qData of entryData.questions) {
-                            if (qData.isVisible && qData.question.required && qData.question.questionTypeId !== 'info') {
-                                if (this.getLocalAnswer(qData.question.id, entryData.entry.id) === '') {
+                            if (qData.isVisible && qData.question.questionTypeId !== 'info') {
+                                const value = this.getLocalAnswer(qData.question.id, entryData.entry.id);
+                                const fecha = fechaBarreraError(qData.question.id, value);
+                                if (qData.question.required && value === '') {
                                     errors[this.answerKey(qData.question.id, entryData.entry.id)] = 'Este campo es requerido';
+                                    valid = false;
+                                } else if (fecha) {
+                                    errors[this.answerKey(qData.question.id, entryData.entry.id)] = fecha;
                                     valid = false;
                                 }
                             }
@@ -2343,9 +2411,14 @@ app.component('dinamic-form', {
                             }
                             for (const childEntry of child.entries) {
                                 for (const qData of childEntry.questions) {
-                                    if (qData.isVisible && qData.question.required && qData.question.questionTypeId !== 'info') {
-                                        if (this.getLocalAnswer(qData.question.id, childEntry.entry.id) === '') {
+                                    if (qData.isVisible && qData.question.questionTypeId !== 'info') {
+                                        const value = this.getLocalAnswer(qData.question.id, childEntry.entry.id);
+                                        const fecha = fechaBarreraError(qData.question.id, value);
+                                        if (qData.question.required && value === '') {
                                             errors[this.answerKey(qData.question.id, childEntry.entry.id)] = 'Este campo es requerido';
+                                            valid = false;
+                                        } else if (fecha) {
+                                            errors[this.answerKey(qData.question.id, childEntry.entry.id)] = fecha;
                                             valid = false;
                                         }
                                     }
@@ -2693,6 +2766,7 @@ app.component('dinamic-form', {
                     <input v-else-if="item.question.questionTypeId === 'date'"
                         class="df-input" type="date"
                         :disabled="!canEdit"
+                        :max="dateInputMax(item.question)"
                         :value="getLocalAnswer(item.question.id)"
                         @input="onAnswer(item.question.id, $event.target.value)"
                         @blur="onBlur(item.question.id)"
@@ -2835,6 +2909,7 @@ app.component('dinamic-form', {
                                     <input v-else-if="qData.question.questionTypeId === 'date'"
                                         class="df-input" type="date"
                                         :disabled="!canEdit"
+                                        :max="dateInputMax(qData.question)"
                                         :value="getLocalAnswer(qData.question.id, entryData.entry.id)"
                                         @input="onAnswer(qData.question.id, $event.target.value, entryData.entry.id)"
                                         @blur="onBlur(qData.question.id, entryData.entry.id)"
@@ -2871,7 +2946,7 @@ app.component('dinamic-form', {
                                     <div class="df-repeater">
                                         <div v-for="childEntry in child.entries" :key="childEntry.entry.id" class="df-repeater-item">
                                             <div class="df-repeater-item-header">
-                                                <span class="df-repeater-item-title">\${ applyRenderModifications(child.repeater.itemName || child.repeater.name, child.repeater.modifications, 'item_name', formState) } #\${ childEntry.entry.iteration }</span>
+                                                <span class="df-repeater-item-title">\${ stateEntryTitle(child.repeater, childEntry, entryData.entry.iteration - 1) }</span>
                                                 <button v-if="canEdit && !child.repeater.stateItems" type="button" class="df-repeater-delete" @click="removeRepeaterEntry(child, childEntry)">✕ Eliminar</button>
                                             </div>
                                             <template v-for="qData in childEntry.questions" :key="qData.question.id">
@@ -2945,8 +3020,10 @@ app.component('dinamic-form', {
                                                     ></textarea>
                                                     <input v-else-if="qData.question.questionTypeId === 'date'"
                                                         class="df-input" type="date" :disabled="!canEdit"
+                                                        :max="dateInputMax(qData.question)"
                                                         :value="getLocalAnswer(qData.question.id, childEntry.entry.id)"
                                                         @input="onAnswer(qData.question.id, $event.target.value, childEntry.entry.id)"
+                                                        @blur="onBlur(qData.question.id, childEntry.entry.id)"
                                                     />
                                                     <input v-else-if="qData.question.questionTypeId === 'number'"
                                                         class="df-input" type="number" :disabled="!canEdit"

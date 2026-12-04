@@ -85,7 +85,9 @@ app.component('barrier-follow-up-timeline', {
         resolveGestionCSV: function(csv) {
             if (!csv) return [];
             var map = {
+                'activacion': 'Activación de ruta interinstitucional (Generar oficio)',
                 'activacion_ruta_interinstitucional': 'Activación de ruta interinstitucional',
+                'alerta': 'Alerta por barreras',
                 'alerta_barreras': 'Alerta por barreras',
                 'articulacion_institucional': 'Articulación institucional',
                 'escalamiento_organismo_control': 'Escalamiento a organismo de control',
@@ -102,6 +104,10 @@ app.component('barrier-follow-up-timeline', {
                 'no_gestionable': 'No gestionable desde la competencia institucional',
                 'no_voluntad': 'Expresa no voluntad de accionar institucional',
                 'clasificacion_incorrecta': 'Clasificada incorrectamente',
+                'no_desea': 'La persona no desea que Salvia gestione la barrera',
+                'mal_clasificada': 'Se clasificó incorrectamente la barrera',
+                'sin_acciones': 'Barrera identificada que no requiere acciones adicionales inmediatas',
+                'gestionada_salvia': 'Barrera institucional identificada y gestionada por el equipo Salvia',
             };
             return map[val] || val;
         },
