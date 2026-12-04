@@ -16,6 +16,8 @@ type DirectoryFilters struct {
 	DepartmentID *uint64
 	NameQuery    string
 	IncludeInactive bool
+	// OnlyInactive lista solo las deshabilitadas; manda sobre IncludeInactive.
+	OnlyInactive bool
 	// Missing son las claves de datos que le faltan al registro (models.DirectoryMissingSQL).
 	Missing []string
 }
@@ -49,7 +51,9 @@ func (r *directoryRepository) FindByFilters(ctx context.Context, f DirectoryFilt
 	}
 
 	query := r.db.WithContext(ctx).Model(&models.Directory{})
-	if !f.IncludeInactive {
+	if f.OnlyInactive {
+		query = query.Where("active = ?", false)
+	} else if !f.IncludeInactive {
 		query = query.Where("active = ?", true)
 	}
 	if f.CityICode != "" {

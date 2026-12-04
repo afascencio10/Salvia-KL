@@ -52,6 +52,7 @@
             <option value="hours">Sin horario</option>
             <option value="phone">Sin teléfono</option>
             <option value="sector">Sin sector</option>
+            <option v-if="canDisable" value="disabled">Deshabilitadas</option>
         </select>
         <button v-if="hasActiveFilters" class="de-link-clear" @click="clearFilters">
             <i class="fas fa-xmark"></i> Limpiar
@@ -100,12 +101,15 @@
                             <button v-if="canEdit" class="de-item-action" @click.stop="openEdit(e)">
                                 <i class="fas fa-pen"></i> Editar
                             </button>
-                            <button v-if="puedeCrearUsuarioA(e)"
+                            <button v-if="e.active && puedeCrearUsuarioA(e)"
                                     class="de-item-action" @click.stop="openCreateUser(e)">
                                 <i class="fas fa-user-plus"></i> Crear usuario
                             </button>
-                            <button v-if="canDisable" class="de-item-action danger" @click.stop="confirmDisable(e)">
+                            <button v-if="canDisable && e.active" class="de-item-action danger" @click.stop="confirmDisable(e)">
                                 <i class="fas fa-ban"></i> Deshabilitar
+                            </button>
+                            <button v-if="canDisable && !e.active" class="de-item-action" :disabled="submitting" @click.stop="doEnable(e)">
+                                <i class="fas fa-circle-check"></i> Habilitar
                             </button>
                         </div>
                     </div>
@@ -716,7 +720,9 @@ var deApp = Vue.createApp({
                 if (this.filters.departmentId) params.set('departmentId', this.filters.departmentId);
                 if (this.filters.cityICode)    params.set('cityICode', this.filters.cityICode);
                 if (this.filters.name)         params.set('name', this.filters.name);
-                if (this.filters.missing)      params.set('missing', this.filters.missing);
+                // "Deshabilitadas" vive en el mismo selector, pero no es un dato faltante.
+                if (this.filters.missing === 'disabled') params.set('onlyInactive', 'true');
+                else if (this.filters.missing) params.set('missing', this.filters.missing);
                 params.set('limit', '500');
                 const r = await fetch('/api/v1/directories?' + params.toString());
                 if (!r.ok) {
@@ -895,6 +901,25 @@ var deApp = Vue.createApp({
             } catch (e) {
                 console.error(e);
                 this.flash('Error al deshabilitar', true);
+            } finally {
+                this.submitting = false;
+            }
+        },
+        // Sin ventana de confirmación: habilitar se deshace con "Deshabilitar".
+        async doEnable(e) {
+            this.submitting = true;
+            try {
+                const r = await fetch('/api/v1/directories/' + e.id + '/enable', { method: 'PATCH' });
+                if (!r.ok) {
+                    const body = await r.json().catch(() => ({}));
+                    this.flash(body.error || 'Error al habilitar', true);
+                    return;
+                }
+                this.flash('Entidad habilitada');
+                await this.loadEntities();
+            } catch (err) {
+                console.error(err);
+                this.flash('Error al habilitar', true);
             } finally {
                 this.submitting = false;
             }

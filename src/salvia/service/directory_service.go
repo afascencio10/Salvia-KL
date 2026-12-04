@@ -84,6 +84,7 @@ type DirectoryListFilters struct {
 	DepartmentID    *uint64
 	NameQuery       string
 	IncludeInactive bool
+	OnlyInactive    bool
 	// Missing filtra a los registros a los que les falta alguno de estos datos:
 	// phone, email, hours, geo, sector, o "any" para los de contacto.
 	Missing []string
@@ -399,6 +400,7 @@ func (s *directoryService) List(ctx context.Context, filters DirectoryListFilter
 		DepartmentID:    filters.DepartmentID,
 		NameQuery:       filters.NameQuery,
 		IncludeInactive: filters.IncludeInactive,
+		OnlyInactive:    filters.OnlyInactive,
 		Missing:         missing,
 	}
 

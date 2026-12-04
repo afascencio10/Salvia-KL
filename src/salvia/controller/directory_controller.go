@@ -154,6 +154,7 @@ func (c *DirectoryController) List(ctx *gin.Context) {
 	if ctx.Query("includeInactive") == "true" {
 		filters.IncludeInactive = true
 	}
+	filters.OnlyInactive = ctx.Query("onlyInactive") == "true"
 	if v := ctx.Query("missing"); v != "" {
 		filters.Missing = strings.Split(v, ",")
 	}

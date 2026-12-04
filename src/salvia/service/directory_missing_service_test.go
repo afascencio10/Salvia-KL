@@ -89,3 +89,15 @@ func TestListSinFaltantesNoFiltra(t *testing.T) {
 		t.Errorf("sin ?missing no debe haber filtro y llegó %v", repo.filtros.Missing)
 	}
 }
+
+func TestListPasaSoloDeshabilitadasAlRepositorio(t *testing.T) {
+	repo := &capturaDirRepo{}
+	svc := NewDirectoryService(repo, locVacio{})
+
+	if _, err := svc.List(context.Background(), DirectoryListFilters{OnlyInactive: true}, 0, 20); err != nil {
+		t.Fatal(err)
+	}
+	if !repo.filtros.OnlyInactive {
+		t.Error("el repositorio no recibió OnlyInactive")
+	}
+}
