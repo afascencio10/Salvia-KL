@@ -10,6 +10,10 @@ La pregunta de motivo pasa a «¿Se realiza conclusión del seguimiento de la ba
 
 En la barrera nueva, salud, justicia y protección son obligatorias y tienen «Otra». El texto de la otra barrera solo aparece al marcarla. La fecha aproximada no puede ser posterior a hoy.
 
+«¿Salvia debe activar rutas en el marco de la debida diligencia?» se ve aunque el acuerdo sea No. Los canales y las gestiones siguen pidiendo las dos en Sí. «Ninguna» sale de los canales de Seguimiento a entidades y de Identificación de entidades.
+
+En Valoración del riesgo, contacto indirecto abre el texto obligatorio «Con quién». En el plan de acción queda un solo «Motivo de remisión», visible para cualquier equipo. En la conclusión se quitan la entidad, «Otra ¿cuál?» y los canales, y esa sección deja de crear la entidad y las tareas de canal.
+
 En una base que ya tiene el formulario, el cambio entra al arrancar y no borra envíos.
 
 ### Archivos de referencia

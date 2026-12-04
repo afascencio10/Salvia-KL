@@ -674,17 +674,14 @@ func TestCompleteFollowUpV4Conclusion(t *testing.T) {
 		"q:con.otro", "se mudó",
 		"q:con.descripcion", "texto",
 		"q:con.accion", "true",
-		"q:con.entidad", "15",
-		"q:con.canales", "denuncia",
 	)
 	w.run(t)
 	assert.True(t, cierre.called)
 	assert.Equal(t, "otro", cierre.input.Motivo)
 	assert.Equal(t, "se mudó", cierre.input.OtroMotivo)
 	assert.True(t, cierre.input.AccionesInstitucionales)
-	assert.Len(t, w.entities.created, 1)
-	assert.Equal(t, int64(15), w.entities.created[0].EntityBranchID)
-	assert.Equal(t, []string{"gestion_llamada"}, taskTypes(w.tasks.rows))
+	assert.Empty(t, w.entities.created)
+	assert.Empty(t, w.tasks.rows)
 	assert.Empty(t, w.letters.rows)
 }
 
@@ -796,15 +793,11 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 	assert.True(t, solicitudRequiereAprobacion(solicitudTask(t, seguimiento.tasks.rows).FormData))
 
 	conclusion := newV4World(1)
-	conclusion.direct(
-		"q:con.accion", "true",
-		"q:con.entidad", "15",
-		"q:con.canales", "misalvia",
-	)
+	conclusion.direct("q:con.accion", "true")
 	conclusion.run(t)
 	assert.Empty(t, conclusion.obligations.created)
-	assert.Empty(t, decodeChecklist(t, solicitudTask(t, conclusion.tasks.rows).FormData))
-	assert.True(t, solicitudRequiereAprobacion(solicitudTask(t, conclusion.tasks.rows).FormData))
+	assert.Empty(t, conclusion.entities.created)
+	assert.NotContains(t, taskTypes(conclusion.tasks.rows), "solicitud_entidad")
 }
 
 type v4EntityUserFake struct{ n int64 }

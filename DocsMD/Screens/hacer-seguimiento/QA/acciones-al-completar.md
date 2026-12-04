@@ -168,7 +168,7 @@ flowchart TD
   acc -->|Sí| act["entity_case + canales"]
 ```
 
-Canales del V.4, los mismos en identificación, seguimiento y conclusión. `ninguna` no crea nada. Hacen falta acuerdo = Sí y debida diligencia = Sí, salvo en la conclusión, donde basta la acción institucional.
+Canales del V.4, en identificación y en seguimiento. No está `ninguna` y hacen falta acuerdo = Sí y debida diligencia = Sí. La conclusión ya no pregunta canales.
 
 | Canal | Qué crea |
 |---|---|
@@ -258,7 +258,7 @@ Sector, tipos, otra barrera, estructurales, fecha, funcionario y descripción se
 |---|---|
 | Durante la atención se han generado necesidades de remisión = No | No hay remisiones de equipo ni de medidas |
 | Equipos incluye `medidas` y hay tipos marcados | La misma cabecera, medidas, tarea y timeline del formulario vigente. El Sí o No de «¿La remisión a medidas de emergencia es de riesgo inminente?» decide la fila de riesgo inminente de esa tabla |
-| Motivo de remisión a medidas de emergencia, motivo de remisión a psicosocial, aviso «Remisión:» | Solo `answer`. El aviso muestra «SI cumple» o «NO cumple» con la misma cuenta de la fila de `psico`. No cambia lo que se crea |
+| Motivo de remisión, aviso «Remisión:» | El motivo es un texto opcional si hay remisión, sea cual sea el equipo, y solo queda en `answer`. El aviso muestra «SI cumple» o «NO cumple» con la misma cuenta de la fila de `psico`. No cambia lo que se crea |
 | Equipos incluye `psico`, no incluye `medidas`, está «Mujeres en todas sus diversidades…» (`poblacion`) y el resto suma al menos 3 | `psychosocial_support` tipo `derivacion`, estado `abierto`, más `case_task` `validar_remision` · «Validar que remision a psicosocial es valida». Puntos: conducta suicida 3, interseccionalidad 2, temor / territorio / sin acceso / naturalización 1. `poblacion` vale 0 y es obligatorio |
 | Equipos incluye `psico` y también `medidas` | Se crean las medidas y se omite psicosocial |
 | Equipos incluye `osignh` y no incluye `medidas` | `psychosocial_support` tipo `osignh` y `case_task` `validar_remision` · «Validar que remision a psicosocial OSIGNH es valida». No exige puntaje. El aviso de EPS no bloquea la creación |
@@ -290,8 +290,7 @@ Nivel 3 o 4 borra los seguimientos `PENDIENTE` y crea un calendario nuevo del eq
 | ¿Se concluye el ciclo de atención? = Sí | Caso en `cd` y timeline «Cierre de Caso», con motivo, «Otro ¿cuál?» y la descripción. Un fallo no deshace el `REALIZADO` |
 | ¿Se realizó alguna acción institucional? = No | Nada más |
 | Descripción de las acciones desplegadas y aviso de oficio | Solo `answer` el texto. El aviso no se responde. No crean entidad ni tareas |
-| Acción institucional = Sí y eligió una sede real | `entity_case` de esa sede, si no existía, y los canales de la tabla. Mi Salvia lleva checklist vacío |
-| Acción institucional = Sí y eligió «Otra» | No crea entidad ni tareas |
+| Acción institucional = Sí | Queda marcado en el cierre. Ya no se elige entidad ni canal, y no se crea `entity_case` ni tarea de canal |
 
 ---
 
@@ -299,7 +298,7 @@ Nivel 3 o 4 borra los seguimientos `PENDIENTE` y crea un calendario nuevo del eq
 
 | Si QA marca… | Vigente | V.4 |
 |---|---|---|
-| Canal de activación | `notificacion`, `llamada`, `mi_salvia` | `notificacion`, `articulacion`, `denuncia`, `misalvia`, `ninguna` |
+| Canal de activación | `notificacion`, `llamada`, `mi_salvia` | En entidades: `notificacion`, `articulacion`, `denuncia`, `misalvia`. La conclusión no pregunta canales |
 | Acuerdo y debida diligencia | El acuerdo no abre ni cierra la creación. La activación es un repeater propio, visible si debida diligencia = Sí | Canales solo si las dos son Sí, dentro de cada entidad |
 | Barrera nueva | Sección propia, si en valoración dijo que hay barreras | Tarjeta dentro de la entidad, si «¿nueva barrera?» = Sí |
 | Seguimiento de una barrera que ya existe | Sección propia, una fila por barrera activa del caso. La gestión no crea tareas | Dentro de la entidad, solo las barreras de esa sede. `activacion`, `alerta` y `gestion_llamada` crean el mismo oficio, comité o tarea que una barrera nueva. `orientacion_llamada` no crea tarea ni oficio |
@@ -307,6 +306,6 @@ Nivel 3 o 4 borra los seguimientos `PENDIENTE` y crea un calendario nuevo del eq
 | Salvia Dignidad | La opción existe y no crea remisión | No está en Equipos |
 | OSIGNH | No existe | Crea remisión psicosocial tipo `osignh` y tarea de validación |
 | Criterio de Hombres | Sin `criterio_hombres` no hay remisión | Marcar el equipo basta |
-| Acción institucional en la conclusión | Solo se guarda | Si hay sede real, crea la entidad y los canales. «Otra» no crea sede |
+| Acción institucional en la conclusión | Solo se guarda | Solo se guarda. No crea entidad ni canales |
 | Entidad que no está en el catálogo | No crea sede | En Identificación, «Otra» crea o reutiliza la sede de la entidad genérica del sector |
 | Seguimiento a medidas ya otorgadas | No hay sección | Hay sección y no crea registros |

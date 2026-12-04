@@ -197,6 +197,8 @@ function barrierQuestions(rep, prefix) {
 
 const riesgo = section('riesgo', 'Valoración del riesgo', 'Seguimiento al riesgo de feminicidio, homicidio abyecto o fútil');
 question(riesgo, { key: 'risk.respondiente', type: 'single', label: 'Indique quién brindó la información durante este seguimiento', required: true, options: RESPONDIENTE });
+question(riesgo, { key: 'risk.conQuien', type: 'text', label: 'Con quién', required: true });
+when('risk.conQuien', 'risk.respondiente', 'indirecto');
 question(riesgo, { key: 'risk.info', type: 'info', label: 'Los factores son indicadores técnicos de riesgo de feminicidio, homicidio abyecto o fútil y otras violencias graves. No son preguntas directas a la víctima. Registre solo hechos desde el último contacto hasta hoy.' });
 question(riesgo, { key: 'risk.hechos', type: 'boolean', label: '¿Se registraron nuevos hechos de violencia desde el último seguimiento?', required: true });
 question(riesgo, { key: 'risk.hechosTexto', type: 'text', label: 'Registre los nuevos hechos: tiempo, modo, lugar y relación de la víctima con la persona agresora', required: true });
@@ -261,8 +263,7 @@ when('segBarreras', 'seg.nuevaBarrera', 'true');
 barrierQuestions(segBarreras, 'seg.barrera');
 question(segRep, { key: 'seg.acuerdo', type: 'boolean', label: '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', required: true });
 question(segRep, { key: 'seg.debida', type: 'boolean', label: '¿Salvia debe activar rutas en el marco de la debida diligencia?', required: true });
-when('seg.debida', 'seg.acuerdo', 'true');
-question(segRep, { key: 'seg.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES });
+question(segRep, { key: 'seg.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES.filter(function (pair) { return pair[0] !== 'ninguna'; }) });
 when('seg.canales', 'seg.acuerdo', 'true');
 when('seg.canales', 'seg.debida', 'true');
 question(segRep, { key: 'seg.gestiones', type: 'text', label: 'Describa las gestiones realizadas para la activación de rutas y gestión de barreras en esta entidad' });
@@ -298,8 +299,7 @@ when('identBarreras', 'ident.nuevaBarrera', 'true');
 barrierQuestions(identBarreras, 'ident.barrera');
 question(identRep, { key: 'ident.acuerdo', type: 'boolean', label: '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', required: true });
 question(identRep, { key: 'ident.debida', type: 'boolean', label: '¿Salvia debe activar rutas en el marco de la debida diligencia?', required: true });
-when('ident.debida', 'ident.acuerdo', 'true');
-question(identRep, { key: 'ident.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES });
+question(identRep, { key: 'ident.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES.filter(function (pair) { return pair[0] !== 'ninguna'; }) });
 when('ident.canales', 'ident.acuerdo', 'true');
 when('ident.canales', 'ident.debida', 'true');
 question(identRep, { key: 'ident.gestiones', type: 'text', label: '¿Qué gestiones se realizaron desde Salvia para la activación de ruta?', required: true });
@@ -316,9 +316,8 @@ when('plan.medidasTipos', 'plan.equipos', 'medidas', 'INCLUDES');
 question(plan, { key: 'plan.riesgoInminente', type: 'boolean', label: '¿La remisión a medidas de emergencia es de riesgo inminente?', required: true });
 when('plan.riesgoInminente', 'plan.remision', 'true');
 when('plan.riesgoInminente', 'plan.equipos', 'medidas', 'INCLUDES');
-question(plan, { key: 'plan.motivoMedidas', type: 'text', label: 'Motivo de remisión a medidas de emergencia' });
+question(plan, { key: 'plan.motivoMedidas', type: 'text', label: 'Motivo de remisión' });
 when('plan.motivoMedidas', 'plan.remision', 'true');
-when('plan.motivoMedidas', 'plan.equipos', 'medidas', 'INCLUDES');
 question(plan, { key: 'plan.psico', type: 'multiple', label: 'Criterios de remisión a psicosocial', required: true, options: ctx.PSICO_CRIT });
 when('plan.psico', 'plan.remision', 'true');
 when('plan.psico', 'plan.equipos', 'psico', 'INCLUDES');
@@ -326,9 +325,6 @@ question(plan, { key: 'plan.psicoApto', type: 'info', label: 'Remisión:' });
 when('plan.psicoApto', 'plan.remision', 'true');
 when('plan.psicoApto', 'plan.equipos', 'psico', 'INCLUDES');
 renderSet('plan.psicoApto', 'psicoRemisionState');
-question(plan, { key: 'plan.motivoPsico', type: 'text', label: 'Motivo de remisión a psicosocial' });
-when('plan.motivoPsico', 'plan.remision', 'true');
-when('plan.motivoPsico', 'plan.equipos', 'psico', 'INCLUDES');
 question(plan, { key: 'plan.osignh', type: 'multiple', label: 'Criterios de psicosocial para personas OSIGNH', required: true, options: [
     ['obligatorio', 'Ser OSIGNH, mayor de 18 años, víctima de VpP, en post-emergencia, con voluntariedad y disponibilidad. Obligatorio'],
     ['eps', 'No aplica si ya recibe atención psicosocial por EPS, salvo barreras por orientación sexual o identidad de género'],
@@ -383,12 +379,6 @@ question(conclusion, { key: 'con.accionesDesc', type: 'text', label: 'Describa l
 when('con.accionesDesc', 'con.accion', 'true');
 question(conclusion, { key: 'con.alertaOficio', type: 'info', label: 'ALERTA: Si durante la gestión se elaboró y remitió un oficio a alguna entidad, recuerde registrar cada entidad destinataria en el apartado «Identificación de entidades».' });
 when('con.alertaOficio', 'con.accion', 'true');
-question(conclusion, { key: 'con.entidad', type: 'dropdown', label: 'Seleccione la entidad con la que realizará acción institucional', required: true, statePath: 'entidadesConocidas' });
-when('con.entidad', 'con.accion', 'true');
-question(conclusion, { key: 'con.otraEntidad', type: 'text', label: 'Otra ¿cuál?', required: true });
-when('con.otraEntidad', 'con.entidad', 'otra');
-question(conclusion, { key: 'con.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES });
-when('con.canales', 'con.accion', 'true');
 
 const repByKey = {};
 repeaters.forEach(function (r) { repByKey[r.key] = r; });

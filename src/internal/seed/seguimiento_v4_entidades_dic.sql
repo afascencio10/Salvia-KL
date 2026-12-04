@@ -159,4 +159,101 @@ BEGIN
   SELECT '8bf3deae-b1c4-4569-9da2-f6d25a3d1e4c', 'QUESTION', desc_id, cierre_id, NULL, 'true', 'EQUALS'
    WHERE EXISTS (SELECT 1 FROM salvia.question WHERE id = desc_id AND deleted_at IS NULL)
   ON CONFLICT (id) DO NOTHING;
+
+  -- La debida diligencia se ve aunque el acuerdo sea No.
+  DELETE FROM salvia.visibility_condition
+   WHERE id IN (
+     '1f884018-a525-4b27-9ed4-a030b6bf7238',
+     '1faac736-1e8f-4879-b0f2-d87a5a48b667'
+   );
+
+  -- Ninguna sale de los canales de las dos secciones de entidades.
+  UPDATE salvia.option
+     SET deleted_at = NOW()
+   WHERE id IN (
+     '12cd02a9-8f4d-4ea0-8d82-f76c1fd909a4',
+     '1c83be66-5aff-41ea-9847-6955823b8107'
+   )
+     AND deleted_at IS NULL;
+
+  -- «Con quién» va justo después de quién brindó la información.
+  IF NOT EXISTS (
+    SELECT 1 FROM salvia.question
+     WHERE id = 'a526eb95-a448-4c66-890f-19d6640c3480'
+       AND deleted_at IS NULL
+  ) THEN
+    SELECT q.form_id, q.form_section_id
+      INTO frm, sec
+      FROM salvia.question AS q
+     WHERE q.id = '86a2fa68-74e3-4e65-86bf-28dfdf2ab8c3'
+       AND q.deleted_at IS NULL;
+
+    IF sec IS NOT NULL THEN
+      UPDATE salvia.question
+         SET "order" = "order" + 1
+       WHERE form_section_id = sec
+         AND "order" >= 2
+         AND id <> 'a526eb95-a448-4c66-890f-19d6640c3480'
+         AND deleted_at IS NULL;
+
+      INSERT INTO salvia.question (
+        id, form_id, form_section_id, repeater_group_id, question_type,
+        description, required, state_options_path, "order"
+      )
+      SELECT 'a526eb95-a448-4c66-890f-19d6640c3480', frm, sec, NULL, 'text',
+             'Con quién', true, NULL, 2
+       WHERE NOT EXISTS (
+         SELECT 1 FROM salvia.question WHERE id = 'a526eb95-a448-4c66-890f-19d6640c3480'
+       );
+
+      UPDATE salvia.question
+         SET deleted_at = NULL,
+             form_id = frm,
+             form_section_id = sec,
+             repeater_group_id = NULL,
+             question_type = 'text',
+             description = 'Con quién',
+             required = true,
+             state_options_path = NULL,
+             "order" = 2
+       WHERE id = 'a526eb95-a448-4c66-890f-19d6640c3480'
+         AND deleted_at IS NOT NULL;
+    END IF;
+  END IF;
+
+  INSERT INTO salvia.visibility_condition (
+    id, target_type, target_id, trigger_question_id, trigger_state_path, trigger_value, operator
+  )
+  SELECT 'fca1358f-4dd7-45e2-987a-632f137c7760', 'QUESTION',
+         'a526eb95-a448-4c66-890f-19d6640c3480',
+         '86a2fa68-74e3-4e65-86bf-28dfdf2ab8c3', NULL, 'indirecto', 'EQUALS'
+   WHERE EXISTS (
+     SELECT 1 FROM salvia.question
+      WHERE id = 'a526eb95-a448-4c66-890f-19d6640c3480'
+        AND deleted_at IS NULL
+   )
+  ON CONFLICT (id) DO NOTHING;
+
+  UPDATE salvia.question
+     SET description = 'Motivo de remisión'
+   WHERE id = 'a186dd5e-582a-4a08-b7e7-03e996ccecbc'
+     AND deleted_at IS NULL
+     AND description IS DISTINCT FROM 'Motivo de remisión';
+
+  DELETE FROM salvia.visibility_condition
+   WHERE id IN (
+     '4ef1c86c-8ce5-4c6f-b0f1-382a38053be1',
+     '8ed8136e-1881-4796-a7a6-c55fc98d4674',
+     'd3a3de4d-85bf-4ceb-afe5-fb8a5b86452a'
+   );
+
+  UPDATE salvia.question
+     SET deleted_at = NOW()
+   WHERE id IN (
+     '6f883e62-10a3-4647-9a1d-0ce0a2884bdf',
+     '6ebedc93-f632-4aa5-be1a-b828f8faadab',
+     '3f4b0325-7129-412b-ae91-788a4269a458',
+     '729d7638-f568-4c87-b1c1-98aec8884ef1'
+   )
+     AND deleted_at IS NULL;
 END $$;

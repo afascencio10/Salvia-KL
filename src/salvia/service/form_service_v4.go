@@ -1024,20 +1024,6 @@ func (s *formService) v4ProcessConclusion(ctx context.Context, fu *models.Follow
 			v4Warn("no se pudo cerrar el caso %s: %v", fu.CaseID, err)
 		}
 	}
-	if direct[v4Key("q:con.accion")] != "true" {
-		return
-	}
-	branch, ok := v4ParseBranch(direct[v4Key("q:con.entidad")])
-	if !ok {
-		return
-	}
-	entityCaseID := s.v4EnsureEntityCase(ctx, fu.CaseID, branch, nil, nil, actorID)
-	canales := s.v4CanalesEfectivos(ctx, branch, direct[v4Key("q:con.canales")])
-	var checklist []solicitudChecklistItem
-	if canalIncluye(canales, "misalvia") {
-		checklist = []solicitudChecklistItem{}
-	}
-	s.v4ProcesarCanales(ctx, fu.CaseID, &fu.ID, actorID, entityCaseID, branch, canales, checklist)
 }
 
 func (s *formService) applyV4Reasignacion(ctx context.Context, fu *models.FollowUpV2, actorID string, dest v4Reasignacion) {
