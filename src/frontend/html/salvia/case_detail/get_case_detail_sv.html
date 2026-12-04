@@ -274,7 +274,7 @@
           <div v-if="hayRecomendacionesAgente"
             style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 14px;background:#f5f3ff;border:1px solid #c4b5fd;border-radius:10px;color:#5106A7;font-size:.82rem">
             <span style="font-size:1rem">📌</span>
-            <span>El equipo técnico registró recomendaciones para este caso. Revísalas en «Análisis del caso».</span>
+            <span>El equipo técnico registró recomendaciones para este caso. Revísalas en «Análisis del caso», dentro de cada sesión de la mesa técnica.</span>
           </div>
 
           <div v-if="userRole === 'te' || userRole === 'sv'" style="display:flex;justify-content:flex-end;margin-bottom:14px">
@@ -472,8 +472,16 @@
                   <div v-if="decisionesMesaTecnica(t).length > 0" style="margin-top:10px">
                     <div style="font-size:.72rem;color:#6b7280;font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">Decisiones tomadas</div>
                     <div style="display:flex;flex-wrap:wrap;gap:4px">
-                      <span v-for="d in decisionesMesaTecnica(t)" :key="d" style="font-size:.75rem;background:#f3f4f6;color:#374151;padding:2px 8px;border-radius:4px;border:1px solid #e5e7eb">${ d }</span>
+                      <span v-for="d in decisionesMesaTecnica(t)" :key="d" style="display:inline-flex;align-items:center;gap:5px;font-size:.75rem;font-weight:600;background:#ede9fe;color:#5106A7;padding:3px 10px;border-radius:20px;border:1px solid #c4b5fd"><i class="fa fa-check" style="font-size:.65rem"></i>${ d }</span>
                     </div>
+                  </div>
+                  <!-- Recomendaciones al agente registradas en ESTA sesión (form_data.recomendacionesAgente).
+                       Misma paleta morada de la tarjeta; solo aparece si se registraron. -->
+                  <div v-if="(t.formData.recomendacionesAgente || '').trim()" style="margin-top:12px;padding:8px 12px;background:#faf5ff;border-left:4px solid #7c3aed;border-radius:6px;box-sizing:border-box;max-width:100%">
+                    <div style="font-size:.7rem;font-weight:700;color:#5106A7;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">
+                      <i class="fa fa-lightbulb" style="margin-right:4px"></i>Recomendaciones al agente
+                    </div>
+                    <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap;word-break:break-word">${ t.formData.recomendacionesAgente }</p>
                   </div>
                   <div v-if="t.formData.gestionaOficioTexto" style="margin-top:10px;font-size:.78rem;color:#374151">
                     <i class="fa fa-file-lines" style="color:#7c3aed;margin-right:5px"></i><strong>Gestión del oficio:</strong> ${ t.formData.gestionaOficioTexto }
@@ -564,19 +572,8 @@
               </div>
             </template>
 
-            <!-- Recomendaciones al agente: apartado SEPARADO del análisis técnico.
-                 El texto lo registra el equipo técnico al completar la tarea comite_caso
-                 (form_data.recomendacionesAgente). Visible para el agente del caso. -->
-            <template v-if="recomendacionesAgente.length > 0">
-              <p style="font-size:.72rem;color:#6b7280;font-weight:700;margin:12px 16px 6px;text-transform:uppercase;letter-spacing:.04em">
-                Recomendaciones al agente
-                <span style="color:#7c3aed">· ${ recomendacionesAgente.length }</span>
-              </p>
-              <div v-for="t in recomendacionesAgente" :key="'rec-' + t.id" class="cd-deriv-item" style="flex-direction:column;align-items:stretch">
-                <p style="margin:0;font-size:.83rem;color:#374151;white-space:pre-wrap">${ t.formData.recomendacionesAgente }</p>
-                <div class="cd-deriv-date">${ t.assignedUserName || 'Equipo Técnico' } · 📅 ${ mostrarFecha(t.completedAt) }</div>
-              </div>
-            </template>
+            <!-- Recomendaciones al agente: se muestran dentro de su sesión de mesa técnica
+                 (cada una sale de una tarea comite_caso, que siempre tiene sesión). -->
           </div>
 
         </template>
