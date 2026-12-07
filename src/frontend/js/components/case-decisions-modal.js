@@ -13,6 +13,7 @@
                 visible: false,
                 file: null,
                 loading: false,
+                loadingMessage: '',
                 errorMessage: '',
                 preview: null,
                 result: null,
@@ -45,6 +46,7 @@
             open: function() {
                 this.file = null;
                 this.loading = false;
+                this.loadingMessage = '';
                 this.errorMessage = '';
                 this.preview = null;
                 this.result = null;
@@ -55,9 +57,6 @@
                     return;
                 }
                 this.visible = false;
-            },
-            onBackdropClick: function() {
-                this.close();
             },
             onFileChange: function(event) {
                 var files = event.target.files;
@@ -78,6 +77,7 @@
                     return;
                 }
                 self.loading = true;
+                self.loadingMessage = isApply ? 'Importando decisiones…' : 'Revisando archivo…';
                 self.errorMessage = '';
                 var body = new FormData();
                 body.append('file', self.file);

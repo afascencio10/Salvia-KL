@@ -17,6 +17,7 @@ Para el rol **Enlace territorial** (`en`) el listado se acota automáticamente a
 | Interfaz | [lista-casos-interface.md](./lista-casos-interface.md) |
 | Flujo de carga | [Flujos/flow-E01-cuando-carga-pantalla.md](./Flujos/flow-E01-cuando-carga-pantalla.md) |
 | Componente | [casos-component-events.md](../../Componentes/Casos%20component/casos-component-events.md) |
+| Cambios de diciembre 2026 | [changelogDec2026.md](../../Componentes/Casos%20component/changelogDec2026.md) |
 
 ---
 

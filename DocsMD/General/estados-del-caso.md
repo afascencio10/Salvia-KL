@@ -41,7 +41,7 @@ stateDiagram-v2
     cd --> ra: Supervisor reabre el caso
 ```
 
-El Excel de decisiones no está en las flechas. Si el caso guardado no es `bo`, `in` ni `te`, la importación puede dejar `ra`, `is`, `cd`, `ex`, `r`, `fc`, `c` o `iv`. No ejecuta el cierre formal ni mueve seguimientos. Si el caso sí es `bo`, `in` o `te`, la fila se rechaza y el código no cambia.
+El Excel de decisiones no está en las flechas. Si el caso guardado no es `bo`, `in` ni `te`, la importación puede dejar `ra`, `is`, `cd`, `ex`, `r`, `fc`, `c` o `iv`. No ejecuta el cierre formal ni mueve seguimientos. Si el caso sí es `bo`, `in` o `te`, la fila entera se rechaza y el código no cambia. El modal dice: «Este caso aún se encuentra en fase de registro, por lo cual no se puede actualizar desde este archivo.»
 
 ## Dónde se escribe cada paso
 

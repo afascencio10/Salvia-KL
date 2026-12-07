@@ -35,11 +35,12 @@ type CaseDecisionAgentRow struct {
 	Team     string `gorm:"column:team"`
 }
 
-// CaseDecisionCurrentRow es el estado y el agente guardados, para comparar el Excel.
+// CaseDecisionCurrentRow es el estado, el agente y el documento guardados, para comparar el Excel.
 type CaseDecisionCurrentRow struct {
-	ICode   string `gorm:"column:i_code"`
-	Status  string `gorm:"column:status"`
-	AgentID string `gorm:"column:agent_id"`
+	ICode     string `gorm:"column:i_code"`
+	Status    string `gorm:"column:status"`
+	AgentID   string `gorm:"column:agent_id"`
+	DocNumber string `gorm:"column:doc_number"`
 }
 
 // CaseDecisionAgentRecord es el agente que trae el Excel, activo o no.
@@ -224,7 +225,8 @@ func (r *caseDecisionsRepository) LoadCurrent(ctx context.Context, caseICodes []
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT victim_case_i_code AS i_code,
 		       COALESCE(victim_case_status, '') AS status,
-		       COALESCE(agent_id, '') AS agent_id
+		       COALESCE(agent_id, '') AS agent_id,
+		       COALESCE(victim_case_victim_doc_number, '') AS doc_number
 		FROM salvia.victim_case
 		WHERE victim_case_i_code IN ?
 	`, caseICodes).Scan(&rows).Error

@@ -74,9 +74,10 @@ func (s *caseDecisionsService) Apply(ctx context.Context, file []byte, actorID, 
 		if err := s.applyOne(ctx, change, strings.TrimSpace(actorID), actorName); err != nil {
 			log.Printf("[case-decisions] no se pudo actualizar case=%s fila=%d: %v", change.CaseID, change.Row, err)
 			result.Errors = append(result.Errors, DecisionRowError{
-				Row:     change.Row,
-				CaseID:  change.CaseID,
-				Message: "No se pudo actualizar el caso.",
+				Row:      change.Row,
+				CaseID:   change.CaseID,
+				Document: change.Document,
+				Message:  "No se pudo actualizar el caso.",
 			})
 			continue
 		}
@@ -111,7 +112,7 @@ func (s *caseDecisionsService) planFromFile(ctx context.Context, file []byte) (D
 
 	current := make(map[string]DecisionCurrent, len(currentRows))
 	for _, row := range currentRows {
-		current[row.ICode] = DecisionCurrent{Status: row.Status, AgentID: row.AgentID}
+		current[row.ICode] = DecisionCurrent{Status: row.Status, AgentID: row.AgentID, DocNumber: row.DocNumber}
 	}
 	agents := map[string][]DecisionAgent{}
 	seen := map[string]map[string]struct{}{}
