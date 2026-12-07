@@ -269,12 +269,30 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 	// contra la fecha actual en hora Colombia) se marcan como VENCIDO en la BD.
 	// Esto mantiene el estado consistente sin depender de un job programado; se
 	// hace por caso al abrir el detalle, con un UPDATE acotado a este caso.
+	//
+	// El día programado se calcula con followUpScheduledDayExpr (misma regla que la
+	// lista de casos y el detalle): las fechas del calendario automático se guardan a
+	// medianoche UTC y pasarlas a Bogotá las corría al día anterior, así que un
+	// seguimiento de HOY quedaba VENCIDO desde la mañana. Ahora vence al día siguiente.
+	hoyBogota := "(now() AT TIME ZONE '" + casesListTimezone + "')::date"
 	r.db.WithContext(ctx).
 		Model(&models.FollowUpV2{}).
 		Where("case_id = ?", vc.VictimCaseICode).
 		Where("status IN ?", []string{models.FollowUpStatusPendiente, models.FollowUpStatusReprogramado}).
-		Where("(scheduled_date AT TIME ZONE 'America/Bogota')::date < (now() AT TIME ZONE 'America/Bogota')::date").
+		Where(followUpScheduledDayExpr + " < " + hoyBogota).
 		Update("status", models.FollowUpStatusVencido)
+
+	// Corrección de los que la regla anterior marcó VENCIDO antes de tiempo: si su
+	// día programado es hoy o futuro, no están vencidos y vuelven a PENDIENTE. Este
+	// UPDATE perezoso es el único lugar que escribe VENCIDO, así que no revierte nada
+	// marcado por otra vía.
+	r.db.WithContext(ctx).
+		Model(&models.FollowUpV2{}).
+		Where("case_id = ?", vc.VictimCaseICode).
+		Where("status = ?", models.FollowUpStatusVencido).
+		Where("completed_at IS NULL").
+		Where(followUpScheduledDayExpr + " >= " + hoyBogota).
+		Update("status", models.FollowUpStatusPendiente)
 
 	// Query 4: seguimientos v2 del caso (por icode) — ordenados por fecha programada
 	var followUpsV2 []models.FollowUpV2
