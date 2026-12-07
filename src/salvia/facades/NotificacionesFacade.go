@@ -26,7 +26,7 @@ var notifModalTemplates = []string{
 
 // NotificacionesGET renderiza la pantalla de Notificaciones Salvia.
 // Ruta: GET /salvia/notificaciones
-// Roles con acceso funcional: op (Agente Seguimiento), ro (Revisor Operativo), an (Agente de Notificaciones)
+// Roles con acceso funcional: op, ro, an y sv (el supervisor solo consulta).
 func NotificacionesGET(c *gin.Context) {
 	session := sessions.Default(c)
 	sessionIDVal := session.Get("userData")
@@ -43,7 +43,7 @@ func NotificacionesGET(c *gin.Context) {
 	}
 
 	// Validar que el usuario tenga permiso para acceder a notificaciones.
-	// Roles con acceso funcional en frontend: op, ro y an.
+	// Roles con acceso funcional en frontend: op, ro, an y sv (consulta).
 	if !utils.CheckPermission(salvia_config.PermissionsByRole, "get_notificaciones", s.CurrentRole, c) {
 		return
 	}

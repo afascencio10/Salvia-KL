@@ -34,6 +34,8 @@ type EntityLetterListResult struct {
 	CountPorRevisar   int64
 	CountPorRadicar   int64
 	CountPorResponder int64
+	CountPorCorregir  int64
+	CountPorProyectar int64
 }
 
 // EntityLetterRepository extiende el contrato CRUD genérico con consultas
@@ -329,7 +331,7 @@ func (r *entityLetterRepository) FindWithRelationsFilteredPaginated(
 		return EntityLetterListResult{}, err
 	}
 
-	porRevisar, porRadicar, porResponder, err := r.countNotificationQueues(ctx)
+	porRevisar, porRadicar, porResponder, porCorregir, porProyectar, err := r.countNotificationQueues(ctx, filter.AgentID)
 	if err != nil {
 		return EntityLetterListResult{}, err
 	}
@@ -345,6 +347,8 @@ func (r *entityLetterRepository) FindWithRelationsFilteredPaginated(
 		CountPorRevisar:   porRevisar,
 		CountPorRadicar:   porRadicar,
 		CountPorResponder: porResponder,
+		CountPorCorregir:  porCorregir,
+		CountPorProyectar: porProyectar,
 	}, nil
 }
 
@@ -379,26 +383,38 @@ func (r *entityLetterRepository) countManageableWithRelations(ctx context.Contex
 	return count, err
 }
 
-// countNotificationQueues cuenta oficios no borrados en las tres colas del agente de notificaciones.
+// countNotificationQueues cuenta oficios no borrados en las colas de la pantalla.
 // No aplica la pestaña ni los filtros de texto: los badges permanecen estables.
-func (r *entityLetterRepository) countNotificationQueues(ctx context.Context) (int64, int64, int64, error) {
+// Con agentID, Por corregir y Por proyectar cuentan solo los oficios de ese agente.
+// Sin agentID, Por corregir es el total del sistema y Por proyectar vale 0.
+func (r *entityLetterRepository) countNotificationQueues(ctx context.Context, agentID string) (int64, int64, int64, int64, int64, error) {
 	var row struct {
 		PorRevisar   int64 `gorm:"column:count_por_revisar"`
 		PorRadicar   int64 `gorm:"column:count_por_radicar"`
 		PorResponder int64 `gorm:"column:count_por_responder"`
+		PorCorregir  int64 `gorm:"column:count_por_corregir"`
+		PorProyectar int64 `gorm:"column:count_por_proyectar"`
 	}
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT
 			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_revisar,
 			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_radicar,
-			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_responder
+			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_responder,
+			COUNT(*) FILTER (WHERE el.state = ? AND (? = '' OR el.agent_id = ?)) AS count_por_corregir,
+			COUNT(*) FILTER (WHERE ? <> '' AND el.agent_id = ? AND el.state = ?) AS count_por_proyectar
 		FROM salvia.entity_letter el
 		WHERE el.deleted_at IS NULL
-	`, models.EntityLetterStateParaRevisar, models.EntityLetterStateAprobacionJuridica, models.EntityLetterStateRadicado).Scan(&row).Error
+	`,
+		models.EntityLetterStateParaRevisar,
+		models.EntityLetterStateAprobacionJuridica,
+		models.EntityLetterStateRadicado,
+		models.EntityLetterStateEnCorreccion, agentID, agentID,
+		agentID, agentID, models.EntityLetterStatePorProyectar,
+	).Scan(&row).Error
 	if err != nil {
-		return 0, 0, 0, err
+		return 0, 0, 0, 0, 0, err
 	}
-	return row.PorRevisar, row.PorRadicar, row.PorResponder, nil
+	return row.PorRevisar, row.PorRadicar, row.PorResponder, row.PorCorregir, row.PorProyectar, nil
 }
 
 func (r *entityLetterRepository) UpdateState(ctx context.Context, id, state string) error {
