@@ -1,7 +1,8 @@
 /**
  * Prototipo del formulario de seguimiento V.4.
- * Renderiza y captura respuestas en memoria. No llama al servidor.
- * Los estilos visuales los inyecta dinamic-form.js (clases df-*).
+ * Sigue las preguntas, el orden y las condiciones del formulario sembrado.
+ * No llama al servidor: departamento, sede y obligaciones de identificación
+ * usan un catálogo de ejemplo. Los estilos los inyecta dinamic-form.js.
  */
 (function injectProtoStyles() {
     if (document.getElementById('proto-v4-styles')) return;
@@ -305,17 +306,26 @@ var DEMO_ENTIDADES = [
     {
         id: 'comisaria',
         nombre: 'Comisaría de Familia — Kennedy',
+        sector: 'proteccion',
         barreras: [
             { id: 'b1', nombre: 'Demora en medidas de protección' },
             { id: 'b2', nombre: 'Falta de seguimiento a la medida' },
         ],
-        pendientes: ['Adopción de medida de protección', 'Seguimiento a la medida'],
+        obligaciones: [
+            { v: 'adopcion', l: 'Adopción de medida de protección' },
+            { v: 'seguimiento', l: 'Seguimiento a la medida' },
+            { v: 'otra', l: 'Otra' },
+        ],
     },
     {
         id: 'hospital',
         nombre: 'Hospital Público — Kennedy',
+        sector: 'salud',
         barreras: [],
-        pendientes: ['Atención en urgencias'],
+        obligaciones: [
+            { v: 'urgencias', l: 'Atención en urgencias' },
+            { v: 'otra', l: 'Otra' },
+        ],
     },
 ];
 var DEMO_MEDIDAS = [
@@ -363,24 +373,60 @@ function setPath(obj, path, value) {
     }
     cur[parts[parts.length - 1]] = value;
 }
+var NIVEL_NACIONAL = '__nacional__';
+var NIVEL_DEPARTAMENTAL = '__departamental__';
+var SECTOR_BARRERA_MAP = { salud: 'salud', justicia: 'justicia', proteccion: 'proteccion' };
+var GESTION_BARRERA = [
+    ['activacion', 'Activación de ruta interinstitucional (Generar oficio)'],
+    ['alerta', 'Alerta por barreras'],
+    ['gestion_llamada', 'Gestión administrativa - Llamada'],
+];
+var GESTION_SEG = GESTION_BARRERA.concat([
+    ['orientacion_llamada', 'Orientación y enrutamiento - Llamada'],
+]);
+var CIERRE_BARRERA = [
+    ['no_desea', 'La persona no desea que Salvia gestione la barrera'],
+    ['no_gestionable', 'Barrera no gestionable desde la competencia institucional'],
+    ['mal_clasificada', 'Se clasificó incorrectamente la barrera'],
+    ['sin_acciones', 'Barrera identificada que no requiere acciones adicionales inmediatas'],
+    ['gestionada_salvia', 'Barrera institucional identificada y gestionada por el equipo Salvia'],
+];
+var CANALES_RUTA = CANALES.filter(function (pair) { return pair[0] !== 'ninguna'; });
+
+function hoyBogota() {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+}
 function emptyEntidad() {
     return {
         uid: uid(), sector: '', depto: '', municipio: '', ciudad: '', entidad: '', otraEntidad: '',
-        radicado: '', fecha: '', completadas: [], pendientes: [], otraRuta: '', canales: [],
-        acuerdo: '', debidaDiligencia: '', gestionesRuta: '', nuevaBarrera: '', barrerasNuevas: [],
+        radicado: '', fecha: '', completadas: [], otraCompletada: '', pendientes: [], otraPendiente: '',
+        otraRuta: '', canales: [], acuerdo: '', debidaDiligencia: '', gestionesRuta: '',
+        nuevaBarrera: '', barrerasNuevas: [],
     };
 }
-function emptyBarreraEntidad() {
+function emptyEntidadSugerida() {
     return {
-        uid: uid(), sector: '', tipos: [], otraTipo: '', institucion: '', otraInst: '',
+        uid: uid(), sector: '', depto: '', municipio: '', ciudad: '', entidad: '', otraEntidad: '',
+        radicado: '', fecha: '', completadas: [], otraCompletada: '', pendientes: [], otraPendiente: '',
+        otraRuta: '', canales: [], gestionesRuta: '',
+    };
+}
+function emptyBarreraEntidad(sector) {
+    return {
+        uid: uid(), sector: sector || '',
+        tiposSalud: [], otraTipoSalud: '',
+        tiposJusticia: [], otraTipoJusticia: '',
+        tiposProteccion: [], otraTipoProteccion: '',
         talento: [], eco: [], terr: [], diferencial: [],
-        fecha: '', funcionario: '', depto: '', municipio: '', vereda: '',
-        descripcion: '', gestion: [], gestionTexto: '', perspectiva: '',
+        fecha: '', funcionario: '', descripcion: '',
+        gestion: [], perspectiva: '', gestionTexto: '',
     };
 }
 function emptySeg() {
     return {
-        completadas: [], pendientes: [], otraPendiente: '', actualizacion: '',
+        completadas: [], otraCompletada: '', pendientes: [], otraPendiente: '', actualizacion: '',
         nuevaBarrera: '', barrerasNuevas: [], acuerdo: '', debidaDiligencia: '',
         canales: [], gestionesRuta: '',
         barreras: {},
@@ -418,18 +464,34 @@ var FieldView = {
             if (this.blocked(v)) return;
             if (this.field.type === 'multi') {
                 var cur = (this.field.value || []).slice();
-                var ex = this.field.exclusive;
+                var ex = this.field.exclusive || 'ninguna';
                 var next;
                 if (cur.indexOf(v) !== -1) next = cur.filter(function (x) { return x !== v; });
-                else if (ex && v === ex) next = [ex];
+                else if (v === ex) next = [ex];
                 else next = cur.concat(v).filter(function (x) { return x !== ex; });
                 this.$emit('set', this.field.path, next);
                 return;
             }
-            this.$emit('set', this.field.path, this.field.value === v ? '' : v);
+            this.$emit('set', this.field.path, v);
         },
         onInput: function (e) {
             this.$emit('set', this.field.path, e.target.value);
+        },
+        addMulti: function (e) {
+            var v = e.target.value;
+            e.target.value = '';
+            if (v) this.choose(v);
+        },
+        unselected: function () {
+            var cur = this.field.value || [];
+            return (this.field.options || []).filter(function (o) { return cur.indexOf(o.v) === -1; });
+        },
+        selected: function () {
+            var cur = this.field.value || [];
+            var options = this.field.options || [];
+            return cur.map(function (v) {
+                return options.find(function (o) { return o.v === v; }) || { v: v, l: v };
+            });
         },
     },
     template: `
@@ -438,16 +500,20 @@ var FieldView = {
                 :class="[field.type==='bool' ? 'df-bool-btn' : 'df-opt-btn', { 'df-selected': isOn(o.v) }]"
                 @click="choose(o.v)">{{ o.l }}</button>
         </div>
-        <div v-else-if="field.type==='multi'" class="df-btn-group">
-            <button type="button" v-for="o in field.options" :key="o.v"
-                class="df-opt-btn" :class="{ 'df-selected': isOn(o.v) }"
-                :disabled="blocked(o.v)" @click="choose(o.v)">{{ o.l }}</button>
+        <div v-else-if="field.type==='multi'" class="df-multi-select">
+            <select class="df-select" value="" @change="addMulti">
+                <option value="">+ Agregar opción...</option>
+                <option v-for="o in unselected()" :key="o.v" :value="o.v" :disabled="blocked(o.v)">{{ o.l }}</option>
+            </select>
+            <div class="df-chip-list" v-if="selected().length">
+                <button v-for="o in selected()" :key="o.v" type="button" class="df-chip" @click="choose(o.v)">{{ o.l }} <span class="df-chip-remove">✕</span></button>
+            </div>
         </div>
         <textarea v-else-if="field.type==='text'" class="df-textarea" :value="field.value || ''" @input="onInput"></textarea>
-        <input v-else-if="field.type==='input' || field.type==='date'" class="df-input"
-            :type="field.type==='date' ? 'date' : 'text'" :value="field.value || ''" @input="onInput">
+        <input v-else-if="field.type==='date'" class="df-input" type="date" :max="field.max || null" :value="field.value || ''" @input="onInput">
+        <input v-else-if="field.type==='input'" class="df-input" type="text" :value="field.value || ''" @input="onInput">
         <select v-else-if="field.type==='select'" class="df-select" :value="field.value || ''" @change="onInput">
-            <option value="">Seleccione</option>
+            <option value="">Selecciona una opción...</option>
             <option v-for="o in field.options" :key="o.v" :value="o.v">{{ o.l }}</option>
         </select>
     `,
@@ -457,23 +523,22 @@ var SeguimientoV4App = {
     components: { FieldView: FieldView },
     data: function () {
         return {
-            ctx: { hasEntidades: true, hasMedidas: true, momento: '1', extemporaneo: false },
+            ctx: { hasEntidades: true, hasMedidas: true, riskLevel: '3' },
             a: {
                 risk: {
-                    respondiente: '', hechos: '', hechosTexto: '', hechosFecha: '',
-                    protectores: [], riesgos: [], extremos: [], descripcion: '',
+                    respondiente: '', conQuien: '', hechos: '', hechosTexto: '', hechosFecha: '',
+                    protectores: [], riesgos: [], extremos: [], confirmarBajo: '', descripcion: '',
                 },
-                med: { '1': {}, '2': {}, '3': {} },
-                ext: { profesional: '', justificacion: '', fecha: '' },
+                med: { contribucion: '', sentir: '', beneficiarias: '', alternativas: '', compromisos: '', observaciones: '' },
                 entidadesSel: [],
                 seg: {},
-                ident: { conocimiento: '', entidades: [] },
+                ident: { conocimiento: '', entidades: [], acuerdoSugerida: '', debidaSugerida: '', sugeridas: [] },
                 plan: {
-                    remision: '', equipos: [], medidasTipos: [], psico: [], osignh: [],
-                    discapacidad: [], estabilizacion: [], equipoReasigna: '',
-                    elementos: [], acciones: '', ajustes: '',
+                    remision: '', equipos: [], medidasTipos: [], riesgoInminente: '', motivo: '',
+                    psico: [], osignh: [], discapacidad: [], estabilizacion: [],
+                    elementos: [], acciones: '', ajustes: '', equipoReasigna: '',
                 },
-                con: { concluye: '', motivo: '', otro: '', descripcion: '', accion: '', entidad: '', otraEntidad: '', canales: [] },
+                con: { concluye: '', motivo: '', otro: '', descripcion: '', accion: '', accionesDesc: '' },
             },
             currentSectionId: 'riesgo',
             passed: {},
@@ -508,10 +573,6 @@ var SeguimientoV4App = {
                 this.currentSectionId = ids[0] || 'riesgo';
             }
         },
-        ctx: {
-            deep: true,
-            handler: function () { this.ensureStructures(); },
-        },
     },
     methods: {
         val: function (path) { return getPath(this.a, path); },
@@ -530,20 +591,23 @@ var SeguimientoV4App = {
                 options: opt.options || (type === 'bool' ? YN : []),
                 exclusive: opt.exclusive || '',
                 disabledValues: opt.disabledValues || [],
+                max: opt.max || '',
                 error: this.errors[path] || '',
             };
         },
         info: function (key, text) { return { kind: 'info', key: key, text: text }; },
         heading: function (key, text) { return { kind: 'heading', key: key, text: text }; },
-        ensureStructures: function () {
-            if (this.a.ident.conocimiento === 'si' && this.a.ident.entidades.length === 0) {
-                this.a.ident.entidades.push(emptyEntidad());
-            }
+        clearKeys: function (parent, keys) {
+            keys.forEach(function (k) {
+                var cur = getPath(this.a, parent + '.' + k);
+                if (Array.isArray(cur)) setPath(this.a, parent + '.' + k, []);
+                else if (cur != null && cur !== '') setPath(this.a, parent + '.' + k, '');
+            }, this);
+        },
+        sectorDeBarrera: function (sectorEntidad) {
+            return SECTOR_BARRERA_MAP[String(sectorEntidad || '').trim()] || '';
         },
         onSet: function (path, value) {
-            if (path === 'plan.equipos' && value.indexOf('medidas') !== -1) {
-                value = value.filter(function (v) { return v !== 'psico' && v !== 'osignh'; });
-            }
             setPath(this.a, path, value);
             delete this.errors[path];
             var parts = path.split('.');
@@ -554,58 +618,87 @@ var SeguimientoV4App = {
                 setPath(this.a, parent + '.ciudad', '');
             }
             if (last === 'municipio') setPath(this.a, parent + '.ciudad', '');
-            if (last === 'depto' || last === 'municipio') {
-                if (getPath(this.a, parent + '.vereda') != null) setPath(this.a, parent + '.vereda', '');
-            }
             if (last === 'sector') {
-                ['entidad', 'otraEntidad', 'tipos', 'institucion', 'otraTipo', 'otraInst', 'talento', 'eco', 'terr', 'diferencial', 'completadas', 'pendientes'].forEach(function (k) {
-                    var cur = getPath(this.a, parent + '.' + k);
-                    if (Array.isArray(cur)) setPath(this.a, parent + '.' + k, []);
-                    else if (cur != null) setPath(this.a, parent + '.' + k, '');
-                }, this);
+                var keys = path.indexOf('barrerasNuevas') !== -1
+                    ? ['tiposSalud', 'otraTipoSalud', 'tiposJusticia', 'otraTipoJusticia', 'tiposProteccion', 'otraTipoProteccion', 'talento', 'eco', 'terr', 'diferencial']
+                    : ['entidad', 'otraEntidad', 'completadas', 'otraCompletada', 'pendientes', 'otraPendiente'];
+                this.clearKeys(parent, keys);
             }
-            if (last === 'entidad' && value !== 'otra') {
-                var otra = getPath(this.a, parent + '.otraEntidad');
-                if (otra != null) setPath(this.a, parent + '.otraEntidad', '');
+            if (last === 'entidad') {
+                this.clearKeys(parent, ['completadas', 'otraCompletada', 'pendientes', 'otraPendiente']);
+                if (value !== 'otra') setPath(this.a, parent + '.otraEntidad', '');
             }
             if (path === 'entidadesSel') {
                 (value || []).forEach(function (id) {
                     if (!this.a.seg[id]) this.a.seg[id] = emptySeg();
                 }, this);
             }
-            if (last === 'nuevaBarrera' && value === 'si') {
-                var nuevas = getPath(this.a, parent + '.barrerasNuevas');
-                if (!nuevas || !nuevas.length) setPath(this.a, parent + '.barrerasNuevas', [emptyBarreraEntidad()]);
-            }
-            this.ensureStructures();
         },
-        territoryFields: function (base) {
+        conNinguna: function (list) {
+            var out = (list || []).slice();
+            if (!out.some(function (o) { return o.v === 'ninguna'; })) out.push({ v: 'ninguna', l: 'Ninguna' });
+            return out;
+        },
+        obligacionesIdent: function (ent) {
+            if (!ent || !ent.entidad) return [];
+            if (ent.entidad === 'otra') return [{ v: 'otra', l: 'Otra' }];
+            var base = optsNames(ACCIONES[ent.sector] || ACCIONES.otra);
+            if (!base.some(function (o) { return o.v === 'otra'; })) base = base.concat([{ v: 'otra', l: 'Otra' }]);
+            return base;
+        },
+        entidadesIdent: function (ent) {
+            ent = ent || {};
+            if (ent.sector === 'otra' && ent.municipio && ent.municipio !== NIVEL_DEPARTAMENTAL && ent.municipio !== '') {
+                var depto = TERR.find(function (t) { return t.v === ent.depto; });
+                var muni = depto && depto.munis.find(function (x) { return x.v === ent.municipio; });
+                var alcaldias = (muni ? muni.ciudades : []).map(function (c) {
+                    return { v: 'alcaldia_' + c, l: 'Alcaldía de ' + c };
+                });
+                return alcaldias.concat([{ v: 'otra', l: 'Otra' }]);
+            }
+            return optsNames(ENTIDADES[ent.sector] || []).concat([{ v: 'otra', l: 'Otra' }]);
+        },
+        identTerritory: function (base) {
             var depto = this.val(base + '.depto');
             var muni = this.val(base + '.municipio');
             var d = TERR.find(function (t) { return t.v === depto; });
             var m = d && d.munis.find(function (x) { return x.v === muni; });
-            return [
-                this.field(base + '.depto', 'select', 'Departamento', { required: true, options: TERR.map(function (t) { return { v: t.v, l: t.l }; }) }),
-                this.field(base + '.municipio', 'select', 'Municipio', { required: true, options: d ? d.munis.map(function (x) { return { v: x.v, l: x.l }; }) : [] }),
-                this.field(base + '.ciudad', 'select', 'Ciudad', { required: true, options: m ? m.ciudades.map(function (c) { return { v: c, l: c }; }) : [] }),
+            var fields = [
+                this.field(base + '.depto', 'select', 'Departamento', {
+                    required: true,
+                    options: [{ v: NIVEL_NACIONAL, l: 'Entidad nacional' }].concat(TERR.map(function (t) { return { v: t.v, l: t.l }; })),
+                }),
             ];
+            if (depto && depto !== NIVEL_NACIONAL) {
+                fields.push(this.field(base + '.municipio', 'select', 'Municipio', {
+                    required: true,
+                    options: [{ v: NIVEL_DEPARTAMENTAL, l: 'Entidad departamental' }].concat(d ? d.munis.map(function (x) { return { v: x.v, l: x.l }; }) : []),
+                }));
+            }
+            if (depto && depto !== NIVEL_NACIONAL && muni && muni !== NIVEL_DEPARTAMENTAL) {
+                fields.push(this.field(base + '.ciudad', 'select', 'Vereda o zona', {
+                    required: true,
+                    options: m ? m.ciudades.map(function (c) { return { v: c, l: c }; }) : [],
+                }));
+            }
+            return fields;
         },
-        yn: function (path, label, textMode, textLabel) {
-            var out = [this.field(path, 'bool', label, { required: true })];
-            var v = this.val(path);
-            var show = textMode === 'always' || (textMode === 'si' && v === 'si') || (textMode === 'no' && v === 'no');
-            if (show) out.push(this.field(path + 'Texto', 'text', textLabel || 'Describa', { required: true }));
-            return out;
+        counted: function (list) {
+            return (list || []).filter(function (v) { return v && v !== 'ninguna' && v !== 'ninguno'; });
         },
-        scalePair: function (path, label) {
-            return [
-                this.field(path, 'single', label, { required: true, options: SCALE, hint: '1 a 5' }),
-                this.field(path + 'Texto', 'text', 'Justifique la puntuación', { required: true }),
-            ];
+        puedeReasignarBajo: function () {
+            var level = Number(this.ctx.riskLevel) || 0;
+            return level >= 3 && this.counted(this.a.risk.extremos).length === 0 && this.counted(this.a.risk.protectores).length >= 3;
+        },
+        psicoAviso: function () {
+            var selected = this.a.plan.psico || [];
+            if (!selected.length) return 'Remisión:';
+            var points = selected.reduce(function (sum, id) { return sum + (PSICO_PTS[id] || 0); }, 0);
+            return selected.indexOf('poblacion') !== -1 && points >= 3 ? 'Remisión: SI cumple' : 'Remisión: NO cumple';
         },
         buildSections: function () {
-            var sections = [];
-            sections.push(this.sectionRiesgo());
+            var sections = [this.sectionRiesgo()];
+            if (this.ctx.hasMedidas) sections.push(this.sectionMedidas());
             if (this.ctx.hasEntidades) sections.push(this.sectionSegEntidades());
             sections.push(this.sectionIdent());
             sections.push(this.sectionPlan());
@@ -614,7 +707,6 @@ var SeguimientoV4App = {
         },
         sectionRiesgo: function () {
             var b = [];
-            b.push(this.info('r0', 'Los factores son indicadores técnicos de riesgo de feminicidio, homicidio abyecto o fútil y otras violencias graves. No son preguntas directas a la víctima. Registre solo hechos desde el último contacto hasta hoy.'));
             b.push(this.field('risk.respondiente', 'single', 'Indique quién brindó la información durante este seguimiento', {
                 required: true,
                 options: opts([
@@ -623,164 +715,52 @@ var SeguimientoV4App = {
                     ['indirecto', 'Contacto indirecto (familiar o persona de confianza)'],
                 ]),
             }));
+            if (this.a.risk.respondiente === 'indirecto') {
+                b.push(this.field('risk.conQuien', 'text', 'Con quién', { required: true }));
+            }
+            b.push(this.info('r0', 'Los factores son indicadores técnicos de riesgo de feminicidio, homicidio abyecto o fútil y otras violencias graves. No son preguntas directas a la víctima. Registre solo hechos desde el último contacto hasta hoy.'));
             b.push(this.field('risk.hechos', 'bool', '¿Se registraron nuevos hechos de violencia desde el último seguimiento?', { required: true }));
             if (this.a.risk.hechos === 'si') {
                 b.push(this.field('risk.hechosTexto', 'text', 'Registre los nuevos hechos: tiempo, modo, lugar y relación de la víctima con la persona agresora', { required: true }));
                 b.push(this.field('risk.hechosFecha', 'date', 'Fecha en la que se presentaron los hechos', { required: true }));
             }
-            b.push(this.field('risk.protectores', 'multi', 'Indique si estos factores protectores se presentan en el caso', {
+            b.push(this.field('risk.protectores', 'multi', 'Indique los factores protectores que se presentan en el caso', {
                 required: true, exclusive: 'ninguna', options: opts(PROTECTORES),
-                hint: 'La primera opción del Excel pide adaptar la redacción para personas OSIG. Con 3 o más protectores y ningún riesgo extremo, el sistema sugiere seguimiento general.',
             }));
             b.push(this.field('risk.riesgos', 'multi', 'Indique si estos factores de riesgo se presentan en el caso', {
                 required: true, exclusive: 'ninguna', options: opts(RIESGOS),
-                hint: 'Con 4 o más factores de riesgo, el sistema sugiere remisión al equipo de riesgo.',
             }));
             b.push(this.field('risk.extremos', 'multi', 'Si identifica algún factor de riesgo extremo, remita al equipo de riesgo. Verifique si ya hay articulación interinstitucional y priorice la protección inmediata', {
                 required: true, exclusive: 'ninguna', options: opts(EXTREMOS),
-                hint: 'Si no identifica ninguno, marque Ninguna. La hoja no trae esa opción; sin ella la pregunta obligatoria no se podría cerrar.',
             }));
-            var nProt = (this.a.risk.protectores || []).filter(function (x) { return x !== 'ninguna'; }).length;
-            var nRisk = (this.a.risk.riesgos || []).filter(function (x) { return x !== 'ninguna'; }).length;
-            var nExt = (this.a.risk.extremos || []).filter(function (x) { return x !== 'ninguna'; }).length;
-            if (nExt > 0) b.push(this.info('r-ext', 'Sugerencia del sistema: hay riesgo extremo. Remita al equipo de riesgo, verifique la articulación interinstitucional y priorice la protección inmediata.'));
-            if (nProt >= 3 && nExt === 0) b.push(this.info('r-prot', 'Sugerencia del sistema: hay 3 o más factores protectores y ningún riesgo extremo. Considere la remisión a seguimiento general.'));
-            if (nRisk >= 4) b.push(this.info('r-risk', 'Sugerencia del sistema: hay 4 o más factores de riesgo. Considere la remisión al equipo de riesgo.'));
+            if (this.counted(this.a.risk.extremos).length > 0) {
+                b.push(this.info('r-ext', 'Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.'));
+            }
+            if (this.puedeReasignarBajo()) {
+                b.push(this.info('r-bajo', 'El caso califica para reasignación al equipo de Riesgo Bajo. Confirma para continuar.'));
+                b.push(this.field('risk.confirmarBajo', 'bool', '¿Confirmar reasignación del caso a riesgo bajo?', { required: true }));
+            }
             b.push(this.field('risk.descripcion', 'text', 'Describa la situación de riesgo actual y cómo los factores de riesgo y protectores influyen en que este se mantenga o modifique', { required: true }));
             return { id: 'riesgo', title: 'Valoración del riesgo', desc: 'Seguimiento al riesgo de feminicidio, homicidio abyecto o fútil', blocks: b };
         },
         sectionMedidas: function () {
-            var m = this.ctx.momento;
-            var p = 'med.' + m;
             var b = [];
-            var objetivos = {
-                '1': 'Primer seguimiento, a la semana. Verifique la seguridad inmediata, la entrega de las medidas y las necesidades urgentes no cubiertas.',
-                '2': 'Segundo seguimiento, a los 15 días. Verifique la activación de las rutas institucionales y fortalezca las redes de apoyo.',
-                '3': 'Tercer seguimiento, al mes. Evalúe el avance hacia la estabilización y el funcionamiento de las rutas.',
-            };
-            b.push(this.info('m0', objetivos[m] + ' Las preguntas van en lenguaje sencillo, sin pedir que la persona repita los hechos. Las medidas de este caso (las trae el sistema) son: ' + DEMO_MEDIDAS.map(function (x) { return x.nombre; }).join(', ') + '.'));
-            if (this.ctx.extemporaneo) {
-                b.push(this.info('m-ext', 'Este seguimiento es extemporáneo. Registre profesional, justificación y fecha. El cuestionario es el del momento elegido arriba.'));
-                b.push(this.field('ext.profesional', 'input', 'Profesional que realiza este seguimiento', { required: true }));
-                b.push(this.field('ext.justificacion', 'text', 'Justificación del seguimiento extemporáneo', { required: true }));
-                b.push(this.field('ext.fecha', 'date', 'Fecha del seguimiento extemporáneo', { required: true }));
-            }
-            if (m === '1') b = b.concat(this.momento1(p));
-            if (m === '2') b = b.concat(this.momento2(p));
-            if (m === '3') b = b.concat(this.momento3(p));
-            return { id: 'medidas', title: 'Seguimiento a medidas de emergencia', desc: 'Solo porque el caso tiene medidas activas', blocks: b };
-        },
-        momento1: function (p) {
-            var b = [];
-            b = b.concat(this.scalePair(p + '.riesgo', 'En una escala de 1 a 5 (1 muy bajo, 5 muy alto), ¿cómo califica hoy el riesgo para usted y su familia?'));
-            b = b.concat(this.scalePair(p + '.seguridad', 'En una escala de 1 a 5 (1 completamente segura, 5 peligro permanente), ¿cómo se siente actualmente?'));
-            b.push(this.field(p + '.necesidades', 'single', 'Actualmente considera que sus necesidades básicas están', {
-                required: true,
-                options: opts([['total', 'Totalmente cubiertas'], ['parcial', 'Parcialmente cubiertas'], ['no', 'No cubiertas']]),
-            }));
-            b.push(this.field(p + '.necesidadesTexto', 'text', 'Describa el estado de las necesidades básicas', { required: true }));
-            b = b.concat(this.yn(p + '.segura', '¿Se siente segura en el lugar donde está viviendo actualmente?', 'always'));
-            b = b.concat(this.yn(p + '.contacto', '¿Ha tenido algún contacto con el agresor desde que iniciaron las medidas?', 'always'));
-            b = b.concat(this.yn(p + '.amenazas', '¿Ha recibido amenazas, llamadas, mensajes o intentos de ubicarla?', 'always'));
-            b = b.concat(this.yn(p + '.situacion', '¿Ha ocurrido alguna situación nueva que aumente su preocupación por su seguridad?', 'always'));
-            b = b.concat(this.yn(p + '.hijas', '¿Sus hijas, hijos o personas a cargo se encuentran seguras?', 'always'));
-            b.push(this.heading('m1-est', 'Estado de cada medida otorgada'));
-            var self = this;
-            DEMO_MEDIDAS.forEach(function (med) {
-                var bp = p + '.' + med.id;
-                b.push(self.heading('h-' + med.id, med.nombre));
-                b.push(self.field(bp + '.recibio', 'bool', '¿La recibió oportunamente?', { required: true }));
-                if (self.val(bp + '.recibio') === 'no') {
-                    b.push(self.field(bp + '.recibioTexto', 'text', '¿Por qué no se entregó a tiempo?', { required: true }));
-                }
-                if (self.val(bp + '.recibio') === 'si') {
-                    b.push(self.field(bp + '.utilizo', 'bool', '¿Ha podido utilizarla sin inconvenientes?', { required: true }));
-                    if (self.val(bp + '.utilizo') === 'no') {
-                        b.push(self.field(bp + '.utilizoTexto', 'text', 'Describa el inconveniente', { required: true }));
-                    }
-                    b.push(self.field(bp + '.dificultad', 'bool', '¿Ha presentado alguna dificultad para hacer efectiva la medida?', { required: true }));
-                }
-            });
-            b = b.concat(this.yn(p + '.urgente', '¿Existe alguna necesidad urgente que aún no haya podido resolver?', 'si', 'Describa la necesidad urgente'));
-            b.push(this.heading('m1-red', 'Redes de apoyo'));
-            b = b.concat(this.yn(p + '.cuenta', '¿Cuenta con alguna persona con la que puede contar en este momento?', 'si', '¿Quién?'));
-            b = b.concat(this.yn(p + '.org', 'Además de familiares o amistades, ¿hay alguna persona, organización, comunidad, iglesia, lideresa, colectivo o institución que le esté brindando apoyo?', 'si', '¿Cuál?'));
-            b = b.concat(this.yn(p + '.primero', 'Si ocurriera una emergencia hoy, ¿sabe a quién acudir primero?', 'si', '¿A quién?'));
-            b = b.concat(this.yn(p + '.traslado', '¿Cuenta con un lugar seguro al que pueda trasladarse si fuera necesario?', 'si', '¿Cuál?'));
-            return b;
-        },
-        momento2: function (p) {
-            var b = [];
-            b = b.concat(this.scalePair(p + '.riesgo', 'En una escala de 1 a 5 (1 muy bajo, 5 muy alto), ¿cómo califica hoy el riesgo para usted y su familia?'));
-            b = b.concat(this.scalePair(p + '.seguridad', 'En una escala de 1 a 5 (1 completamente segura, 5 peligro permanente), ¿cómo se siente actualmente?'));
-            b = b.concat(this.yn(p + '.continuan', '¿Las medidas continúan respondiendo a sus necesidades?', 'always', 'Explique si la medida cubrió o no la necesidad'));
-            b = b.concat(this.yn(p + '.ajuste', '¿Ha requerido algún ajuste?', 'si', 'Describa los ajustes'));
-            b.push(this.field(p + '.denuncia', 'bool', '¿Ha presentado denuncia?', { required: true }));
-            if (this.val(p + '.denuncia') === 'no') {
-                b.push(this.field(p + '.denunciaTexto', 'text', 'Motivos por los que no ha denunciado', { required: true }));
-            }
-            if (this.val(p + '.denuncia') === 'si') {
-                var rutas = [
-                    ['comisaria', '¿Ha acudido a la Comisaría de Familia?'],
-                    ['fiscalia', '¿Ha recibido atención por parte de la Fiscalía?'],
-                    ['policia', '¿La Policía ha intervenido en su caso?'],
-                    ['defensoria', '¿Ha recibido acompañamiento de la Defensoría del Pueblo?'],
-                    ['salud', '¿Ha recibido atención en salud física o mental?'],
-                    ['alcaldia', '¿Ha recibido apoyo de la Alcaldía, Gobernación u otra entidad?'],
-                    ['apoyos', '¿Está recibiendo apoyos adicionales de otras instituciones?'],
-                ];
-                rutas.forEach(function (r) {
-                    b = b.concat(this.yn(p + '.' + r[0], r[1], 'si', 'Describa el tipo de atención y lo otorgado'));
-                }, this);
-                b = b.concat(this.yn(p + '.radicado', '¿Le asignaron número de radicado o noticia criminal?', 'si', 'Escriba el número'));
-                b = b.concat(this.yn(p + '.proteccion', '¿Le otorgaron medidas de protección?', 'si', 'Indique el número de medidas de emergencia'));
-            }
-            b.push(this.heading('m2-red', 'Redes y recursos'));
-            b.push(this.field(p + '.redesPersonales', 'text', 'Redes personales: ¿quiénes la están acompañando actualmente?', { required: true }));
-            b = b.concat(this.yn(p + '.redesCom', 'Redes comunitarias: ¿hace parte de algún grupo de mujeres, organización, iglesia u otro espacio?', 'si', '¿Cuál?'));
-            b = b.concat(this.yn(p + '.redesInst', 'Redes institucionales: ¿conoce qué entidades puede contactar si el riesgo aumenta?', 'si', '¿Cuáles?'));
-            b.push(this.field(p + '.recursos', 'text', 'Recursos personales: ¿qué fortalezas le han ayudado hasta ahora?', { required: true }));
-            b.push(this.field(p + '.cuentaCon', 'bool', 'Actualmente, ¿cuenta con recursos de sostén (lugar, cuidado, salud, comunicación, transporte, documentos, apoyo emocional)?', { required: true }));
-            if (this.val(p + '.cuentaCon') === 'si') {
-                b = b.concat(this.yn(p + '.lugar', '¿Un lugar seguro?', 'si', '¿Cuál?'));
-                b = b.concat(this.yn(p + '.cuidador', '¿Alguien que cuide a sus hijos si fuera necesario?', 'si', '¿Quién?'));
-                b = b.concat(this.yn(p + '.accesoSalud', '¿Acceso a salud?', 'si', 'Describa'));
-                b = b.concat(this.yn(p + '.telefono', '¿Teléfono o internet?', 'si', 'Describa'));
-                b = b.concat(this.yn(p + '.transporte', '¿Transporte?', 'si', '¿Qué tipo de transporte?'));
-                b = b.concat(this.yn(p + '.documentos', '¿Documentos personales?', 'no', '¿Qué documentos no tiene?'));
-                b = b.concat(this.yn(p + '.apoyo', '¿Apoyo emocional?', 'no', '¿Quién puede brindarlo?'));
-            }
-            return b;
-        },
-        momento3: function (p) {
-            var b = [];
-            b = b.concat(this.scalePair(p + '.riesgo', 'En una escala de 1 a 5 (1 muy bajo, 5 muy alto), ¿cómo califica hoy el riesgo para usted y su familia?'));
-            b = b.concat(this.scalePair(p + '.seguridad', 'En una escala de 1 a 5 (1 completamente segura, 5 peligro permanente), ¿cómo se siente actualmente?'));
-            b = b.concat(this.yn(p + '.continuan', '¿Las medidas continúan respondiendo a sus necesidades?', 'always', 'Explique si la medida cubrió o no la necesidad'));
-            b = b.concat(this.yn(p + '.ajuste', '¿Ha requerido algún ajuste?', 'si', 'Describa los ajustes'));
-            b.push(this.field(p + '.avance', 'text', '¿Cómo han avanzado sus procesos?', { required: true }));
-            b = b.concat(this.yn(p + '.audiencias', '¿Ha tenido audiencias?', 'si', 'Describa el proceso jurídico'));
-            b = b.concat(this.yn(p + '.revictimizacion', '¿Ha sentido revictimización?', 'si', 'Describa las situaciones'));
-            b = b.concat(this.yn(p + '.representacion', '¿Cuenta actualmente con representación jurídica?', 'si', '¿Cuál?'));
-            b = b.concat(this.yn(p + '.ingresos', '¿Actualmente tiene ingresos?', 'si', '¿De qué tipo?'));
-            b = b.concat(this.yn(p + '.empleo', '¿Ha podido conseguir empleo?', 'si', 'Describa'));
-            b = b.concat(this.yn(p + '.productiva', '¿Está desarrollando alguna actividad productiva?', 'si', 'Describa'));
-            b.push(this.field(p + '.necesidades', 'text', '¿Cuáles siguen siendo sus principales necesidades?', { required: true }));
-            b = b.concat(this.yn(p + '.redes', '¿Han cambiado sus redes de apoyo?', 'si', 'Describa el cambio'));
-            b.push(this.field(p + '.recursosHoy', 'text', '¿Qué recursos siente que hoy tiene para afrontar una nueva situación de riesgo?', { required: true }));
-            b.push(this.field(p + '.fortalecer', 'text', '¿Qué recursos considera que aún necesita fortalecer?', { required: true }));
-            return b;
+            b.push(this.field('med.contribucion', 'text', '¿De qué manera la medida ha contribuido a la gestión de su seguridad y la reducción del riesgo desde el último seguimiento?', { required: true }));
+            b.push(this.field('med.sentir', 'text', '¿Cómo se ha sentido con las medidas de emergencia recibidas y qué cambios han generado en su situación actual?', { required: true }));
+            b.push(this.field('med.beneficiarias', 'text', '¿Cómo perciben las personas beneficiarias las medidas otorgadas y de qué manera estas han impactado su bienestar o seguridad? (Si las personas beneficiarias son menores de edad u otras personas dependientes, la valoración puede realizarse a partir del reporte de la participante).', { required: true }));
+            b.push(this.field('med.alternativas', 'text', 'Además de las medidas de emergencia, ¿qué alternativas o estrategias está construyendo para fortalecer su protección y bienestar a mediano plazo?', { required: true }));
+            b.push(this.info('m-comp', 'Registre los acuerdos, acciones o gestiones que realizará la persona o los beneficiarios'));
+            b.push(this.field('med.compromisos', 'text', 'Compromisos', { required: true }));
+            b.push(this.info('m-obs', 'Registre información relevante identificada durante el seguimiento que no haya sido consignada en otros campos y que aporte a la comprensión del caso.'));
+            b.push(this.field('med.observaciones', 'text', 'Observaciones', { required: true }));
+            return { id: 'medidas', title: 'Seguimiento a medidas de emergencia', desc: 'Solo cuando el caso ya tiene medidas de emergencia, en cualquier estado', blocks: b };
         },
         sectionSegEntidades: function () {
             var b = [];
             b.push(this.info('e0', 'El listado lo trae el sistema. Este apartado integra las acciones nuevas de la entidad, las barreras nuevas y el seguimiento a las barreras que ya tenía.'));
-            var lista = DEMO_ENTIDADES.map(function (e) {
-                var extra = e.barreras.length ? ' — barreras: ' + e.barreras.map(function (x) { return x.nombre; }).join('; ') : ' — sin barreras previas';
-                return e.nombre + extra;
-            }).join('\n');
-            b.push(this.info('e-list', 'Entidades del caso:\n' + lista));
             b.push(this.field('entidadesSel', 'multi', 'Selección de la entidad a actualizar', {
                 required: true,
+                exclusive: 'ninguna',
                 options: DEMO_ENTIDADES.map(function (e) { return { v: e.id, l: e.nombre }; }),
             }));
             var items = [];
@@ -794,58 +774,58 @@ var SeguimientoV4App = {
                     fields: this.fieldsSegEntidad(ent),
                 });
             }, this);
-            if (items.length) {
-                b.push({ kind: 'repeater', key: 'seg-cards', canAdd: false, items: items });
-            }
-            return { id: 'segEntidades', title: 'Seguimiento a entidades', desc: 'Solo porque el caso ya tiene entidades', blocks: b };
+            b.push({ kind: 'repeater', key: 'seg-cards', label: 'Entidades del caso', canAdd: false, items: items });
+            return { id: 'segEntidades', title: 'Seguimiento a entidades', desc: 'Solo si el caso ya tiene entidades', blocks: b };
         },
         fieldsSegEntidad: function (ent) {
             var base = 'seg.' + ent.id;
             var row = this.a.seg[ent.id] || emptySeg();
             var f = [];
-            f.push(this.field(base + '.completadas', 'multi', 'Acciones institucionales que ya se completaron', { options: optsNames(ACCIONES.proteccion.concat(ACCIONES.salud)) }));
-            if (ent.barreras.length) {
-                f.push(this.heading(ent.id + '-segb', 'Seguimiento a barreras de esta entidad'));
-                ent.barreras.forEach(function (bar) {
-                    f.push(this.tarjetaSeguimientoBarrera(base, ent.id, bar, (row.barreras || {})[bar.id] || {}));
-                }, this);
+            var obligaciones = ent.obligaciones || [];
+            f.push(this.field(base + '.completadas', 'multi', 'Acciones institucionales que ya se completaron', { options: obligaciones }));
+            if ((row.completadas || []).indexOf('otra') !== -1) {
+                f.push(this.field(base + '.otraCompletada', 'text', 'Cuál acción completada', { required: true }));
             }
-            f.push(this.info(ent.id + '-pend', 'Pendientes que trae el sistema: ' + ent.pendientes.join(', ') + '.'));
+            f.push(this.info(ent.id + '-pend', 'Pendientes que trae el sistema para esta entidad.'));
             f.push(this.field(base + '.pendientes', 'multi', 'Acciones institucionales pendientes', {
-                options: optsNames(ACCIONES.proteccion.concat(ACCIONES.salud)).concat([{ v: 'otra', l: 'Otro' }]),
+                exclusive: 'ninguna', options: this.conNinguna(obligaciones),
             }));
             if ((row.pendientes || []).indexOf('otra') !== -1) {
                 f.push(this.field(base + '.otraPendiente', 'text', 'Otra acción pendiente', { required: true }));
             }
-            f.push(this.field(base + '.actualizacion', 'text', 'Describa cualquier actualización de la ruta desde el último seguimiento', {
-                required: true, hint: 'Si no hay novedad, puede escribir No o no aplica.',
-            }));
-            f.push(this.heading(ent.id + '-act', 'Registro de barreras y activación de ruta'));
-            f.push(this.field(base + '.nuevaBarrera', 'bool', '¿Se identifica alguna nueva barrera en este seguimiento con relación a esta entidad?', {
-                required: true,
-                hint: 'Si marca Sí, el registro de la barrera se abre aquí, asociado a esta entidad. En el sector puede elegir Transversales.',
-            }));
+            f.push(this.field(base + '.actualizacion', 'text', 'Describa cualquier actualización de la ruta desde el último seguimiento', { required: true }));
+            if (ent.barreras.length) {
+                f.push(this.info(ent.id + '-barreras', 'Seguimiento a barreras de esta entidad. Las barreras ya asociadas las trae el sistema.'));
+                f.push({
+                    kind: 'repeater',
+                    key: base + '-activas',
+                    label: 'Seguimiento a barreras de esta entidad',
+                    canAdd: false,
+                    items: ent.barreras.map(function (bar) {
+                        return {
+                            key: bar.id,
+                            title: bar.nombre,
+                            canDelete: false,
+                            fields: this.fieldsSegBarrera(base, ent.id, bar, (row.barreras || {})[bar.id] || {}),
+                        };
+                    }, this),
+                });
+            }
+            f.push(this.info(ent.id + '-nueva', 'Registro de barreras y activación de ruta'));
+            f.push(this.field(base + '.nuevaBarrera', 'bool', '¿Se identifica alguna nueva barrera en este seguimiento con relación a esta entidad?', { required: true }));
             if (row.nuevaBarrera === 'si') {
                 f.push(this.barrerasNuevasRepeater(base + '.barrerasNuevas', row.barrerasNuevas, 'seg:' + ent.id));
             }
-            var activacion = [
-                this.field(base + '.acuerdo', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }),
-            ];
-            if (row.acuerdo === 'si') {
-                activacion.push(this.field(base + '.debidaDiligencia', 'bool', '¿Salvia debe activar rutas en el marco de la debida diligencia?', { required: true }));
+            if (!ent.barreras.length) {
+                f.push(this.field(base + '.acuerdo', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }));
+                f.push(this.field(base + '.debidaDiligencia', 'bool', '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', { required: true }));
+                if (row.acuerdo === 'si' && row.debidaDiligencia === 'si') {
+                    f.push(this.field(base + '.canales', 'multi', 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', {
+                        required: true, options: opts(CANALES_RUTA),
+                    }));
+                    f.push(this.field(base + '.gestionesRuta', 'text', 'Describa las gestiones realizadas para la activación de rutas y gestión de barreras en esta entidad'));
+                }
             }
-            if (row.acuerdo === 'si' && row.debidaDiligencia === 'si') {
-                activacion.push(this.field(base + '.canales', 'multi', 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', {
-                    required: true, exclusive: 'ninguna', options: opts(CANALES),
-                }));
-                activacion.push(this.field(base + '.gestionesRuta', 'text', 'Describa las gestiones realizadas para la activación de rutas y gestión de barreras en esta entidad'));
-            }
-            f.push({
-                kind: 'panel',
-                key: ent.id + '-actruta',
-                title: 'Activación de ruta',
-                fields: activacion,
-            });
             return f;
         },
         sectionIdent: function () {
@@ -855,16 +835,34 @@ var SeguimientoV4App = {
                 var items = this.a.ident.entidades.map(function (ent, i) {
                     return {
                         key: ent.uid,
-                        title: 'Entidad ' + (i + 1) + (ent.sector ? ' — ' + (SECTORES.find(function (s) { return s[0] === ent.sector; }) || ['', ent.sector])[1] : ''),
-                        canDelete: this.a.ident.entidades.length > 1,
+                        title: 'Entidad #' + (i + 1),
+                        canDelete: true,
                         remove: 'ident',
                         index: i,
                         fields: this.fieldsIdent(i),
                     };
                 }, this);
                 b.push({
-                    kind: 'repeater', key: 'ident-rep', canAdd: true, addId: 'ident',
-                    addLabel: 'Agregar entidad a la que ya acudió', items: items,
+                    kind: 'repeater', key: 'ident-rep', label: 'Entidades a las que ya acudió',
+                    canAdd: true, addId: 'ident', addLabel: '+ Agregar Entidad', items: items,
+                });
+            }
+            b.push(this.field('ident.acuerdoSugerida', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }));
+            b.push(this.field('ident.debidaSugerida', 'bool', '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', { required: true }));
+            if (this.a.ident.debidaSugerida === 'si') {
+                var sugeridas = (this.a.ident.sugeridas || []).map(function (ent, i) {
+                    return {
+                        key: ent.uid,
+                        title: 'Entidad #' + (i + 1),
+                        canDelete: true,
+                        remove: 'identsug',
+                        index: i,
+                        fields: this.fieldsIdentSugerida(i),
+                    };
+                }, this);
+                b.push({
+                    kind: 'repeater', key: 'ident-sug', label: 'Entidades a las que Salvia sugiere dirigirse',
+                    canAdd: true, addId: 'identsug', addLabel: '+ Agregar Entidad', items: sugeridas,
                 });
             }
             return { id: 'idEntidades', title: 'Identificación de entidades', desc: 'Entidades a las que la persona ya acudió, o a las que otras activaron ruta', blocks: b };
@@ -872,63 +870,90 @@ var SeguimientoV4App = {
         fieldsIdent: function (i) {
             var base = 'ident.entidades.' + i;
             var ent = this.a.ident.entidades[i] || {};
+            var obligaciones = this.obligacionesIdent(ent);
             var f = [];
             f.push(this.field(base + '.sector', 'select', 'Sector de la entidad', { required: true, options: opts(SECTORES) }));
-            f = f.concat(this.territoryFields(base));
-            var entOpts = optsNames(ENTIDADES[ent.sector] || []).concat([{ v: 'otra', l: 'Otra' }]);
-            f.push(this.field(base + '.entidad', 'select', 'Entidad', { required: true, options: entOpts }));
-            if (ent.entidad === 'otra') f.push(this.field(base + '.otraEntidad', 'input', 'Otra ¿cuál?', { required: true }));
-            f.push(this.field(base + '.radicado', 'input', 'Número de radicado (NUNC, medida de protección). Escriba tipo y número', { required: true, hint: 'Ejemplo: NUNC 2026120956789' }));
+            f = f.concat(this.identTerritory(base));
+            f.push(this.field(base + '.entidad', 'select', 'Entidad', { required: true, options: this.entidadesIdent(ent) }));
+            if (ent.entidad === 'otra') f.push(this.field(base + '.otraEntidad', 'text', 'Otra ¿cuál?', { required: true }));
+            f.push(this.field(base + '.radicado', 'text', 'Número de radicado, NUNC o medida de protección. Escriba tipo y número', { required: true }));
             f.push(this.field(base + '.fecha', 'date', 'Fecha en la que reportó a la entidad', { required: true }));
-            var acc = optsNames(ACCIONES[ent.sector] || ACCIONES.otra);
-            f.push(this.field(base + '.completadas', 'multi', 'Acciones institucionales completadas', { required: true, options: acc }));
-            f.push(this.field(base + '.pendientes', 'multi', 'Acciones institucionales pendientes', { required: true, options: acc }));
-            f.push(this.field(base + '.otraRuta', 'text', 'Otra información asociada a la Ruta', { required: true }));
-            f.push(this.field(base + '.nuevaBarrera', 'bool', '¿Se identifica alguna nueva barrera con relación a esta entidad?', {
-                required: true,
-                hint: 'Si marca Sí, el registro de la barrera se abre aquí, asociado a esta entidad.',
+            f.push(this.field(base + '.completadas', 'multi', 'Acciones institucionales completadas', { required: true, options: obligaciones }));
+            if ((ent.completadas || []).indexOf('otra') !== -1) {
+                f.push(this.field(base + '.otraCompletada', 'text', 'Cuál acción completada', { required: true }));
+            }
+            f.push(this.field(base + '.pendientes', 'multi', 'Acciones institucionales pendientes', {
+                required: true, exclusive: 'ninguna', options: this.conNinguna(obligaciones),
             }));
+            if ((ent.pendientes || []).indexOf('otra') !== -1) {
+                f.push(this.field(base + '.otraPendiente', 'text', 'Cuál acción pendiente', { required: true }));
+            }
+            f.push(this.field(base + '.otraRuta', 'text', 'Información asociada a la ruta.', { required: true }));
+            f.push(this.field(base + '.nuevaBarrera', 'bool', '¿Se identifica alguna nueva barrera con relación a esta entidad?', { required: true }));
             if (ent.nuevaBarrera === 'si') {
                 f.push(this.barrerasNuevasRepeater(base + '.barrerasNuevas', ent.barrerasNuevas, 'identb:' + i));
             }
             f.push(this.field(base + '.acuerdo', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }));
-            if (ent.acuerdo === 'si') {
-                f.push(this.field(base + '.debidaDiligencia', 'bool', '¿Salvia debe activar rutas en el marco de la debida diligencia?', { required: true }));
-            }
+            f.push(this.field(base + '.debidaDiligencia', 'bool', '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', { required: true }));
             if (ent.acuerdo === 'si' && ent.debidaDiligencia === 'si') {
                 f.push(this.field(base + '.canales', 'multi', 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', {
-                    required: true, exclusive: 'ninguna', options: opts(CANALES),
+                    required: true, options: opts(CANALES_RUTA),
                 }));
                 f.push(this.field(base + '.gestionesRuta', 'text', '¿Qué gestiones se realizaron desde Salvia para la activación de ruta?', { required: true }));
             }
             return f;
         },
-        tarjetaSeguimientoBarrera: function (base, entId, bar, ans) {
+        fieldsIdentSugerida: function (i) {
+            var base = 'ident.sugeridas.' + i;
+            var ent = this.a.ident.sugeridas[i] || {};
+            var obligaciones = this.obligacionesIdent(ent);
+            var f = [];
+            f.push(this.field(base + '.sector', 'select', 'Sector de la entidad', { required: true, options: opts(SECTORES) }));
+            f = f.concat(this.identTerritory(base));
+            f.push(this.field(base + '.entidad', 'select', 'Entidad', { required: true, options: this.entidadesIdent(ent) }));
+            if (ent.entidad === 'otra') f.push(this.field(base + '.otraEntidad', 'text', 'Otra ¿cuál?', { required: true }));
+            f.push(this.field(base + '.radicado', 'text', 'Número de radicado, NUNC o medida de protección. Escriba tipo y número', { required: true }));
+            f.push(this.field(base + '.fecha', 'date', 'Fecha en la que reportó a la entidad', { required: true }));
+            f.push(this.field(base + '.completadas', 'multi', 'Acciones institucionales completadas', { required: true, options: obligaciones }));
+            if ((ent.completadas || []).indexOf('otra') !== -1) {
+                f.push(this.field(base + '.otraCompletada', 'text', 'Cuál acción completada', { required: true }));
+            }
+            f.push(this.field(base + '.pendientes', 'multi', 'Acciones institucionales pendientes', {
+                required: true, exclusive: 'ninguna', options: this.conNinguna(obligaciones),
+            }));
+            if ((ent.pendientes || []).indexOf('otra') !== -1) {
+                f.push(this.field(base + '.otraPendiente', 'text', 'Cuál acción pendiente', { required: true }));
+            }
+            f.push(this.field(base + '.otraRuta', 'text', 'Información asociada a la ruta.', { required: true }));
+            f.push(this.field(base + '.canales', 'multi', 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', {
+                required: true, options: opts(CANALES_RUTA),
+            }));
+            f.push(this.field(base + '.gestionesRuta', 'text', '¿Qué gestiones se realizaron desde Salvia para la activación de ruta?', { required: true }));
+            return f;
+        },
+        fieldsSegBarrera: function (base, entId, bar, ans) {
             var bb = base + '.barreras.' + bar.id;
             var fields = [];
             fields.push(this.field(bb + '.persisten', 'bool', '¿Las barreras persisten?', { required: true }));
             fields.push(this.field(bb + '.cierre', 'bool', '¿Se realiza cierre de la barrera?', { required: true }));
             if (ans.cierre === 'si') {
-                fields.push(this.field(bb + '.motivoCierre', 'single', 'Motivo del cierre', { required: true, options: opts(CIERRE_MOTIVOS) }));
+                fields.push(this.field(bb + '.motivoCierre', 'single', '¿Se realiza conclusión del seguimiento de la barrera?', {
+                    required: true, options: opts(CIERRE_BARRERA),
+                }));
+                fields.push(this.field(bb + '.descripcion', 'text', 'Descripción'));
             }
-            fields.push(this.field(bb + '.gestion', 'single', 'Gestión de la barrera por parte de Salvia', {
-                options: opts([
-                    ['activacion', 'Activación de ruta'],
-                    ['alerta', 'Alerta por barreras'],
-                ]),
-                hint: 'Activación de ruta queda registrada como gestión y no abre otra sección. Alerta por barreras notifica al equipo técnico.',
-            }));
+            fields.push(this.field(bb + '.gestion', 'single', 'Gestión de la barrera por parte de Salvia', { options: opts(GESTION_SEG) }));
             if (ans.gestion === 'alerta') {
-                fields.push(this.info(entId + '-' + bar.id + '-al', 'Alerta por barreras: al guardar de verdad, esto notificaría al equipo técnico. Este prototipo no envía la notificación.'));
+                fields.push(this.info(entId + '-' + bar.id + '-al', 'Alerta por barreras: al guardar de verdad, esto notificaría al equipo técnico. Esta versión no envía la notificación.'));
             }
-            return { kind: 'card', key: bb, title: bar.nombre, fields: fields };
+            return fields;
         },
         barrerasNuevasRepeater: function (listPath, list, addId) {
             var items = (list || []).map(function (bar, i) {
                 return {
                     key: bar.uid,
-                    title: 'Barrera de esta entidad ' + (i + 1),
-                    canDelete: (list || []).length > 1,
+                    title: 'Barrera #' + (i + 1),
+                    canDelete: true,
                     remove: addId,
                     index: i,
                     fields: this.fieldsBarreraEntidad(listPath + '.' + i, bar),
@@ -937,11 +962,15 @@ var SeguimientoV4App = {
             return {
                 kind: 'repeater',
                 key: listPath,
+                label: 'Barreras nuevas de esta entidad',
                 canAdd: true,
                 addId: addId,
-                addLabel: 'Agregar otra barrera de esta entidad',
+                addLabel: '+ Agregar Barrera',
                 items: items,
             };
+        },
+        otraDeLista: function (list) {
+            return (list || []).concat([{ v: 'otra', l: 'Otra' }]);
         },
         fieldsBarreraEntidad: function (base, bar) {
             bar = bar || {};
@@ -955,80 +984,58 @@ var SeguimientoV4App = {
                     ['transversales', 'Transversales'],
                 ]),
             }));
+            if (bar.sector === 'salud') {
+                f.push(this.info(base + '-hs', 'Salud: hospitales, IPS, EPS y puestos de salud.'));
+                f.push(this.field(base + '.tiposSalud', 'multi', 'Barreras en salud', { required: true, options: this.otraDeLista(opts(SALUD_B)) }));
+                if ((bar.tiposSalud || []).indexOf('otra') !== -1) {
+                    f.push(this.field(base + '.otraTipoSalud', 'text', 'Otra barrera en sector Salud'));
+                }
+            }
+            if (bar.sector === 'justicia') {
+                f.push(this.info(base + '-hj', 'Justicia: fiscalía, policía, comisarías, jueces y medicina legal.'));
+                f.push(this.field(base + '.tiposJusticia', 'multi', 'Barreras en justicia', { required: true, options: this.otraDeLista(opts(JUSTICIA_B)) }));
+                if ((bar.tiposJusticia || []).indexOf('otra') !== -1) {
+                    f.push(this.field(base + '.otraTipoJusticia', 'text', 'Otra barrera en sector Justicia'));
+                }
+            }
+            if (bar.sector === 'proteccion') {
+                f.push(this.info(base + '-hp', 'Protección: comisarías, ICBF, UNP, defensoría de familia e inspección.'));
+                f.push(this.field(base + '.tiposProteccion', 'multi', 'Barreras en protección', { required: true, options: this.otraDeLista(opts(PROTECCION_B)) }));
+                if ((bar.tiposProteccion || []).indexOf('otra') !== -1) {
+                    f.push(this.field(base + '.otraTipoProteccion', 'text', 'Otra barrera en el marco del sector Protección'));
+                }
+            }
             if (bar.sector === 'transversales') {
-                f.push(this.heading(base + '-est', 'Barreras transversales'));
                 f.push(this.field(base + '.talento', 'multi', 'Barreras institucionales y de talento humano', { options: opts(TALENTO) }));
                 f.push(this.field(base + '.eco', 'multi', 'Barreras económicas y socioeconómicas', { options: opts(ECO) }));
                 f.push(this.field(base + '.terr', 'multi', 'Barreras territoriales y geográficas', { options: opts(TERR_B) }));
                 f.push(this.field(base + '.diferencial', 'multi', 'Barreras por ausencia de enfoque diferencial', { options: opts(DIFERENCIAL) }));
             }
-            if (bar.sector === 'salud') {
-                f.push(this.info(base + '-hs', 'Salud: hospitales, IPS, EPS y puestos de salud.'));
-                f.push(this.field(base + '.tipos', 'multi', 'Barreras en salud', { options: opts(SALUD_B) }));
-                f.push(this.field(base + '.institucion', 'select', '¿A qué institución acudió?', { options: optsNames(INST.salud) }));
-                f.push(this.field(base + '.otraTipo', 'text', 'Otra barrera en sector Salud'));
-            }
-            if (bar.sector === 'justicia') {
-                f.push(this.info(base + '-hj', 'Justicia: fiscalía, policía, comisarías, jueces y medicina legal.'));
-                f.push(this.field(base + '.tipos', 'multi', 'Barreras en justicia', { options: opts(JUSTICIA_B) }));
-                f.push(this.field(base + '.institucion', 'select', '¿A qué institución acudió?', { options: optsNames(INST.justicia) }));
-                f.push(this.field(base + '.otraTipo', 'text', 'Otra barrera en sector Justicia'));
-            }
-            if (bar.sector === 'proteccion') {
-                f.push(this.info(base + '-hp', 'Protección: comisarías, ICBF, UNP, defensoría de familia e inspección.'));
-                f.push(this.field(base + '.tipos', 'multi', 'Barreras en protección', { options: opts(PROTECCION_B) }));
-                f.push(this.field(base + '.institucion', 'select', '¿A qué institución acudió?', { options: optsNames(INST.proteccion) }));
-                f.push(this.field(base + '.otraTipo', 'text', 'Otra barrera en el marco del sector Protección'));
-            }
-            f = f.concat(this.fieldsBarreraComunes(base, bar));
-            return f;
-        },
-        fieldsBarreraComunes: function (base, bar) {
-            var f = [];
-            f.push(this.field(base + '.fecha', 'date', 'Fecha en la que se presentó la barrera (aproximada)', { required: true }));
-            f.push(this.field(base + '.funcionario', 'input', 'Funcionario/a o dependencia donde se presentó la barrera', { required: true }));
-            f = f.concat(this.territoryFields(base).slice(0, 2));
-            var depto = this.val(base + '.depto');
-            var muni = this.val(base + '.municipio');
-            if (depto && muni) {
-                f.push(this.field(base + '.vereda', 'select', 'Vereda o zona', {
-                    required: true,
-                    options: opts([['cabecera', 'Cabecera'], ['rural', 'Vereda o zona rural'], ['no', 'No precisa']]),
-                }));
-            }
+            f.push(this.field(base + '.fecha', 'date', 'Fecha en la que se presentó la barrera (aproximada)', { required: true, max: hoyBogota() }));
+            f.push(this.field(base + '.funcionario', 'text', 'Funcionario/a o dependencia donde se presentó la barrera', { required: true }));
             f.push(this.field(base + '.descripcion', 'text', 'Descripción de la barrera (tiempo, modo y lugar)', { required: true }));
-            f.push(this.field(base + '.gestion', 'multi', 'Gestión de la barrera', {
-                required: true,
-                options: opts([
-                    ['activacion', 'Activación de ruta interinstitucional (Generar oficio)'],
-                    ['alerta', 'Alerta por barreras'],
-                ]),
-                hint: 'Activación de ruta queda registrada como gestión y no abre otra sección. Alerta por barreras informa al equipo técnico.',
-            }));
+            f.push(this.field(base + '.gestion', 'multi', 'Gestión de la barrera', { required: true, options: opts(GESTION_BARRERA) }));
             if ((bar.gestion || []).indexOf('alerta') !== -1) {
-                f.push(this.info(base + '-al', 'Alerta por barreras notificaría al equipo técnico. Este prototipo no envía la notificación.'));
                 f.push(this.field(base + '.perspectiva', 'text', '¿Cuál es su perspectiva profesional frente a la barrera?', { required: true }));
+                f.push(this.info(base + '-al', 'Alerta por barreras notificaría al equipo técnico. Esta versión todavía no envía la notificación.'));
             }
             f.push(this.field(base + '.gestionTexto', 'text', 'Descripción de la gestión realizada con relación a las barreras', { required: true }));
             return f;
         },
         sectionPlan: function () {
             var b = [];
+            b.push(this.field('plan.acciones', 'text', 'Describa las acciones realizadas en el seguimiento', { required: true }));
             b.push(this.field('plan.remision', 'bool', 'Durante la atención se han generado necesidades que requieran remisión a los equipos SALVIA', { required: true }));
             if (this.a.plan.remision === 'si') {
-                var disabled = (this.a.plan.equipos || []).indexOf('medidas') !== -1 ? ['psico', 'osignh'] : [];
-                b.push(this.field('plan.equipos', 'multi', 'Equipos', {
-                    required: true, options: opts(EQUIPOS), disabledValues: disabled,
-                    hint: 'Si remite a medidas de emergencia no puede remitir a atención psicosocial ni a psicosocial OSIGNH.',
-                }));
+                b.push(this.field('plan.equipos', 'multi', 'Equipos', { required: true, options: opts(EQUIPOS) }));
                 if ((this.a.plan.equipos || []).indexOf('medidas') !== -1) {
                     b.push(this.field('plan.medidasTipos', 'multi', 'Medidas de emergencia a las que remite', { required: true, options: opts(MEDIDAS_TIPO) }));
                     b.push(this.field('plan.riesgoInminente', 'bool', '¿La remisión a medidas de emergencia es de riesgo inminente?', { required: true }));
                 }
+                b.push(this.field('plan.motivo', 'text', 'Motivo de remisión'));
                 if ((this.a.plan.equipos || []).indexOf('psico') !== -1) {
                     b.push(this.field('plan.psico', 'multi', 'Criterios de remisión a psicosocial', { required: true, options: opts(PSICO_CRIT) }));
-                    var pts = (this.a.plan.psico || []).reduce(function (s, id) { return s + (PSICO_PTS[id] || 0); }, 0);
-                    b.push(this.info('p-pts', 'Puntaje marcado en criterios con puntaje: ' + pts + '. La hoja V.4 no fija un mínimo para bloquear la remisión; el prototipo solo lo muestra.'));
+                    b.push(this.info('p-apto', this.psicoAviso()));
                 }
                 if ((this.a.plan.equipos || []).indexOf('osignh') !== -1) {
                     b.push(this.field('plan.osignh', 'multi', 'Criterios de psicosocial para personas OSIGNH', {
@@ -1067,11 +1074,7 @@ var SeguimientoV4App = {
                 }
             }
             b.push(this.field('plan.elementos', 'multi', 'Seleccione los elementos psicosociales aplicados en este seguimiento', { required: true, options: opts(ELEMENTOS) }));
-            b.push(this.field('plan.acciones', 'text', 'Describa las acciones realizadas en el seguimiento', { required: true }));
-            b.push(this.field('plan.ajustes', 'text', 'Describa los ajustes que realiza al plan de acción de Salvia', {
-                required: true,
-                hint: 'En la versión definitiva este texto se acumula al plan de acción, de forma similar a los nuevos hechos.',
-            }));
+            b.push(this.field('plan.ajustes', 'text', 'Describa los ajustes que realiza al plan de acción de Salvia', { required: true }));
             b.push(this.field('plan.equipoReasigna', 'select', 'Equipo al que reasigna el caso', {
                 required: true,
                 options: opts([
@@ -1089,35 +1092,13 @@ var SeguimientoV4App = {
             if (this.a.con.concluye === 'si') {
                 b.push(this.info('c0', 'Registre de forma clara y sustentada las razones.'));
                 b.push(this.field('con.motivo', 'single', 'Motivo de la conclusión del ciclo de atención', { required: true, options: opts(CONCLUSION_MOTIVOS) }));
-                if (this.a.con.motivo === 'otro') b.push(this.field('con.otro', 'input', 'Otro ¿cuál?', { required: true }));
-                b.push(this.info('c-desc', 'Registrar de forma clara la descripción del criterio y la orientación brindada sobre continuidad de derechos y rutas disponibles:\n- Intentos de contacto (fechas, medios, número de intentos y tiempo transcurrido sin respuesta)\n- Solicitud de la persona (qué solicita, razones expresadas)\n- Avances y acciones completadas con evidencia y los criterios que permiten concluir que el plan de atención se cumplió\n- No corresponsabilidad (explique la ausencia de gestiones o de compromiso con el acompañamiento)\n- No clasificación como VBG/VpP (explicar por qué no se clasifica)'));
+                if (this.a.con.motivo === 'otro') b.push(this.field('con.otro', 'text', 'Otro ¿cuál?', { required: true }));
+                b.push(this.info('c-desc', 'Registrar de forma clara la descripción del criterio y la orientación brindada sobre continuidad de derechos y rutas disponibles: intentos de contacto (fechas, medios, número de intentos y tiempo transcurrido sin respuesta); solicitud de la persona (qué solicita, razones expresadas); avances y acciones completadas con evidencia y los criterios que permiten concluir que el plan de atención se cumplió; no corresponsabilidad (explique la ausencia de gestiones o de compromiso con el acompañamiento); no clasificación como VBG/VpP (explicar por qué no se clasifica).'));
                 b.push(this.field('con.descripcion', 'text', 'Descripción del criterio y de la orientación brindada sobre continuidad de derechos y rutas disponibles', { required: true }));
                 b.push(this.field('con.accion', 'bool', '¿Se realizó alguna acción institucional en la conclusión del caso?', { required: true }));
                 if (this.a.con.accion === 'si') {
-                    var conocidas = [];
-                    var vista = {};
-                    this.a.ident.entidades.forEach(function (e) {
-                        var item = null;
-                        if (e.entidad === 'otra' && e.otraEntidad) item = { v: 'txt:' + e.otraEntidad, l: e.otraEntidad };
-                        else if (e.entidad) {
-                            var cat = optsNames(ENTIDADES[e.sector] || []);
-                            var found = cat.find(function (o) { return o.v === e.entidad; });
-                            if (found) item = found;
-                        }
-                        if (item && !vista[item.v]) { vista[item.v] = true; conocidas.push(item); }
-                    });
-                    DEMO_ENTIDADES.forEach(function (e) {
-                        if ((this.a.entidadesSel || []).indexOf(e.id) !== -1 && !vista[e.id]) {
-                            vista[e.id] = true;
-                            conocidas.push({ v: e.id, l: e.nombre });
-                        }
-                    }, this);
-                    conocidas.push({ v: 'otra', l: 'Otra' });
-                    b.push(this.field('con.entidad', 'select', 'Seleccione la entidad con la que realizará acción institucional', { required: true, options: conocidas }));
-                    if (this.a.con.entidad === 'otra') b.push(this.field('con.otraEntidad', 'input', 'Otra ¿cuál?', { required: true }));
-                    b.push(this.field('con.canales', 'multi', 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', {
-                        required: true, exclusive: 'ninguna', options: opts(CANALES),
-                    }));
+                    b.push(this.field('con.accionesDesc', 'text', 'Describa las acciones desplegadas a partir de la conclusión del ciclo de atención:'));
+                    b.push(this.info('c-oficio', 'ALERTA: Si durante la gestión se elaboró y remitió un oficio a alguna entidad, recuerde registrar cada entidad destinataria en el apartado «Identificación de entidades».'));
                 }
             }
             return { id: 'conclusion', title: 'Conclusión del ciclo de atención', desc: 'Criterio, motivo y acción institucional', blocks: b };
@@ -1132,7 +1113,12 @@ var SeguimientoV4App = {
             var self = this;
             function walk(blocks) {
                 (blocks || []).forEach(function (block) {
-                    if (block.kind === 'field' && block.required && self.isEmpty(block)) missing.push(block);
+                    if (block.kind === 'field' && block.required && self.isEmpty(block)) {
+                        missing.push({ path: block.path, message: 'Este campo es requerido' });
+                    }
+                    if (block.kind === 'field' && block.max && block.value && String(block.value) > block.max) {
+                        missing.push({ path: block.path, message: 'La fecha no puede ser posterior a hoy' });
+                    }
                     if (block.kind === 'card' || block.kind === 'panel') walk(block.fields);
                     if (block.kind === 'repeater') {
                         (block.items || []).forEach(function (item) { walk(item.fields); });
@@ -1140,11 +1126,6 @@ var SeguimientoV4App = {
                 });
             }
             if (section) walk(section.blocks);
-            if (section && section.id === 'plan' && this.a.plan.remision === 'si' && (this.a.plan.equipos || []).indexOf('osignh') !== -1) {
-                if ((this.a.plan.osignh || []).indexOf('obligatorio') === -1 && !missing.some(function (m) { return m.path === 'plan.osignh'; })) {
-                    missing.push({ path: 'plan.osignh' });
-                }
-            }
             return missing;
         },
         scrollToError: function () {
@@ -1158,9 +1139,9 @@ var SeguimientoV4App = {
             var missing = this.missingOf(this.current);
             if (missing.length) {
                 var errors = {};
-                missing.forEach(function (m) { errors[m.path] = 'Obligatorio'; });
+                missing.forEach(function (m) { errors[m.path] = m.message; });
                 this.errors = errors;
-                this.popupText = 'Revise los campos marcados en esta sección.';
+                this.popupText = 'Algunas respuestas no son válidas, revisa el formulario';
                 this.popup = true;
                 this.scrollToError();
                 return;
@@ -1178,9 +1159,9 @@ var SeguimientoV4App = {
                 var miss = this.missingOf(this.sections[s]);
                 if (miss.length) {
                     var errs = {};
-                    miss.forEach(function (m) { errs[m.path] = 'Obligatorio'; });
+                    miss.forEach(function (m) { errs[m.path] = m.message; });
                     this.errors = errs;
-                    this.popupText = 'Falta completar "' + this.sections[s].title + '".';
+                    this.popupText = 'Algunas respuestas no son válidas, revisa el formulario';
                     this.popup = true;
                     this.currentSectionId = this.sections[s].id;
                     this.scrollToError();
@@ -1204,23 +1185,22 @@ var SeguimientoV4App = {
         },
         addItem: function (id) {
             if (id === 'ident') this.a.ident.entidades.push(emptyEntidad());
+            if (id === 'identsug') this.a.ident.sugeridas.push(emptyEntidadSugerida());
             if (String(id).indexOf('seg:') === 0) {
-                this.a.seg[id.slice(4)].barrerasNuevas.push(emptyBarreraEntidad());
+                var entId = id.slice(4);
+                var ent = DEMO_ENTIDADES.find(function (e) { return e.id === entId; });
+                this.a.seg[entId].barrerasNuevas.push(emptyBarreraEntidad(this.sectorDeBarrera(ent && ent.sector)));
             }
             if (String(id).indexOf('identb:') === 0) {
-                this.a.ident.entidades[Number(id.slice(7))].barrerasNuevas.push(emptyBarreraEntidad());
+                var row = this.a.ident.entidades[Number(id.slice(7))];
+                row.barrerasNuevas.push(emptyBarreraEntidad(this.sectorDeBarrera(row.sector)));
             }
         },
         removeItem: function (id, index) {
-            if (id === 'ident' && this.a.ident.entidades.length > 1) this.a.ident.entidades.splice(index, 1);
-            if (String(id).indexOf('seg:') === 0) {
-                var segList = this.a.seg[id.slice(4)].barrerasNuevas;
-                if (segList.length > 1) segList.splice(index, 1);
-            }
-            if (String(id).indexOf('identb:') === 0) {
-                var identList = this.a.ident.entidades[Number(id.slice(7))].barrerasNuevas;
-                if (identList.length > 1) identList.splice(index, 1);
-            }
+            if (id === 'ident') this.a.ident.entidades.splice(index, 1);
+            if (id === 'identsug') this.a.ident.sugeridas.splice(index, 1);
+            if (String(id).indexOf('seg:') === 0) this.a.seg[id.slice(4)].barrerasNuevas.splice(index, 1);
+            if (String(id).indexOf('identb:') === 0) this.a.ident.entidades[Number(id.slice(7))].barrerasNuevas.splice(index, 1);
         },
         sectionState: function (id) {
             if (id === this.currentSectionId) return 'active';
@@ -1232,7 +1212,9 @@ var SeguimientoV4App = {
                 id: 'ctx',
                 title: 'Contexto simulado del caso',
                 rows: [
+                    { label: 'Medidas de emergencia', value: this.ctx.hasMedidas ? 'Sí' : 'No' },
                     { label: 'Entidades previas', value: this.ctx.hasEntidades ? 'Sí' : 'No' },
+                    { label: 'Nivel de riesgo', value: String(this.ctx.riskLevel) },
                 ],
             }];
             var self = this;
@@ -1268,14 +1250,23 @@ var SeguimientoV4App = {
         <h2><b>Prototipo — Formulario de seguimiento V.4</b></h2>
     </div>
     <div class="proto-banner">
-        Esta pantalla no guarda nada. Sirve para revisar el formulario y sus condiciones de visibilidad.
-        Al finalizar, las respuestas quedan solo en esta página.
+        Esta pantalla no guarda nada. Reproduce las preguntas y las condiciones del formulario de seguimiento V.4.
+        Departamento, municipio y entidades de Identificación usan un catálogo de ejemplo.
     </div>
     <div class="proto-context">
         <h3>Contexto del caso</h3>
-        <p>Simula lo que el sistema ya sabría del caso. No es una respuesta del formulario.</p>
+        <p>Simula lo que el caso ya trae. No es una respuesta del formulario. Con nivel 3 o más, tres protectores y ningún factor extremo aparece la confirmación de riesgo bajo.</p>
         <div class="proto-grid">
+            <label><input type="checkbox" v-model="ctx.hasMedidas"> El caso tiene medidas de emergencia</label>
             <label><input type="checkbox" v-model="ctx.hasEntidades"> Hay entidades registradas antes</label>
+            <label>Nivel de riesgo
+                <select v-model="ctx.riskLevel">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                </select>
+            </label>
         </div>
     </div>
 
@@ -1316,11 +1307,13 @@ var SeguimientoV4App = {
                         <field-view :field="block" @set="onSet"></field-view>
                         <div v-if="block.error" class="df-error">{{ block.error }}</div>
                     </div>
-                    <div v-else-if="block.kind==='repeater'" class="df-repeater">
+                    <div v-else-if="block.kind==='repeater'" class="df-question">
+                        <label v-if="block.label">{{ block.label }}</label>
+                        <div class="df-repeater">
                         <div v-for="item in block.items" :key="item.key" class="df-repeater-item">
                             <div class="df-repeater-item-header">
                                 <p class="df-repeater-item-title">{{ item.title }}</p>
-                                <button v-if="item.canDelete" type="button" class="df-repeater-delete" @click="removeItem(item.remove, item.index)">Eliminar</button>
+                                <button v-if="item.canDelete" type="button" class="df-repeater-delete" @click="removeItem(item.remove, item.index)">✕ Eliminar</button>
                             </div>
                             <template v-for="sub in item.fields" :key="sub.key || sub.path">
                                 <div v-if="sub.kind==='info'" class="df-info-banner">
@@ -1350,11 +1343,13 @@ var SeguimientoV4App = {
                                         </div>
                                     </template>
                                 </div>
-                                <div v-else-if="sub.kind==='repeater'" class="df-repeater">
+                                <div v-else-if="sub.kind==='repeater'" class="df-question">
+                                    <label v-if="sub.label">{{ sub.label }}</label>
+                                    <div class="df-repeater">
                                     <div v-for="nested in sub.items" :key="nested.key" class="df-repeater-item">
                                         <div class="df-repeater-item-header">
                                             <p class="df-repeater-item-title">{{ nested.title }}</p>
-                                            <button v-if="nested.canDelete" type="button" class="df-repeater-delete" @click="removeItem(nested.remove, nested.index)">Eliminar</button>
+                                            <button v-if="nested.canDelete" type="button" class="df-repeater-delete" @click="removeItem(nested.remove, nested.index)">✕ Eliminar</button>
                                         </div>
                                         <template v-for="leaf in nested.fields" :key="leaf.key || leaf.path">
                                             <div v-if="leaf.kind==='info'" class="df-info-banner">
@@ -1371,10 +1366,12 @@ var SeguimientoV4App = {
                                         </template>
                                     </div>
                                     <button v-if="sub.canAdd" type="button" class="df-repeater-add" @click="addItem(sub.addId)">{{ sub.addLabel }}</button>
+                                    </div>
                                 </div>
                             </template>
                         </div>
                         <button v-if="block.canAdd" type="button" class="df-repeater-add" @click="addItem(block.addId)">{{ block.addLabel }}</button>
+                        </div>
                     </div>
                 </template>
             </div>
