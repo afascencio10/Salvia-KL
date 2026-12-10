@@ -88,7 +88,8 @@
         <button v-if="false" class="btn-nuevo-seg">
           👤 Asignarme este caso
         </button>
-        <button v-if="puedeReasignar || userRole === 'ro' || userRole === 'an' || (userRole === 'op' && caso.agentId === userICode)" class="btn-nuevo-seg" @click="abrirModalNuevoSeg">
+        <!-- BUG-5: con el caso cerrado (cd) no se crean seguimientos; primero hay que reabrirlo. -->
+        <button v-if="caso.victimCaseStatus !== 'cd' && (puedeReasignar || userRole === 'ro' || userRole === 'an' || (userRole === 'op' && caso.agentId === userICode))" class="btn-nuevo-seg" @click="abrirModalNuevoSeg">
           + Nuevo seguimiento
         </button>
         <!-- Oculto temporalmente (no eliminar: puede reactivarse). Para reactivar:
@@ -100,6 +101,10 @@
         <button v-if="puedeReasignar && caso.victimCaseStatus === 'cd'" class="btn-nuevo-seg" @click="abrirModalReabrir">
           Reabrir caso
         </button>
+        <span v-else-if="caso.victimCaseStatus === 'cd' && (userRole === 'ro' || userRole === 'an' || (userRole === 'op' && caso.agentId === userICode))"
+          style="align-self:center;font-size:.78rem;color:#6b7280;background:#f3f4f6;border:1px solid #e5e7eb;border-radius:8px;padding:6px 10px">
+          🔒 Caso cerrado. Para crear seguimientos, un supervisor debe reabrirlo.
+        </span>
       </div>
     </div>
 
@@ -700,7 +705,11 @@
             </div>
             <div class="cd-sstat">
               <div class="cd-lbl">Vencidos</div>
-              <div class="cd-val" style="color:#dc2626">${ followUpsV2.filter(s => esVencido(s)).length }</div>
+              <div class="cd-val" style="color:#dc2626">${ followUpsV2.filter(s => esVencido(s) && !esNoCompletado(s)).length }</div>
+            </div>
+            <div v-if="followUpsV2.some(s => esNoCompletado(s))" class="cd-sstat">
+              <div class="cd-lbl">No completados</div>
+              <div class="cd-val" style="color:#c2410c">${ followUpsV2.filter(s => esNoCompletado(s)).length }</div>
             </div>
           </div>
           <div v-if="followUpsV2.length === 0" class="cd-empty">
@@ -717,8 +726,12 @@
             </div>
             <div class="cd-seg-info">
               <div class="cd-seg-title">
-                <p>${ esVencido(seg) ? 'Seguimiento vencido' : 'Seguimiento #' + segNumero(seg) }</p>
-                <span v-if="esVencido(seg)" class="cd-seg-badge" style="background:#fee2e2;color:#dc2626">
+                <p>${ esNoCompletado(seg) ? 'Seguimiento no completado' : (esVencido(seg) ? 'Seguimiento vencido' : 'Seguimiento #' + segNumero(seg)) }</p>
+                <span v-if="esNoCompletado(seg)" class="cd-seg-badge" style="background:#ffedd5;color:#c2410c;border:1px solid #fdba74"
+                  title="El formulario se inició pero no se terminó dentro del plazo de 48 horas">
+                  No se completó
+                </span>
+                <span v-else-if="esVencido(seg)" class="cd-seg-badge" style="background:#fee2e2;color:#dc2626">
                   Vencido
                 </span>
                 <span v-else :class="['cd-seg-badge', seg.is_completed || seg.status === 'REALIZADO' ? 'cd-sb-done' : 'cd-sb-pending']">
@@ -754,7 +767,12 @@
               </div>
               <div v-if="segEnProceso(seg)" class="cd-seg-proceso-nota">
                 <i class="fa fa-pen-to-square"></i>
-                <div><strong>Formulario iniciado</strong> <span>· Ya se inició el formulario, pero aún no se ha terminado.</span></div>
+                <div><strong>Formulario iniciado</strong> <span>· Ya se inició el formulario, pero aún no se ha terminado.
+                  Puede terminarse hasta el ${ fechaDMY(limiteGraciaSeg(seg)) }<template v-if="enGracia(seg)"> (plazo de 48 horas después de la fecha programada)</template>.</span></div>
+              </div>
+              <div v-if="esNoCompletado(seg)" class="cd-seg-proceso-nota" style="border-color:#fdba74;color:#9a3412">
+                <i class="fa fa-circle-exclamation" style="color:#ea580c"></i>
+                <div><strong>No se completó</strong> <span style="color:#9a3412">· El formulario se inició pero no se terminó antes del ${ fechaDMY(limiteGraciaSeg(seg)) }.</span></div>
               </div>
             </div>
             <!-- Botones para seguimientos EJECUTADOS -->
@@ -1290,6 +1308,9 @@
 
 <script>
 var CASE_ICODE = "{{.caseICode}}";
+// AJU-1: días de gracia (48 h) para terminar un seguimiento ya iniciado.
+// Debe coincidir con models.FollowUpGraciaEnProcesoDias del backend.
+var GRACIA_EN_PROCESO_DIAS = 2;
 var API_URL    = "/api/v1/casos/" + CASE_ICODE + "/detalle";
 
 var home = Vue.createApp({
@@ -2231,13 +2252,42 @@ var home = Vue.createApp({
     // detalle, pero además valida por fecha como respaldo: un seguimiento no
     // realizado ni cerrado cuya fecha programada ya quedó atrás se considera
     // vencido aunque su estado todavía no se haya actualizado.
+    //
+    // AJU-1: devuelve true para todo seguimiento que ya no se puede hacer (vencido o
+    // no completado): sin número, gris y sin acciones. Uno con el formulario iniciado
+    // tiene GRACIA_EN_PROCESO_DIAS de gracia tras su día programado; esNoCompletado()
+    // distingue ese caso para la etiqueta. Misma regla que case_detail_repository.go.
     esVencido(seg) {
       if (!seg) return false;
       if (seg.is_completed || seg.status === 'REALIZADO' || seg.status === 'CERRADO') return false;
-      if (seg.status === 'VENCIDO') return true;
+      if (seg.status === 'NO_COMPLETADO') return true;
       var fechaSeg = this.diaProgramado(seg);
+      if (seg.form_submission_id) {
+        var limite = this.limiteGraciaSeg(seg);
+        return !!limite && limite < this.hoyBogota();
+      }
+      if (seg.status === 'VENCIDO') return true;
       if (!fechaSeg) return false;
       return fechaSeg < this.hoyBogota();
+    },
+    // esNoCompletado: se inició el formulario pero no se terminó dentro de la gracia.
+    esNoCompletado(seg) {
+      if (!seg) return false;
+      if (seg.is_completed || seg.status === 'REALIZADO' || seg.status === 'CERRADO') return false;
+      if (seg.status === 'NO_COMPLETADO') return true;
+      return !!seg.form_submission_id && this.esVencido(seg);
+    },
+    // limiteGraciaSeg: último día (YYYY-MM-DD) para terminar un seguimiento iniciado.
+    limiteGraciaSeg(seg) {
+      var dia = this.diaProgramado(seg);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return '';
+      var d = new Date(dia + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() + GRACIA_EN_PROCESO_DIAS);
+      return d.toISOString().substring(0, 10);
+    },
+    // enGracia: iniciado, sin terminar, ya pasó su día programado pero sigue en plazo.
+    enGracia(seg) {
+      return this.segEnProceso(seg) && this.diaProgramado(seg) < this.hoyBogota();
     },
     // segNumero calcula el número visible del seguimiento ("Seguimiento #N")
     // contando únicamente los seguimientos NO vencidos (realizados y pendientes),

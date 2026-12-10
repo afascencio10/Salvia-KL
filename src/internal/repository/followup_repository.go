@@ -132,12 +132,12 @@ func (r *followUpRepository) FindPendingByCaseID(ctx context.Context, caseID str
 	return items, err
 }
 
-// FindCompletedByCaseID retorna los seguimientos con status REALIZADO o VENCIDO.
+// FindCompletedByCaseID retorna los seguimientos con status REALIZADO, VENCIDO o NO_COMPLETADO.
 func (r *followUpRepository) FindCompletedByCaseID(ctx context.Context, caseID string) ([]models.FollowUpV2, error) {
 	var items []models.FollowUpV2
 	err := r.db.WithContext(ctx).
 		Where("case_id = ? AND status IN ?", caseID,
-			[]string{models.FollowUpStatusRealizado, models.FollowUpStatusVencido}).
+			[]string{models.FollowUpStatusRealizado, models.FollowUpStatusVencido, models.FollowUpStatusNoCompletado}).
 		Order("scheduled_date ASC").
 		Find(&items).Error
 	return items, err
@@ -258,7 +258,7 @@ func (r *followUpRepository) FindByTeamPaginated(ctx context.Context, team strin
 	case "realizados":
 		query = query.Where("status = ?", models.FollowUpStatusRealizado)
 	case "vencidos":
-		query = query.Where("status = ?", models.FollowUpStatusVencido)
+		query = query.Where("status IN ?", []string{models.FollowUpStatusVencido, models.FollowUpStatusNoCompletado})
 	}
 	if filters.Estado != "" && filters.Tab == "" {
 		query = query.Where("status = ?", filters.Estado)
