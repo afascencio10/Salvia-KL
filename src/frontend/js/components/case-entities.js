@@ -16,6 +16,9 @@
         .ce-card { background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px }
         .ce-card-header { display:flex;align-items:center;gap:8px;flex-wrap:wrap }
         .ce-badge-sector { font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:6px;background:#ede9fe;color:#5106A7;text-transform:uppercase;letter-spacing:.03em }
+        .ce-badge-usuario { font-size:.68rem;font-weight:700;padding:2px 8px;border-radius:6px;letter-spacing:.02em;white-space:nowrap }
+        .ce-badge-usuario--si { background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0 }
+        .ce-badge-usuario--no { background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb }
         .ce-nombre { font-size:.9rem;font-weight:700;color:#111827 }
         .ce-ubicacion { font-size:.78rem;color:#6b7280 }
         .ce-direccion { font-size:.78rem;color:#6b7280 }
@@ -158,6 +161,11 @@ app.component('case-entities', {
 
         sectorLabel: function(code) {
             return this.sectorLabels[code] || code || '—';
+        },
+
+        // Misma regla que Mi Salvia en seguimiento v4: exactamente un usuario.
+        tieneUsuario: function(entidad) {
+            return Number(entidad && entidad.entityUsersCount) === 1;
         },
 
         // ── Modal: agregar entidad ──────────────────────────────────────────────
@@ -422,6 +430,9 @@ app.component('case-entities', {
                     <div v-for="entidad in entidadesFiltradas" :key="entidad.relId" class="ce-card">
                         <div class="ce-card-header">
                             <span class="ce-badge-sector">\${ sectorLabel(entidad.sector) }</span>
+                            <span class="ce-badge-usuario" :class="tieneUsuario(entidad) ? 'ce-badge-usuario--si' : 'ce-badge-usuario--no'">
+                                \${ tieneUsuario(entidad) ? 'Con usuario' : 'Sin usuario' }
+                            </span>
                             <span class="ce-nombre">\${ entidad.entityBranchName }</span>
                         </div>
                         <div class="ce-ubicacion" v-if="entidad.townName || entidad.cityName || entidad.departmentName">
