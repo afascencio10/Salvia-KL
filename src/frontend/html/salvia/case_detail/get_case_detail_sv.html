@@ -443,7 +443,8 @@
                 style="margin-left:8px;font-size:.72rem;font-weight:600;padding:4px 10px;border-radius:8px;background:#7c3aed;color:#fff;border:none;cursor:pointer">
                 + Comentario
               </button>
-              <button type="button" @click="abrirModalMesaTecnica"
+              <!-- Remitir a mesa técnica a mano: solo Supervisor (backend: abrirMesaTecnicaRoles) -->
+              <button v-if="userRole === 'sv'" type="button" @click="abrirModalMesaTecnica"
                 style="margin-left:8px;font-size:.72rem;font-weight:600;padding:4px 10px;border-radius:8px;background:#7c3aed;color:#fff;border:none;cursor:pointer">
                 Remitir a mesa técnica
               </button>
