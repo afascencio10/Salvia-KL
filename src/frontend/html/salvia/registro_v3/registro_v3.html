@@ -154,6 +154,30 @@
           </div>
         </div>
 
+        <!-- AJU-5 (hallazgo de Laura): HV_10 se agrupa por cada tipo marcado en HV_9 -- antes salían
+             todos los subtipos mezclados en una sola lista, sin decir a cuál tipo pertenecía cada uno. -->
+        <div v-else-if="campo.id==='HV_10'">
+          <div v-if="!subtiposAgrupados(campo).length" class="small text-muted">Primero marca un tipo de violencia.</div>
+          <div v-for="grupo in subtiposAgrupados(campo)" :key="grupo.tipoIcode" class="mb-2 ps-2 border-start">
+            <label class="form-label small text-muted mb-1">${grupo.tipoLabel}</label>
+            <div v-if="muchasOpciones(grupo.opciones)" class="v3-multi-select">
+              <select class="form-control" value="" @change="onAgregarMultipleDe(campo.id,campo.max,$event)">
+                <option value="">+ Agregar opción...</option>
+                <option v-for="o in opcionesSinMarcarDe(campo.id,grupo.opciones)" :key="o.icode" :value="o.icode">${etiqueta(campo,o)}</option>
+              </select>
+              <div class="v3-chip-list" v-if="opcionesMarcadasDe(campo.id,grupo.opciones).length">
+                <button type="button" class="v3-chip" v-for="o in opcionesMarcadasDe(campo.id,grupo.opciones)" :key="o.icode" @click="toggleMarcado(campo.id,o.icode,campo.max)">${etiqueta(campo,o)} <span class="v3-chip-remove">✕</span></button>
+              </div>
+            </div>
+            <div v-else>
+              <div class="form-check" v-for="o in grupo.opciones" :key="o.icode">
+                <input class="form-check-input" type="checkbox" :checked="estaMarcado(campo.id,o.icode)" @change="toggleMarcado(campo.id,o.icode,campo.max)">
+                <label class="form-check-label">${etiqueta(campo,o)}</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
         <div v-else-if="campo.tipo==='multiple' && muchasOpciones(opcionesPara(campo))" class="v3-multi-select">
           <select class="form-control" value="" @change="onAgregarMultiple(campo,$event)">
@@ -691,13 +715,18 @@
 {{ end }}
 
 {{ define "rv3_aviso_borrador" }}
-<!-- REG-15/D20 · Mientras el Caso es borrador las entidades, barreras y remisiones se guardan aparte y se crean al
-     pasar a Iniciado; después son un registro de solo lectura. -->
+<!-- REG-15/D20 · Mientras el Caso no esté Terminado las entidades, barreras y remisiones se pueden seguir
+     agregando y editando aquí; se materializan (y, si GS_5 es «Sí», se crea la remisión) al presionar
+     "Finalizar registro". Después son un registro de solo lectura.
+     BUG-1 (acuerdo reunión 4-dic): antes el aviso decía que esto se bloqueaba al pasar a Iniciado -- pero esa
+     transición es automática al completar la tríada, antes de que el agente llegue siquiera a este módulo, así
+     que en la práctica nunca se alcanzaba a agregar la entidad que dispara la remisión. Ahora se edita hasta
+     Finalizar, no hasta Iniciado. -->
 <div v-if="!entitiesReadOnly" class="alert alert-warning py-2 small">
-  <b>Borrador:</b> las entidades, las barreras y la remisión a otros equipos se crean cuando el Caso pase a <b>Iniciado</b> (al completar Contacto e identificación, Datos personales, Contacto de apoyo, Hechos de violencia y Características del agresor). Después quedan como un registro de solo lectura: deja todo registrado y guardado antes de completar esa información.
+  Las entidades, las barreras y la remisión a otros equipos se guardan aquí mientras el Caso no esté terminado, y se crean (la remisión incluida) al presionar <b>Finalizar registro</b>. Después quedan como un registro de solo lectura.
 </div>
 <div v-else class="alert alert-info py-2 small">
-  El Caso ya dejó de ser borrador: las entidades, las barreras y la remisión a otros equipos quedaron como un registro de solo lectura. Los cambios posteriores se hacen en las pestañas del detalle del caso.
+  El Caso ya está terminado: las entidades, las barreras y la remisión a otros equipos quedaron como un registro de solo lectura. Los cambios posteriores se hacen en las pestañas del detalle del caso.
 </div>
 {{ end }}
 

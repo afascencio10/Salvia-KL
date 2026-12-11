@@ -25,15 +25,26 @@ import (
 	"gorm.io/gorm"
 )
 
-// ErrSnapshotReadOnly -- el Caso ya dejó de ser borrador: la sección de
-// entidades, barreras y remisiones es un snapshot de solo lectura (D20). El
+// ErrSnapshotReadOnly -- el Caso ya está Terminado: la sección de entidades,
+// barreras y remisiones es un snapshot de solo lectura (D20/BUG-1). El
 // controller la mapea a 409.
-var ErrSnapshotReadOnly = errors.New("la sección de entidades y remisiones ya no es editable: el Caso dejó de ser borrador")
+//
+// BUG-1 (acuerdo reunión 4-dic): antes se bloqueaba en cuanto el Caso dejaba
+// de ser Borrador ('bo'->'in'), pero esa transición es automática en cuanto
+// se completa la tríada (CI/DP/CA/HV/AG) -- y como GS («Plan de acción
+// Salvia», donde vive «¿Requiere remisión?») es el ÚLTIMO módulo del orden
+// natural, el Caso casi siempre ya había dejado de ser Borrador para cuando
+// el agente llegaba a responderla. Resultado: nunca se podía agregar la
+// entidad que dispara la remisión. Ahora se sigue editando mientras el Caso
+// esté en 'bo' o 'in', y se bloquea solo al llegar a 'te' (Terminado, lo que
+// de verdad dispara "Finalizar registro").
+var ErrSnapshotReadOnly = errors.New("la sección de entidades y remisiones ya no es editable: el Caso está terminado")
 
 const (
-	draftIDPrefixV3  = "d~"
-	statusBorradorV3 = "bo"
-	statusIniciadoV3 = "in"
+	draftIDPrefixV3   = "d~"
+	statusBorradorV3  = "bo"
+	statusIniciadoV3  = "in"
+	statusTerminadoV3 = "te"
 )
 
 // ── Forma del JSON ──────────────────────────────────────────────────────────
@@ -182,26 +193,35 @@ func WithVictimCaseV3Draft(deps V3DraftDeps) VictimCaseV3Option {
 			return
 		}
 		s.draft = &victimCaseV3Draft{deps: deps}
-		// Decorador: el vaciado corre justo antes de cambiar bo -> in, sin editar
-		// SaveSection (que es de WP-3). Si falla, el estado no cambia.
-		s.repo = &draftFlushRepoV3{
-			VictimCaseV3Repository: s.repo,
-			flush: func(ctx context.Context, icode string) error {
-				return s.flushDraft(ctx, icode, true)
-			},
-		}
+		// Decorador: el vaciado corre justo antes de cada transición de estado, sin
+		// editar SaveSection (que es de WP-3). Si falla, el estado no cambia.
+		//
+		// BUG-1: bo->in (automática al completar la tríada) solo materializa lo que
+		// YA esté en el borrador -- no crea remisiones, porque GS (donde se responde
+		// «¿Requiere remisión?») normalmente ni se ha abierto todavía. in->te (el
+		// "Finalizar registro" real, con GS ya completo) es quien crea las
+		// remisiones, guardado por flushDraft con MaterializedAt para no duplicarlas
+		// si ya se hubieran creado antes.
+		s.repo = &draftFlushRepoV3{VictimCaseV3Repository: s.repo, flush: s.flushDraft}
 	}
 }
 
 type draftFlushRepoV3 struct {
 	repository.VictimCaseV3Repository
-	flush func(ctx context.Context, icode string) error
+	flush func(ctx context.Context, icode, expectedStatus string, finalize bool) error
 }
 
 func (r *draftFlushRepoV3) UpdateStatusIfCurrent(ctx context.Context, icode, expectedCurrent, newStatus string) error {
-	if expectedCurrent == statusBorradorV3 && newStatus == statusIniciadoV3 && r.flush != nil {
-		if err := r.flush(ctx, icode); err != nil {
-			return fmt.Errorf("materializar el borrador: %w", err)
+	if r.flush != nil {
+		switch {
+		case expectedCurrent == statusBorradorV3 && newStatus == statusIniciadoV3:
+			if err := r.flush(ctx, icode, statusBorradorV3, false); err != nil {
+				return fmt.Errorf("materializar el borrador: %w", err)
+			}
+		case expectedCurrent == statusIniciadoV3 && newStatus == statusTerminadoV3:
+			if err := r.flush(ctx, icode, statusIniciadoV3, true); err != nil {
+				return fmt.Errorf("materializar el borrador: %w", err)
+			}
 		}
 	}
 	return r.VictimCaseV3Repository.UpdateStatusIfCurrent(ctx, icode, expectedCurrent, newStatus)
@@ -252,15 +272,16 @@ func (dr *victimCaseV3Draft) save(tx *gorm.DB, icode string, d *DraftV3) error {
 	return tx.Exec(`UPDATE salvia.victim_case SET victim_case_v3_draft_data = ?::jsonb WHERE victim_case_i_code = ?`, string(b), icode).Error
 }
 
-// mutate lee el borrador con bloqueo de fila, exige que el Caso siga en 'bo' y
-// aplica fn. Un Caso fuera de borrador devuelve ErrSnapshotReadOnly.
+// mutate lee el borrador con bloqueo de fila, exige que el Caso no esté
+// Terminado y aplica fn (BUG-1: se sigue editando en 'bo' e 'in', no solo en
+// 'bo'). Un Caso Terminado devuelve ErrSnapshotReadOnly.
 func (dr *victimCaseV3Draft) mutate(ctx context.Context, icode string, fn func(snap *draftSnapshotV3) error) error {
 	return dr.deps.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		snap, err := dr.load(tx, icode, true)
 		if err != nil {
 			return err
 		}
-		if snap.Status != statusBorradorV3 {
+		if snap.Status == statusTerminadoV3 {
 			return ErrSnapshotReadOnly
 		}
 		if err := fn(snap); err != nil {
@@ -386,13 +407,13 @@ func (s *victimCaseV3Service) addEntityDraft(ctx context.Context, e repository.V
 	if e.EntityBranchID == 0 {
 		return "", fmt.Errorf("addEntity: falta la sede de la entidad")
 	}
-	// Primero el estado: un Caso que ya dejó de ser borrador es solo lectura
-	// aunque la sede además esté repetida.
+	// Primero el estado: un Caso Terminado es solo lectura aunque la sede además
+	// esté repetida (BUG-1: ya no se bloquea con solo dejar de ser Borrador).
 	current, err := s.draft.read(ctx, e.VictimCaseICode)
 	if err != nil {
 		return "", fmt.Errorf("addEntity: %w", err)
 	}
-	if current.Status != statusBorradorV3 {
+	if current.Status == statusTerminadoV3 {
 		return "", ErrSnapshotReadOnly
 	}
 	// Una sede que ya está en las tablas (filas anteriores a este cambio) cuenta
@@ -564,7 +585,7 @@ func (s *victimCaseV3Service) reintentarVaciadoV3(ctx context.Context, icode str
 	if snap.Status == statusBorradorV3 || (len(snap.Draft.Entities) == 0 && len(snap.Draft.Barriers) == 0) {
 		return snap
 	}
-	if err := s.flushDraft(ctx, icode, false); err != nil {
+	if err := s.flushDraft(ctx, icode, "", false); err != nil {
 		log.Printf("[victimCaseV3] WARN: no se pudo reintentar el vaciado del borrador de %s: %v", icode, err)
 		return snap
 	}
@@ -634,7 +655,8 @@ func barrierModelFromDraftV3(icode string, b DraftBarrierV3) models.BarrierV2 {
 }
 
 // draftMetaV3 devuelve los metadatos que GetCase entrega junto a las entidades y
-// barreras, y si la sección es de solo lectura (el Caso ya no es borrador).
+// barreras, y si la sección es de solo lectura (BUG-1: el Caso ya está
+// Terminado, no solo "ya no es borrador").
 func (s *victimCaseV3Service) draftMetaV3(ctx context.Context, icode string) (map[string]EntityMetaV3, map[string]BarrierMetaV3, bool, error) {
 	snap, err := s.draft.read(ctx, icode)
 	if err != nil {
@@ -655,7 +677,7 @@ func (s *victimCaseV3Service) draftMetaV3(ctx context.Context, icode string) (ma
 	for _, b := range snap.Draft.Barriers {
 		barrierMeta[b.ID] = BarrierMetaV3{Zone: b.Zone, ProfessionalPerspective: b.ProfessionalPerspective, ManagementDescription: b.ManagementDescription}
 	}
-	return entityMeta, barrierMeta, snap.Status != statusBorradorV3, nil
+	return entityMeta, barrierMeta, snap.Status == statusTerminadoV3, nil
 }
 
 func entityMetaFromDraftV3(e DraftEntityV3) EntityMetaV3 {
@@ -678,15 +700,21 @@ type flushedBarrierV3 struct {
 
 // flushDraft materializa el borrador.
 //
-//	transition=true  (decorador de UpdateStatusIfCurrent bo -> in): exige que el
-//	  Caso siga en 'bo'; materializa entidades y barreras pendientes y, la primera
-//	  vez, crea las remisiones a otros equipos con las respuestas guardadas.
-//	transition=false (reintento al leer un Caso que ya salió de borrador): solo
-//	  materializa entidades y barreras pendientes.
+//	expectedStatus (desde el decorador de UpdateStatusIfCurrent, antes de que el
+//	  estado cambie): exige que el Caso siga en ese estado, para no repetir el
+//	  trabajo si otro guardado ya hizo la transición. "" cuando no hay transición
+//	  en curso (reintentarVaciadoV3 releyendo un Caso ya materializado).
+//	finalize=true (BUG-1: decorador de in -> te, "Finalizar registro", NO de
+//	  bo -> in): materializa entidades y barreras pendientes y, la primera vez
+//	  (controlado por MaterializedAt, para no duplicarlas si ya se hubieran creado
+//	  antes), crea las remisiones a otros equipos con las respuestas de GS ya
+//	  completas. finalize=false (bo -> in, o el reintento de lectura): solo
+//	  materializa entidades y barreras pendientes, sin tocar remisiones -- GS
+//	  («¿Requiere remisión?») normalmente ni se ha respondido todavía en ese punto.
 //
 // Las filas se crean en una sola transacción; las tareas, los oficios y las
 // remisiones se crean después del COMMIT con mejor esfuerzo (como Seguimiento).
-func (s *victimCaseV3Service) flushDraft(ctx context.Context, icode string, transition bool) error {
+func (s *victimCaseV3Service) flushDraft(ctx context.Context, icode, expectedStatus string, finalize bool) error {
 	if s.draft == nil {
 		return nil
 	}
@@ -701,11 +729,11 @@ func (s *victimCaseV3Service) flushDraft(ctx context.Context, icode string, tran
 		if err != nil {
 			return err
 		}
-		if transition && snap.Status != statusBorradorV3 {
+		if expectedStatus != "" && snap.Status != expectedStatus {
 			return nil // otro guardado ya hizo la transición
 		}
 		d := snap.Draft
-		doRemis = transition && d.MaterializedAt == nil
+		doRemis = finalize && d.MaterializedAt == nil
 		agentID = snap.AgentID
 		if len(d.Entities) == 0 && len(d.Barriers) == 0 && !doRemis {
 			return nil

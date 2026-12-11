@@ -635,6 +635,43 @@ var RegistroV3App = Vue.createApp({
       this.toggleMarcado(campo.id, v, campo.max);
     },
 
+    // AJU-5 (hallazgo de Laura, 4-dic): antes HV_10 mezclaba en una sola lista los subtipos de TODOS
+    // los tipos marcados en HV_9 (opcionesPara solo concatenaba las categorías sin distinguirlas).
+    // Esto arma un grupo por cada tipo marcado, cada uno con sus propias opciones -- mismo umbral y
+    // mismo patrón visual de AJU-8, pero aplicado por grupo en vez de sobre la lista ya mezclada.
+    subtiposAgrupados: function (campo) {
+      if (!campo || !campo.subtipoDe) return [];
+      var self = this;
+      var tiposSeleccionados = (this.answers[campo.subtipoDe] || '').split(',').filter(function (v) { return v; });
+      var campoTipo = this.camposPorId[campo.subtipoDe];
+      var tipoOpts = this.opcionesPara(campoTipo);
+      var grupos = [];
+      tiposSeleccionados.forEach(function (icode) {
+        var opt = tipoOpts.filter(function (o) { return o.icode === icode; })[0];
+        var suf = opt && TIPO_A_SUFIJO_SUBTIPO_V3[opt.code];
+        if (!suf) return;
+        var cat = 'victim_case_form2_subtype_violence_experienced_' + suf;
+        grupos.push({ tipoIcode: icode, tipoLabel: self.etiqueta(campoTipo, opt), opciones: self.enumCatalog[cat] || [] });
+      });
+      return grupos;
+    },
+    // Variantes de opcionesMarcadas/opcionesSinMarcar/onAgregarMultiple que reciben la lista de
+    // opciones de un grupo en vez de resolverla de campo.opciones/enumCategory -- subtiposAgrupados
+    // ya la resolvió por grupo.
+    opcionesMarcadasDe: function (campoId, opciones) {
+      var self = this;
+      return (opciones || []).filter(function (o) { return self.estaMarcado(campoId, o.icode); });
+    },
+    opcionesSinMarcarDe: function (campoId, opciones) {
+      var self = this;
+      return (opciones || []).filter(function (o) { return !self.estaMarcado(campoId, o.icode); });
+    },
+    onAgregarMultipleDe: function (campoId, max, e) {
+      var v = e.target.value;
+      if (!v) return;
+      this.toggleMarcado(campoId, v, max);
+    },
+
     // Resuelve el `code` (no el icode) de la respuesta actual de un campo
     // dropdown de un solo valor -- D12 lo necesita para "Q17 o Q18 = Persona
     // en ASP" sin repetir la lógica de condicionalEnumCode por cada campo.
