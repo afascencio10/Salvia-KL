@@ -427,11 +427,18 @@
 
       <!-- f) y g) Remisión a otros equipos de Salvia (con los criterios) y justificación -->
       <hr>
-      <div class="form-check form-check-inline mb-2">
-        <input class="form-check-input" type="radio" name="GS_5" :disabled="entitiesReadOnly && !!answers['GS_5']" :checked="answers['GS_5']==='true'" @change="setBool('GS_5',true)"><label class="form-check-label">Requiere remisión: Sí</label>
-      </div>
-      <div class="form-check form-check-inline mb-2">
-        <input class="form-check-input" type="radio" name="GS_5" :disabled="entitiesReadOnly && !!answers['GS_5']" :checked="answers['GS_5']==='false'" @change="setBool('GS_5',false)"><label class="form-check-label">No</label>
+      <!-- AJU-10 (por confirmar con Laura): el radio va limpio junto a "Sí"/"No", no pegado a
+           toda la frase "Requiere remisión" -- mismo patrón que GS_14/GS_15/GS_16 en este módulo. -->
+      <div class="mb-2">
+        <label class="form-label">Requiere remisión</label>
+        <div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="GS_5" :disabled="entitiesReadOnly && !!answers['GS_5']" :checked="answers['GS_5']==='true'" @change="setBool('GS_5',true)"><label class="form-check-label">Sí</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="GS_5" :disabled="entitiesReadOnly && !!answers['GS_5']" :checked="answers['GS_5']==='false'" @change="setBool('GS_5',false)"><label class="form-check-label">No</label>
+          </div>
+        </div>
       </div>
 
       <div v-if="answers['GS_5']==='true'">
