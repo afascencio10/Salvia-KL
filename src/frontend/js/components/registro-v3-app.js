@@ -115,6 +115,10 @@ var RegistroV3App = Vue.createApp({
       // entity_branch, igual que case-entities.js / Seguimiento (ver
       // registro-v3-pendientes.md § B).
       geoDepartamentos: [],
+      // AJU-4: municipios reales (security.city) por cada campo tipo 'municipio_dependiente'
+      // (HV_5 depende de HV_4, DP_28 depende de DP_27) -- mismo endpoint /api/v1/locations/cities
+      // que el buscador de abajo. Llave = id del campo municipio (ej. "HV_5"), valor = opciones.
+      municipiosPorCampo: {},
       entidadCiudades: [], entidadMunicipios: [], entidadesDisponibles: [],
       entidadBuscando: false, obligacionesEntidad: [], obligacionesCargando: false,
       errorEntidad: '',
@@ -402,6 +406,7 @@ var RegistroV3App = Vue.createApp({
             if (todas[k] !== undefined) filtradas[k] = todas[k];
           });
           self.answers = filtradas;
+          self.cargarTodosMunicipiosDependientes(); // AJU-4: repuebla HV_5/DP_28 si su departamento ya tenía respuesta
           // REG-34: el resto del Tamizaje se muestra si alguna de las cinco iniciales quedó en «Sí».
           self.tzRevelarResto = TAMIZAJE_GENERALES_V3.some(function (c) { return c.inicial && filtradas[c.id] === 'true'; });
           self.entidades = data.entities || [];
@@ -1152,6 +1157,53 @@ var RegistroV3App = Vue.createApp({
         .then(function (r) { return r.json(); })
         .then(function (data) { self.geoDepartamentos = Array.isArray(data) ? data : []; })
         .catch(function () { self.geoDepartamentos = []; });
+    },
+    // AJU-4: todos los campos del catálogo con tipo 'municipio_dependiente' (HV_5, DP_28...) --
+    // se calcula de los módulos en vez de mantener una lista aparte, para no desincronizarse.
+    camposMunicipioDependiente: function () {
+      var out = [];
+      this.modulos.forEach(function (m) {
+        m.campos.forEach(function (c) { if (c.tipo === 'municipio_dependiente') out.push(c); });
+      });
+      return out;
+    },
+    // Carga los municipios reales del departamento respondido en campo.dependeDe. `resetear` solo es
+    // true cuando el agente ACABA de cambiar ese departamento en pantalla (ver
+    // onCambiaDepartamentoDependiente) -- al abrir un Caso existente se llama sin resetear, para no
+    // borrar una respuesta ya guardada mientras carga la lista.
+    cargarMunicipiosDependiente: function (campo, resetear) {
+      if (resetear) this.answers[campo.id] = '';
+      this.municipiosPorCampo[campo.id] = [];
+      var deptoId = DEPARTAMENTO_ID_V3[this.answers[campo.dependeDe]];
+      if (!deptoId) return;
+      var self = this;
+      fetch('/api/v1/locations/cities?department_id=' + deptoId)
+        .then(function (r) { return r.json(); })
+        .then(function (data) { self.municipiosPorCampo[campo.id] = Array.isArray(data) ? data : []; })
+        .catch(function () { self.municipiosPorCampo[campo.id] = []; });
+    },
+    // Enganchado al @change de CUALQUIER dropdown genérico (campo.opciones) -- si el campo que cambió
+    // es el departamento del que depende alguno de HV_5/DP_28, recarga su lista de municipios.
+    onCambiaDepartamentoDependiente: function (deptoCampoId) {
+      var self = this;
+      this.camposMunicipioDependiente()
+        .filter(function (c) { return c.dependeDe === deptoCampoId; })
+        .forEach(function (c) { self.cargarMunicipiosDependiente(c, true); });
+    },
+    // Repuebla todos los selectores de municipio al abrir un Caso existente, sin tocar sus respuestas.
+    cargarTodosMunicipiosDependientes: function () {
+      var self = this;
+      this.camposMunicipioDependiente().forEach(function (c) { self.cargarMunicipiosDependiente(c, false); });
+    },
+    // El municipio ya guardado (texto libre, de antes de AJU-4) puede no estar en la lista real --
+    // se antepone como opción para no perderlo de vista hasta que el agente elija uno de la lista.
+    opcionesMunicipioDependiente: function (campo) {
+      var actual = this.answers[campo.id];
+      var lista = this.municipiosPorCampo[campo.id] || [];
+      if (actual && !lista.some(function (o) { return o.label === actual; })) {
+        return [{ label: actual, value: '__actual__' }].concat(lista);
+      }
+      return lista;
     },
     recargarEntidadesBarreras: function () {
       var self = this;

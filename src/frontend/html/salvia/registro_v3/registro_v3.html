@@ -114,7 +114,14 @@
       <div v-for="campo in camposVisibles(moduloActivo)" :key="campo.id" class="mb-3">
         <label class="form-label">${campo.label}</label>
 
-        <input v-if="campo.tipo==='text'" class="form-control" :class="{'is-invalid': campoSoloLetrasInvalido(campo) || (campo.id==='CI_6' && ci6Invalido())}" :value="getVal(campo.id)" :placeholder="campo.placeholder||''" @input="setVal(campo.id,$event.target.value)">
+        <!-- AJU-4: municipio dependiente de un departamento ya elegido (HV_5 de HV_4, DP_28 de DP_27) --
+             lista preseleccionada de municipios reales, en vez de texto libre. -->
+        <select v-if="campo.tipo==='municipio_dependiente'" class="form-control" :disabled="!answers[campo.dependeDe]" :value="getVal(campo.id)" @change="setVal(campo.id,$event.target.value)">
+          <option value="">${answers[campo.dependeDe] ? 'Seleccione...' : 'Primero seleccione el departamento'}</option>
+          <option v-for="o in opcionesMunicipioDependiente(campo)" :key="o.label" :value="o.label">${o.label}</option>
+        </select>
+
+        <input v-else-if="campo.tipo==='text'" class="form-control" :class="{'is-invalid': campoSoloLetrasInvalido(campo) || (campo.id==='CI_6' && ci6Invalido())}" :value="getVal(campo.id)" :placeholder="campo.placeholder||''" @input="setVal(campo.id,$event.target.value)">
         <div v-if="campoSoloLetrasInvalido(campo)" class="text-danger small">No puede ser solo números.</div>
         <div v-if="campo.id==='CI_6' && ci6Mascara()" class="small text-muted">Formato esperado: ${ci6Mascara().hint}</div>
         <div v-if="campo.id==='CI_6' && ci6Invalido()" class="text-danger small">No cumple el formato esperado.</div>
@@ -126,7 +133,7 @@
 
         <input v-else-if="campo.tipo==='time'" type="time" step="60" class="form-control" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)">
 
-        <select v-else-if="campo.tipo==='dropdown' && campo.opciones" class="form-control" :value="getVal(campo.id)" @change="setVal(campo.id,$event.target.value)">
+        <select v-else-if="campo.tipo==='dropdown' && campo.opciones" class="form-control" :value="getVal(campo.id)" @change="setVal(campo.id,$event.target.value); onCambiaDepartamentoDependiente(campo.id)">
           <option value="">Seleccione...</option>
           <option v-for="o in campo.opciones" :key="o" :value="o">${o}</option>
         </select>
