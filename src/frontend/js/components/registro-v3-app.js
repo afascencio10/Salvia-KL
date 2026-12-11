@@ -39,6 +39,14 @@ var GS_ETIQUETAS_FINALIZAR_V3 = {
     '.v3-menu .nav-link { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }',
     '.v3-menu .nav-link.v3-bloqueado { color: #6c757d; }',
     '@media (max-width: 767px) { .v3-form { display: block; } }',
+    // AJU-8: selección múltiple con muchas opciones -- dropdown "+ Agregar opción..." + chips removibles,
+    // en vez de la lista larga de checkboxes (mismo patrón visual que el dropdown+chips de Seguimiento v4).
+    '.v3-multi-select { display: flex; flex-direction: column; gap: 8px; }',
+    '.v3-chip-list { display: flex; flex-wrap: wrap; gap: 6px; }',
+    '.v3-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #0d6efd; background: #0d6efd; color: #fff; cursor: pointer; }',
+    '.v3-chip:hover:not(:disabled) { background: #0b5ed7; border-color: #0a58ca; }',
+    '.v3-chip:disabled { cursor: default; opacity: .85; }',
+    '.v3-chip-remove { font-size: 11px; opacity: .85; }',
   ].join('\n');
   var el = document.createElement('style');
   el.id = 'registro-v3-estilos';
@@ -599,6 +607,28 @@ var RegistroV3App = Vue.createApp({
         actuales.push(icode);
       }
       this.answers[id] = actuales.join(',');
+    },
+
+    // AJU-8: con más de UMBRAL_MULTISELECT_DROPDOWN_V3 opciones, un campo 'multiple' se ve como
+    // dropdown "+ Agregar opción..." + chips removibles en vez de la lista de checkboxes -- mismo
+    // umbral y mismo patrón visual en toda la pantalla (genérico, GS, criterios de remisión y barreras).
+    muchasOpciones: function (opciones) {
+      return !!opciones && opciones.length > UMBRAL_MULTISELECT_DROPDOWN_V3;
+    },
+    opcionesMarcadas: function (campo) {
+      var self = this;
+      return this.opcionesPara(campo).filter(function (o) { return self.estaMarcado(campo.id, o.icode); });
+    },
+    opcionesSinMarcar: function (campo) {
+      var self = this;
+      return this.opcionesPara(campo).filter(function (o) { return !self.estaMarcado(campo.id, o.icode); });
+    },
+    // value="" fijo en el <select> (igual que dinamic-form.js): al elegir una opción, esta desaparece
+    // de opcionesSinMarcar y el <select> vuelve a mostrar "+ Agregar opción..." en el siguiente render.
+    onAgregarMultiple: function (campo, e) {
+      var v = e.target.value;
+      if (!v) return;
+      this.toggleMarcado(campo.id, v, campo.max);
     },
 
     // Resuelve el `code` (no el icode) de la respuesta actual de un campo
@@ -1504,6 +1534,21 @@ var RegistroV3App = Vue.createApp({
       this.toggleEnArray(v[q.key], valor);
       // La perspectiva profesional solo aplica con la gestión «alerta».
       if (q.key === 'gestion' && v.gestion.indexOf('alerta') === -1) v.perspectiva = '';
+    },
+    // AJU-8, variante del formulario de barrera: acá el valor es un array (nuevaBarrera.v[q.key]),
+    // no el CSV de answers -- mismo patrón de dropdown + chips, mismo umbral.
+    barreraOpcionesSinMarcar: function (q) {
+      var marcadas = this.nuevaBarrera.v[q.key] || [];
+      return this.barreraOpciones(q).filter(function (o) { return marcadas.indexOf(o.value) < 0; });
+    },
+    barreraOpcionesMarcadas: function (q) {
+      var marcadas = this.nuevaBarrera.v[q.key] || [];
+      return this.barreraOpciones(q).filter(function (o) { return marcadas.indexOf(o.value) >= 0; });
+    },
+    onAgregarBarreraMultiple: function (q, e) {
+      var v = e.target.value;
+      if (!v) return;
+      this.toggleBarreraOpcion(q, v);
     },
     barreraVacio: function (q) {
       var val = this.nuevaBarrera.v[q.key];

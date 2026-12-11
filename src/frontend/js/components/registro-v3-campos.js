@@ -34,6 +34,12 @@ var MASCARA_DOC_NUMERO_V3 = {
   pf: { regex: /^[A-Za-z0-9]+$/, hint: "Alfanumérico" },
 };
 
+// AJU-8 (acuerdo reunión 4-dic): una pregunta de selección múltiple con más de este número de
+// opciones se muestra como lista desplegable + chips (igual que en Seguimiento v4), no como lista
+// de checkboxes -- visualmente es agotador con muchas opciones. Umbral único para todo Registro V3.
+// En 3: toda pregunta con 4 o más opciones (incl. DP_4 Ley 1996 y DP_20 modalidad ASP) usa dropdown.
+var UMBRAL_MULTISELECT_DROPDOWN_V3 = 3;
+
 var DEPARTAMENTOS_V3 = [
   "Amazonas","Antioquia","Arauca","Atlántico","Bolívar","Boyacá","Caldas","Caquetá","Casanare",
   "Cauca","Cesar","Chocó","Córdoba","Cundinamarca","Guainía","Guaviare","Huila","La Guajira",

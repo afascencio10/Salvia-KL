@@ -144,6 +144,16 @@
           </div>
         </div>
 
+        <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
+        <div v-else-if="campo.tipo==='multiple' && muchasOpciones(opcionesPara(campo))" class="v3-multi-select">
+          <select class="form-control" value="" @change="onAgregarMultiple(campo,$event)">
+            <option value="">+ Agregar opción...</option>
+            <option v-for="o in opcionesSinMarcar(campo)" :key="o.icode" :value="o.icode">${etiqueta(campo,o)}</option>
+          </select>
+          <div class="v3-chip-list" v-if="opcionesMarcadas(campo).length">
+            <button type="button" class="v3-chip" v-for="o in opcionesMarcadas(campo)" :key="o.icode" @click="toggleMarcado(campo.id,o.icode,campo.max)">${etiqueta(campo,o)} <span class="v3-chip-remove">✕</span></button>
+          </div>
+        </div>
         <div v-else-if="campo.tipo==='multiple'">
           <div class="form-check" v-for="o in opcionesPara(campo)" :key="o.icode">
             <input class="form-check-input" type="checkbox" :checked="estaMarcado(campo.id,o.icode)" @change="toggleMarcado(campo.id,o.icode,campo.max)">
@@ -422,13 +432,36 @@
       </div>
 
       <div v-if="answers['GS_5']==='true'">
-        <div v-for="o in opcionesPara(campoPorId('GS_6'))" :key="o.icode" class="mb-2">
+        <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
+        <div v-if="muchasOpciones(opcionesPara(campoPorId('GS_6')))" class="v3-multi-select mb-2">
+          <select class="form-control" value="" :disabled="entitiesReadOnly" @change="onAgregarMultiple(campoPorId('GS_6'),$event)">
+            <option value="">+ Agregar equipo...</option>
+            <option v-for="o in opcionesSinMarcar(campoPorId('GS_6'))" :key="o.icode" :value="o.icode">${etiqueta(campoPorId('GS_6'),o)}</option>
+          </select>
+          <div class="v3-chip-list" v-if="opcionesMarcadas(campoPorId('GS_6')).length">
+            <button type="button" class="v3-chip" :disabled="entitiesReadOnly" v-for="o in opcionesMarcadas(campoPorId('GS_6'))" :key="o.icode" @click="toggleMarcado('GS_6',o.icode)">${etiqueta(campoPorId('GS_6'),o)} <span class="v3-chip-remove">✕</span></button>
+          </div>
+        </div>
+        <div v-else v-for="o in opcionesPara(campoPorId('GS_6'))" :key="o.icode" class="mb-2">
           <div class="form-check">
             <input class="form-check-input" type="checkbox" :disabled="entitiesReadOnly" :checked="estaMarcado('GS_6',o.icode)" @change="toggleMarcado('GS_6',o.icode)">
             <label class="form-check-label"><b>${etiqueta(campoPorId('GS_6'),o)}</b></label>
           </div>
-          <div v-if="estaMarcado('GS_6',o.icode) && equipoMeta(o.code) && equipoMeta(o.code).criterioFieldId" class="ms-4 ps-3 border-start">
-            <div class="form-check" v-for="co in opcionesPara(campoPorId(equipoMeta(o.code).criterioFieldId))" :key="co.icode">
+        </div>
+
+        <div v-for="o in opcionesMarcadas(campoPorId('GS_6'))" :key="'crit-'+o.icode" class="mb-2">
+          <div v-if="equipoMeta(o.code) && equipoMeta(o.code).criterioFieldId" class="ms-4 ps-3 border-start">
+            <label class="form-label small mb-1"><b>${etiqueta(campoPorId('GS_6'),o)}</b> — criterios</label>
+            <div v-if="muchasOpciones(opcionesPara(campoPorId(equipoMeta(o.code).criterioFieldId)))" class="v3-multi-select">
+              <select class="form-control" value="" :disabled="entitiesReadOnly" @change="onAgregarMultiple(campoPorId(equipoMeta(o.code).criterioFieldId),$event)">
+                <option value="">+ Agregar criterio...</option>
+                <option v-for="co in opcionesSinMarcar(campoPorId(equipoMeta(o.code).criterioFieldId))" :key="co.icode" :value="co.icode">${etiqueta(campoPorId(equipoMeta(o.code).criterioFieldId), co)}</option>
+              </select>
+              <div class="v3-chip-list" v-if="opcionesMarcadas(campoPorId(equipoMeta(o.code).criterioFieldId)).length">
+                <button type="button" class="v3-chip" :disabled="entitiesReadOnly" v-for="co in opcionesMarcadas(campoPorId(equipoMeta(o.code).criterioFieldId))" :key="co.icode" @click="toggleMarcado(equipoMeta(o.code).criterioFieldId, co.icode)">${etiqueta(campoPorId(equipoMeta(o.code).criterioFieldId), co)} <span class="v3-chip-remove">✕</span></button>
+              </div>
+            </div>
+            <div v-else class="form-check" v-for="co in opcionesPara(campoPorId(equipoMeta(o.code).criterioFieldId))" :key="co.icode">
               <input class="form-check-input" type="checkbox" :disabled="entitiesReadOnly" :checked="estaMarcado(equipoMeta(o.code).criterioFieldId, co.icode)" @change="toggleMarcado(equipoMeta(o.code).criterioFieldId, co.icode)">
               <label class="form-check-label small">${etiqueta(campoPorId(equipoMeta(o.code).criterioFieldId), co)}</label>
             </div>
@@ -436,8 +469,18 @@
               ${cumpleCriterioEquipo(equipoMeta(o.code)) ? '✓ Cumple criterios de remisión' : '✗ Aún no cumple los criterios mínimos'}
             </div>
           </div>
-          <div v-if="estaMarcado('GS_6',o.icode) && o.code==='me'" class="ms-4 ps-3 border-start">
-            <div class="form-check" v-for="mo in opcionesPara(campoPorId('GS_7'))" :key="mo.icode">
+          <div v-if="o.code==='me'" class="ms-4 ps-3 border-start">
+            <label class="form-label small mb-1">Medidas de emergencia</label>
+            <div v-if="muchasOpciones(opcionesPara(campoPorId('GS_7')))" class="v3-multi-select">
+              <select class="form-control" value="" :disabled="entitiesReadOnly" @change="onAgregarMultiple(campoPorId('GS_7'),$event)">
+                <option value="">+ Agregar medida...</option>
+                <option v-for="mo in opcionesSinMarcar(campoPorId('GS_7'))" :key="mo.icode" :value="mo.icode">${etiqueta(campoPorId('GS_7'),mo)}</option>
+              </select>
+              <div class="v3-chip-list" v-if="opcionesMarcadas(campoPorId('GS_7')).length">
+                <button type="button" class="v3-chip" :disabled="entitiesReadOnly" v-for="mo in opcionesMarcadas(campoPorId('GS_7'))" :key="mo.icode" @click="toggleMarcado('GS_7',mo.icode)">${etiqueta(campoPorId('GS_7'),mo)} <span class="v3-chip-remove">✕</span></button>
+              </div>
+            </div>
+            <div v-else class="form-check" v-for="mo in opcionesPara(campoPorId('GS_7'))" :key="mo.icode">
               <input class="form-check-input" type="checkbox" :disabled="entitiesReadOnly" :checked="estaMarcado('GS_7',mo.icode)" @change="toggleMarcado('GS_7',mo.icode)">
               <label class="form-check-label small">${etiqueta(campoPorId('GS_7'),mo)}</label>
             </div>
@@ -541,7 +584,17 @@
   <div v-if="q.tipo==='info'" class="alert alert-info py-1 px-2 small mb-1">${q.label}</div>
   <template v-else>
     <label class="form-label mb-1">${q.label}<span v-if="q.required" class="text-danger"> *</span></label>
-    <div v-if="q.tipo==='multiple'">
+    <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
+    <div v-if="q.tipo==='multiple' && muchasOpciones(barreraOpciones(q))" class="v3-multi-select">
+      <select class="form-control" value="" @change="onAgregarBarreraMultiple(q,$event)">
+        <option value="">+ Agregar opción...</option>
+        <option v-for="o in barreraOpcionesSinMarcar(q)" :key="o.value" :value="o.value">${o.label}</option>
+      </select>
+      <div class="v3-chip-list" v-if="barreraOpcionesMarcadas(q).length">
+        <button type="button" class="v3-chip" v-for="o in barreraOpcionesMarcadas(q)" :key="o.value" @click="toggleBarreraOpcion(q,o.value)">${o.label} <span class="v3-chip-remove">✕</span></button>
+      </div>
+    </div>
+    <div v-else-if="q.tipo==='multiple'">
       <div class="form-check" v-for="o in barreraOpciones(q)" :key="o.value">
         <input class="form-check-input" type="checkbox" :checked="nuevaBarrera.v[q.key].indexOf(o.value)>=0" @change="toggleBarreraOpcion(q, o.value)">
         <label class="form-check-label small">${o.label}</label>
@@ -656,6 +709,16 @@
     </div>
   </div>
   <textarea v-else-if="campo.tipo==='textarea'" class="form-control" rows="2" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)"></textarea>
+  <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
+  <div v-else-if="campo.tipo==='multiple' && muchasOpciones(opcionesPara(campo))" class="v3-multi-select">
+    <select class="form-control" value="" @change="onAgregarMultiple(campo,$event)">
+      <option value="">+ Agregar opción...</option>
+      <option v-for="o in opcionesSinMarcar(campo)" :key="o.icode" :value="o.icode">${etiqueta(campo,o)}</option>
+    </select>
+    <div class="v3-chip-list" v-if="opcionesMarcadas(campo).length">
+      <button type="button" class="v3-chip" v-for="o in opcionesMarcadas(campo)" :key="o.icode" @click="toggleMarcado(campo.id,o.icode)">${etiqueta(campo,o)} <span class="v3-chip-remove">✕</span></button>
+    </div>
+  </div>
   <div v-else-if="campo.tipo==='multiple'">
     <div class="form-check" v-for="o in opcionesPara(campo)" :key="o.icode">
       <input class="form-check-input" type="checkbox" :checked="estaMarcado(campo.id,o.icode)" @change="toggleMarcado(campo.id,o.icode)">
