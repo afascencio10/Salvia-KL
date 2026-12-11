@@ -18,7 +18,6 @@ var GS_ETIQUETAS_FINALIZAR_V3 = {
   GS_14: '¿Ya se reportó a alguna entidad?',
   GS_16: '¿Salvia debe activar rutas en el marco de la debida diligencia?',
   GS_17: '¿Se identificaron barreras?',
-  GS_18: '¿Activar alerta inminente?',
 };
 
 // Estilos de la pantalla (REG-05 y REG-01). Se inyectan desde aquí y no desde un <style> del HTML porque Vue ignora

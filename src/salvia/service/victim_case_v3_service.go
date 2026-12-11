@@ -402,9 +402,12 @@ var tamizajeInicialesFinalizarV3 = []string{ //nolint:gochecknoglobals
 // históricos. Deliberadamente sigue excluyendo: GS_3 (descripción opcional de
 // las acciones previstas), GS_6/7/9-12 (solo si GS_5="Sí", y varían según
 // equipo elegido), GS_13 (solo si GS_5="Sí"), GS_15 (acuerdo con la activación,
-// condicional), GS_19 (solo si GS_18="Sí").
+// condicional), GS_18/GS_19 (AJU-9, acuerdo reunión 4-dic: la pregunta
+// "¿Activar alerta inminente?" se quitó del formulario -- es redundante con
+// el botón rojo global de alerta inminente, que es un flujo aparte
+// (imminent_alert) y no escribe estas respuestas).
 var gsObligatoriasFinalizarV3 = []string{ //nolint:gochecknoglobals
-	"GS_1", "GS_4", "GS_5", "GS_14", "GS_16", "GS_17", "GS_18",
+	"GS_1", "GS_4", "GS_5", "GS_14", "GS_16", "GS_17",
 }
 
 // caObligatoriasFinalizarV3 -- CA_1..CA_4 (máx. 2º contacto). C1 (2026-10-15):
