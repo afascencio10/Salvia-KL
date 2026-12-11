@@ -1343,6 +1343,11 @@ func UpdateGeneralUserByICode(dataInput string, id string, s utils.CommonSession
 		}
 	}
 
+	// Datos que la sesión congeló al login. Si cambian, hay que cerrarla.
+	prevTeam := usrToUpdate.GeneralUserTeam
+	prevDepartment := usrToUpdate.GeneralUserAssignedDepartment
+	prevBranchID := usrToUpdate.GeneralUserEntityBranchId
+
 	// Actualización de los campos del usuario
 	usrToUpdate.GeneralUserLanguage = userRequest.User.GeneralUserLanguage
 	usrToUpdate.GeneralUserTeam = userRequest.User.GeneralUserTeam
@@ -1505,6 +1510,12 @@ func UpdateGeneralUserByICode(dataInput string, id string, s utils.CommonSession
 
 	if _, err = db.CommitTransaction(connData, &dbClientConfig, &dbServerConfig); err != nil {
 		return http.StatusInternalServerError, err.Error()
+	}
+
+	// El rol, el equipo, el departamento y la sede viven en la sesión hasta el próximo login.
+	// Nombre, correo y teléfono no cierran la sesión.
+	if sessionAccessChanged(len(rolesToDelete), len(roles), prevTeam, usrToUpdate.GeneralUserTeam, prevDepartment, usrToUpdate.GeneralUserAssignedDepartment, prevBranchID, usrToUpdate.GeneralUserEntityBranchId) {
+		utils.RemoveCommonSessionsByUserICode(usrToUpdate.GeneralUserICode)
 	}
 
 	return http.StatusOK, utils.CommMsgGetJSONSuccess(userRequest.User)
@@ -1837,6 +1848,40 @@ func getPhoneIn(phoneToFind security_daos.PhoneNumberDTO, phones []security_daos
 		}
 	}
 	return -1
+}
+
+// sessionAccessChanged es true cuando el guardado modifica datos que la sesión
+// congeló al iniciar sesión: roles, equipo, departamento asignado o sede.
+// rolesRemoved y rolesAdded son lo que deja cleanRoles (los que salen y los que entran).
+func sessionAccessChanged(rolesRemoved, rolesAdded int, prevTeam, nextTeam, prevDepartment, nextDepartment string, prevBranchID, nextBranchID int64) bool {
+	if rolesRemoved > 0 || rolesAdded > 0 {
+		return true
+	}
+	return prevTeam != nextTeam || prevDepartment != nextDepartment || prevBranchID != nextBranchID
+}
+
+// roleCodeSetChanged compara los roles actuales con los códigos enviados.
+// Una lista nueva vacía significa que la petición no pidió cambiar roles.
+func roleCodeSetChanged(current []security_daos.RoleDTO, next []string) bool {
+	if len(next) == 0 {
+		return false
+	}
+	if len(current) != len(next) {
+		return true
+	}
+	counts := make(map[string]int, len(current))
+	for _, role := range current {
+		counts[role.RoleCode]++
+	}
+	for _, code := range next {
+		counts[code]--
+	}
+	for _, n := range counts {
+		if n != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // cleanRoles compara dos listas de roles y retorna dos slices: uno con los roles a eliminar y otro con los nuevos.
