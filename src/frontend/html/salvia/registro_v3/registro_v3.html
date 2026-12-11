@@ -88,7 +88,9 @@
       </div>
     </div>
     <div v-if="triadaCompleta" class="alert alert-success">La información mínima de contacto, víctima y hecho está completa — el Caso pasó a <b>Iniciado</b>.</div>
-    <button class="btn btn-sm btn-outline-dark float-end" :disabled="guardando" @click="guardarYSalir">Finalizar llamada (guardar y salir)</button>
+    <!-- AJU-7 (acuerdo reunión 4-dic): el texto anterior ("Finalizar llamada...") confundía -- este botón
+         no cuelga ninguna llamada, solo guarda el borrador y sale. -->
+    <button class="btn btn-sm btn-outline-dark float-end" :disabled="guardando" @click="guardarYSalir">Guardar borrador y salir</button>
 
     <ul class="nav nav-pills flex-column v3-menu" aria-label="Módulos del formulario">
       <li class="nav-item" v-for="m in modulos" :key="m.id">
@@ -98,12 +100,13 @@
       </li>
     </ul>
     <div v-if="mensajeModuloBloqueado" class="alert alert-warning py-2">${mensajeModuloBloqueado}</div>
-    <div class="d-flex align-items-center gap-2 mb-2 v3-nav">
+    <!-- AJU-7: Anterior/Siguiente se separan a los extremos para que no se pulsen sin querer. -->
+    <div class="d-flex align-items-center justify-content-between mb-2 v3-nav">
       <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="!moduloAnterior(moduloActivo)" @click="irAAnterior">← Anterior</button>
       <span class="small text-muted">Módulo ${posicionModulo()} de ${modulos.length}</span>
       <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="!moduloSiguiente(moduloActivo)" @click="irASiguiente">Siguiente →</button>
-      <span v-if="mensajeAvance" class="small text-success ms-2">${mensajeAvance}</span>
     </div>
+    <div v-if="mensajeAvance" class="small text-success mb-2">${mensajeAvance}</div>
 
     <div v-if="errorGuardado" id="registro-v3-error-guardado" class="alert alert-danger py-2" role="alert">${errorGuardado}</div>
     <!-- Módulos genéricos: CI / DP / CA / HV / AG -->
