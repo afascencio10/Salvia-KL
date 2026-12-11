@@ -220,7 +220,11 @@
       </table>
 
       <div v-show="tzRevelarResto">
-        <p class="text-muted">Rama detectada automáticamente según AG — Características del agresor: <b>${tzWasPartner() ? 'Pareja/expareja' : 'No pareja'}</b>.</p>
+        <!-- AJU-6 (acuerdo reunión 4-dic): "rama detectada" no decía qué tamizaje se aplicó -- son 4
+             combinaciones (Feminicidio/Homicidio abyecto, según DP -- identidad de género/orientación
+             sexual -- x Pareja/No pareja, según AG_3), no solo pareja/no pareja. -->
+        <p class="text-muted">Tamizaje aplicado (detectado automáticamente): <b>${tzEsOsigd() ? 'Homicidio abyecto' : 'Feminicidio'}</b> · <b>${tzWasPartner() ? 'Pareja/expareja' : 'No pareja'}</b> (según DP — identidad de género/orientación sexual, y AG — Características del agresor).</p>
+        <div v-if="tzEsOsigd()" class="alert alert-info py-2 small mb-2">Por la identidad de género u orientación sexual registrada (DP), este Caso corresponde al perfil de <b>Salvia Dignidad</b> (OSIGD) — considere esa remisión en el Plan de acción Salvia (GS § f).</div>
 
         <table class="table table-sm table-bordered align-middle">
           <caption class="visually-hidden">Resto del Tamizaje de riesgo</caption>

@@ -1147,6 +1147,10 @@ var RegistroV3App = Vue.createApp({
       return this.answers['TZP_24'] === 'true' || this.answers['TZNP_24'] === 'true';
     },
     tzWasPartner: function () { return this.calcularWasPartner(); },
+    // AJU-6 (acuerdo reunión 4-dic): la rama de Tamizaje en realidad combina DOS variables
+    // (esOsigd x wasPartner) -- antes la etiqueta solo mostraba wasPartner ("Pareja/No pareja") y
+    // escondía cuál de los 4 tamizajes (Feminicidio/Homicidio abyecto x Pareja/No pareja) se aplicó.
+    tzEsOsigd: function () { return this.calcularEsOsigd(); },
     tzListaPareja: function () { return TAMIZAJE_PAREJA_V3; },
     tzListaNoPareja: function () { return TAMIZAJE_NO_PAREJA_V3; },
 
