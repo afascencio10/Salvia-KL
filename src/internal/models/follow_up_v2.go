@@ -12,18 +12,12 @@ const (
 	FollowUpStatusRealizado    = "REALIZADO"
 	FollowUpStatusVencido      = "VENCIDO"
 	// FollowUpStatusNoCompletado: el formulario se inició (form_submission_id) pero no
-	// se terminó dentro de la gracia (FollowUpGraciaEnProcesoDias tras el día programado).
-	// Igual que VENCIDO: no se continúa y no cuenta en la numeración.
+	// se terminó antes de las 12:00 m. (Colombia) del siguiente día hábil tras el día
+	// programado (FormDeadline). Igual que VENCIDO: no se continúa y no cuenta en la numeración.
 	FollowUpStatusNoCompletado = "NO_COMPLETADO"
 	FollowUpStatusReprogramado = "REPROGRAMADO"
 	FollowUpStatusCerrado      = "CERRADO"
 )
-
-// FollowUpGraciaEnProcesoDias: 48 h de gracia para terminar un seguimiento ya
-// iniciado. Programado el día D, se puede terminar hasta el final de D+2 (hora
-// Colombia); desde D+3 queda NO_COMPLETADO. Debe coincidir con GRACIA_EN_PROCESO_DIAS
-// de get_case_detail_sv.html.
-const FollowUpGraciaEnProcesoDias = 2
 
 // FollowUpV2 representa la tabla salvia.follow_up_v2 (Fase 2).
 type FollowUpV2 struct {
@@ -75,6 +69,10 @@ type FollowUpV2 struct {
 	// y nunca el código crudo del agent_id. Mismo criterio que el responsable del caso.
 	AgentFullName    string            `gorm:"-" json:"agent_full_name,omitempty"`
 	FollowUpAttempts []FollowUpAttempt `gorm:"-" json:"follow_up_attempts,omitempty"`
+	// FormDeadline: instante límite para terminar un seguimiento con el formulario
+	// iniciado (12:00 m. de Colombia del siguiente día hábil tras el día programado).
+	// Lo calcula repository.FollowUpFormDeadline; el frontend lo usa tal cual.
+	FormDeadline *time.Time `gorm:"-" json:"form_deadline,omitempty"`
 }
 
 func (FollowUpV2) TableName() string { return "salvia.follow_up_v2" }

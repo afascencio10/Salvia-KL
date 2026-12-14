@@ -176,6 +176,30 @@
             </div>
             <div v-if="barrera.structuralInstitutional || barrera.structuralEconomic || barrera.structuralTerritorial || barrera.structuralDifferential" class="brd-divider"></div>
 
+            <!-- Gestión del Enlace Territorial: tareas "Gestionar barrera" completadas
+                 (data.gestionesEnlace del detalle de barrera), más reciente primero.
+                 Solo se muestra si hay alguna. -->
+            <div v-if="gestionesEnlace.length > 0" style="margin:0 16px 16px">
+                <span class="brd-detail-label" style="display:block;margin-bottom:8px">
+                    Gestión del enlace territorial <span style="color:#7c3aed">· ${ gestionesEnlace.length }</span>
+                </span>
+                <div v-for="g in gestionesEnlace" :key="'ge-' + g.id"
+                     style="padding:10px 12px;margin-bottom:8px;background:#faf5ff;border-left:4px solid #7c3aed;border-radius:6px;word-break:break-word">
+                    <p v-if="g.compromiso" style="margin:0;font-size:.85rem;color:#374151;white-space:pre-wrap">${ g.compromiso }</p>
+                    <p v-else style="margin:0;font-size:.85rem;color:#9ca3af;font-style:italic">Sin compromiso registrado</p>
+                    <div v-if="g.requiereSeguimiento" style="margin-top:6px;font-size:.78rem;color:#374151">
+                        <i class="fa fa-calendar-check" style="color:#7c3aed;margin-right:5px"></i><strong>Requiere seguimiento</strong><span v-if="g.fechaSeguimiento"> · ${ fechaGestionDMY(g.fechaSeguimiento) }</span>
+                    </div>
+                    <div v-if="g.sugerenciasRemision" style="margin-top:6px;font-size:.78rem;color:#374151">
+                        <i class="fa fa-share" style="color:#7c3aed;margin-right:5px"></i><strong>Sugerencia de remisión:</strong> ${ g.sugerenciasRemision }
+                    </div>
+                    <div style="margin-top:6px;font-size:.74rem;color:#6b7280;padding-top:6px;border-top:1px solid #ede9fe">
+                        ${ g.enlaceNombre || 'Enlace territorial' } · 📅 ${ fechaGestionDMY(g.fechaContacto || g.completedAt) || '—' }
+                    </div>
+                </div>
+            </div>
+            <div v-if="gestionesEnlace.length > 0" class="brd-divider"></div>
+
             <!-- Seguimientos a esta barrera -->
             <div class="brd-tasks-block">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
@@ -351,6 +375,8 @@
                 barrierDepartment: '',
                 barrierCity: '',
                 barrierTown: '',
+                // Gestiones completadas del Enlace Territorial ("Gestionar barrera")
+                gestionesEnlace: [],
                 mostrarRegistroCompleto: false,
             };
         },
@@ -395,6 +421,7 @@
                     this.barrierDepartment = data.barrierDepartment || '';
                     this.barrierCity = data.barrierCity || '';
                     this.barrierTown = data.barrierTown || '';
+                    this.gestionesEnlace = Array.isArray(data.gestionesEnlace) ? data.gestionesEnlace : [];
                 } catch (e) {
                     this.error = e.message;
                 } finally {
@@ -414,6 +441,25 @@
                 if (d.getFullYear() < 2000) return '';
                 var meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
                 return d.getDate() + ' ' + meses[d.getMonth()] + '. ' + d.getFullYear();
+            },
+
+            // fechaGestionDMY: "YYYY-MM-DD..." → "DD/MM/YYYY" sin reinterpretar la zona
+            // (fechaContacto/fechaSeguimiento son fechas del formulario). Si llega un
+            // timestamp (completedAt), se toma el día en hora Colombia.
+            fechaGestionDMY(f) {
+                if (!f) return '';
+                var s = String(f);
+                var ymd = s;
+                if (s.indexOf('T') !== -1) {
+                    var d = new Date(s);
+                    if (!isNaN(d.getTime())) {
+                        var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' })
+                            .formatToParts(d).reduce(function(a, x) { a[x.type] = x.value; return a; }, {});
+                        ymd = p.year + '-' + p.month + '-' + p.day;
+                    }
+                }
+                if (!/^\d{4}-\d{2}-\d{2}/.test(ymd)) return s;
+                return ymd.substring(8, 10) + '/' + ymd.substring(5, 7) + '/' + ymd.substring(0, 4);
             },
 
             formatFechaHora(iso) {

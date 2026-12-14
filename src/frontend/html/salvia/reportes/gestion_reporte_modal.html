@@ -65,9 +65,13 @@
                         existe información asociada antes de intentar el recontacto.
                     </p>
 
-                    <div v-if="canManage" class="grm-button-grid grm-button-grid--2">
+                    <div v-if="canManage" class="grm-button-grid grm-button-grid--3">
                         <button type="button" class="grm-btn grm-btn--outline" :disabled="saving" @click="cerrarPrevio('ni')">
                             No información mínima
+                        </button>
+                        <button type="button" class="grm-btn grm-btn--outline" :disabled="saving" @click="cerrarPrevio('rp')"
+                                title="Datos ficticios, números de prueba o registros para verificación técnica. No cuenta como reporte válido.">
+                            Cierre por reporte de prueba
                         </button>
                         <button type="button" class="grm-btn grm-btn--primary" :disabled="saving" @click="irAEsquema3x3">
                             Procede recontacto

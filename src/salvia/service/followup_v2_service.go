@@ -409,6 +409,7 @@ func (s *followUpV2Service) GetByCaseID(ctx context.Context, caseID string) ([]m
 	if len(items) == 0 {
 		return nil, ErrFollowUpCaseEmpty
 	}
+	repository.FillFollowUpFormDeadlines(items)
 	return items, nil
 }
 

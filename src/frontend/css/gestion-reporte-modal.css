@@ -141,6 +141,7 @@
 
 .grm-button-grid { display: grid; gap: 10px; margin-top: 14px; }
 .grm-button-grid--2 { grid-template-columns: 1fr 1fr; }
+.grm-button-grid--3 { grid-template-columns: 1fr 1fr 1fr; }
 
 .grm-btn {
     border: none;
@@ -268,6 +269,7 @@
 
 @media (max-width: 480px) {
     .grm-button-grid--2,
+    .grm-button-grid--3,
     .grm-action-buttons {
         grid-template-columns: 1fr;
     }

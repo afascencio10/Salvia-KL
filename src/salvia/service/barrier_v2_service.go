@@ -4,8 +4,11 @@ import (
 	"bitsflow/internal/models"
 	"bitsflow/internal/repository"
 	"context"
+	"encoding/json"
 	"errors"
+	"log"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -33,6 +36,22 @@ type BarrierDetailResponse struct {
 	BarrierTown       string `json:"barrierTown"`
 	// Quién identificó la barrera
 	CreatedByName string `json:"createdByName"`
+	// Gestiones del Enlace Territorial sobre esta barrera (tareas
+	// articulacion_territorial completadas), más reciente primero. Solo lectura.
+	GestionesEnlace []BarrierGestionEnlace `json:"gestionesEnlace"`
+}
+
+// BarrierGestionEnlace es una gestión completada por el Enlace Territorial
+// ("Gestionar barrera"): lo que guardó en form_data de la tarea.
+type BarrierGestionEnlace struct {
+	ID                  string     `json:"id"`
+	CompletedAt         *time.Time `json:"completedAt"`
+	EnlaceNombre        string     `json:"enlaceNombre"`
+	FechaContacto       string     `json:"fechaContacto"`
+	Compromiso          string     `json:"compromiso"`
+	RequiereSeguimiento bool       `json:"requiereSeguimiento"`
+	FechaSeguimiento    string     `json:"fechaSeguimiento"`
+	SugerenciasRemision string     `json:"sugerenciasRemision"`
 }
 
 type BarrierV2Service interface {
@@ -191,9 +210,68 @@ func (s *barrierV2Service) GetDetail(ctx context.Context, id string) (*BarrierDe
 			`, b.CreatedByID).Scan(&creatorName)
 			resp.CreatedByName = strings.TrimSpace(creatorName)
 		}
+
+		resp.GestionesEnlace = loadGestionesEnlace(ctx, db, b.ID)
 	}
 
 	return resp, nil
+}
+
+// loadGestionesEnlace trae las tareas articulacion_territorial Done de la barrera
+// (cada gestión del enlace es una tarea propia). El nombre del enlace se resuelve por
+// i_code o por general_user_id, porque assigned_user_id guarda uno u otro.
+func loadGestionesEnlace(ctx context.Context, db *gorm.DB, barrierID string) []BarrierGestionEnlace {
+	var rows []struct {
+		ID          string     `gorm:"column:id"`
+		CompletedAt *time.Time `gorm:"column:completed_at"`
+		FormData    string     `gorm:"column:form_data"`
+		Nombre      string     `gorm:"column:nombre"`
+	}
+	err := db.WithContext(ctx).Raw(`
+		SELECT ct.id::text AS id,
+		       ct.completed_at,
+		       COALESCE(ct.form_data::text, '') AS form_data,
+		       COALESCE((
+		         SELECT TRIM(gup.general_user_profile_names || ' ' || gup.general_user_profile_last_names)
+		         FROM security.general_user gu
+		         JOIN security.general_user_profile gup ON gup.general_user_profile_id = gu.general_user_general_user_profile
+		         WHERE gu.general_user_i_code = ct.assigned_user_id
+		            OR gu.general_user_id::text = ct.assigned_user_id
+		         LIMIT 1), '') AS nombre
+		FROM salvia.case_task ct
+		WHERE ct.barrier_id::text = ?
+		  AND ct.type = 'articulacion_territorial'
+		  AND ct.status = 'Done'
+		  AND ct.deleted_at IS NULL
+		ORDER BY ct.completed_at DESC NULLS LAST`, barrierID).Scan(&rows).Error
+	out := []BarrierGestionEnlace{}
+	if err != nil {
+		log.Printf("[BarrierDetail] gestiones del enlace barrera=%s: %v", barrierID, err)
+		return out
+	}
+	for _, r := range rows {
+		var fd struct {
+			FechaContacto       string `json:"fechaContacto"`
+			Compromiso          string `json:"compromiso"`
+			RequiereSeguimiento bool   `json:"requiereSeguimiento"`
+			FechaSeguimiento    string `json:"fechaSeguimiento"`
+			SugerenciasRemision string `json:"sugerenciasRemision"`
+		}
+		if r.FormData != "" {
+			_ = json.Unmarshal([]byte(r.FormData), &fd)
+		}
+		out = append(out, BarrierGestionEnlace{
+			ID:                  r.ID,
+			CompletedAt:         r.CompletedAt,
+			EnlaceNombre:        strings.TrimSpace(r.Nombre),
+			FechaContacto:       strings.TrimSpace(fd.FechaContacto),
+			Compromiso:          strings.TrimSpace(fd.Compromiso),
+			RequiereSeguimiento: fd.RequiereSeguimiento,
+			FechaSeguimiento:    strings.TrimSpace(fd.FechaSeguimiento),
+			SugerenciasRemision: strings.TrimSpace(fd.SugerenciasRemision),
+		})
+	}
+	return out
 }
 
 func (s *barrierV2Service) GetByID(ctx context.Context, id string) (*models.BarrierV2, error) {
