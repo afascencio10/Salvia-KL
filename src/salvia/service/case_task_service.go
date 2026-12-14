@@ -2844,6 +2844,15 @@ func (s *caseTaskService) CompleteWithFormData(ctx context.Context, id string, u
 		// de efectos (enlace, oficio, recomendaciones, timeline genérico) siguen
 		// siendo best-effort en la goroutine, y sideEffectsComiteCaso ya no vuelve
 		// a crear el mecanismo (evitamos duplicar el registro y su timeline).
+		// BUG-2: con o sin barrera, "Activar Enlace" exige un enlace destino. Si el
+		// departamento del caso no tiene enlace, el error lo nombra para que lo creen.
+		// Va antes del mecanismo para no dejar nada creado si falla.
+		if comiteDecisiones(fd)["activar_enlace"] {
+			if err := s.validarEnlaceComite(ctx, task.CaseID, fd); err != nil {
+				return nil, err
+			}
+		}
+
 		var comiteMecanismoID string
 		if comiteDecisiones(fd)["mecanismo_articulador"] {
 			mech, err := s.createMecanismoFromComite(ctx, task, fd, userId)
