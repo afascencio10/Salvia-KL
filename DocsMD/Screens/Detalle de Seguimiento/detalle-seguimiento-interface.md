@@ -27,6 +27,12 @@ follow-up-detail-app  (.ms-page-wrapper)
 ├── [v-if !canEdit]
 │   ReadonlyBanner  (.ms-readonly-banner)  🔒 "Este seguimiento no se puede editar" + noEditReason
 │
+├── [v-if showEditRuleModal]
+│   ModalReglaEdicion  (.ms-modal-overlay > .ms-modal-content)
+│       Título  "Edición del seguimiento"
+│       Texto   editRuleModalText
+│       BtnEntendido  → closeEditRuleModal()
+│
 ├── Breadcrumb  (.ms-breadcrumb)
 │   ├── BtnVolver  (.ms-breadcrumb-btn)  → goBack()
 │   └── Texto  "{ victimCase.name } / Seguimiento #{ followUp.id }"
@@ -34,7 +40,7 @@ follow-up-detail-app  (.ms-page-wrapper)
 └── TabsWrapper  (.ms-tabs-wrapper)
     │
     ├── TabsHeader  (.ms-tabs-header)
-    │   └── TabBtn × N  [v-for TABS]  (.ms-tab-button)  @click → activeTab = tab.id
+    │   └── TabBtn × N  [v-for TABS]  (.ms-tab-button)  @click → selectTab(tab.id)
     │       Estados: active | inactive
     │       Tabs disponibles: "Resumen" (fas fa-chart-bar) | "Formulario" (fas fa-clipboard-list)
     │
@@ -169,6 +175,17 @@ Subconjunto fijo de respuestas del formulario dinámico de seguimiento, leído d
 | 3b | Seguimiento REALIZADO y han pasado ≤ 5 días | `true` | — |
 | 4 | Cualquier otro estado | `true` | — |
 | 5 | **Override final** — `userRole === 'ps'` o `'ts'`: se evalúa después de las anteriores y pisa cualquier resultado, incluso si 1-4 dio `true` | `false` | "Tu rol solo tiene acceso de lectura a los seguimientos." |
+
+### Modal de la regla de edición
+
+`selectTab('formulario')` llama a `maybeShowEditRuleModal()` antes de cambiar de pestaña. El modal se abre una sola vez por visita (`editRuleModalShown`) y solo si el seguimiento está `REALIZADO`, tiene `completedAtDate` y el bloqueo no es por formulario migrado, caso cerrado o rol `ps`/`ts`. Esos tres casos siguen explicándose solo con el banner.
+
+| Situación | Texto |
+|---|---|
+| Aún dentro de los 5 días (`canEdit`) | Se puede corregir el formulario durante los 5 días siguientes a su realización, hasta `completed_at` + 5 días en hora local. Después queda en solo lectura. |
+| Plazo vencido (`noEditReason` = "Se completó hace más de 5 días.") | El plazo de 5 días ya pasó y el formulario está en solo lectura. |
+
+"Entendido" cierra el modal. Volver a Resumen y abrir Formulario otra vez no lo reabre. El plazo de 5 días no cambia.
 
 ---
 
