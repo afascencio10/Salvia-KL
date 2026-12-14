@@ -48,7 +48,8 @@ type CasesListFilters struct {
 	FilterEquipo                 string // filter_equipo (E-11)
 	FilterSeguimientosEjecutados string // filter_seguimientos_ejecutados (E-12)
 	FilterEstadoCaso             string // filter_estado_caso (E-13)
-	// GroupFormStatusesWithActive hace que el filtro Activo (ra) incluya bo, in y te.
+	// GroupFormStatusesWithActive hace que el filtro Activo (ra) incluya te.
+	// bo e in se filtran aparte. El vacío sigue contando como Activo.
 	// Lista de casos, Mis casos y el Excel de decisiones lo encienden.
 	// El reporte por agentes lo deja en false para conservar sus columnas.
 	GroupFormStatusesWithActive       bool
@@ -440,7 +441,8 @@ func buildCasesListWhere(filters CasesListFilters) (string, []interface{}) {
 
 	// E-13: estado del caso (código victim_case_status).
 	// Activo también incluye el estado vacío: se lee como ra, sin escribirlo.
-	// Con GroupFormStatusesWithActive, Activo suma bo, in y te (se muestran como Activo).
+	// Con GroupFormStatusesWithActive, Activo suma te (se muestra como Activo).
+	// bo e in quedan como igualdad exacta.
 	if estadoCode := casesListEstadoCasoFilterValue(filters); estadoCode != "" {
 		if isValidCaseStatusCode(estadoCode) {
 			if estadoCode == activeCaseStatusCode {
@@ -605,8 +607,9 @@ const caseStatusSelect = `CASE WHEN ` + emptyCaseStatusSQL + ` THEN '` + activeC
 const activeCaseStatusMatch = `vc.victim_case_status = ? OR ` + emptyCaseStatusSQL
 
 // activeCaseStatusWithFormMatch es Activo en Lista de casos y en el Excel:
-// ra, estado vacío, o un estado de formulario (bo, in, te) que la tabla muestra como Activo.
-const activeCaseStatusWithFormMatch = activeCaseStatusMatch + ` OR vc.victim_case_status IN ('bo', 'in', 'te')`
+// ra, estado vacío, o te (Terminado), que la tabla muestra como Activo.
+// bo e in no entran: se filtran y se muestran con su propio nombre.
+const activeCaseStatusWithFormMatch = activeCaseStatusMatch + ` OR vc.victim_case_status IN ('te')`
 
 // validCaseStatusCodes códigos victim_case_status permitidos en filtro E-13.
 var validCaseStatusCodes = map[string]bool{

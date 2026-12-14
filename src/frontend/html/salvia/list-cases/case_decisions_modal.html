@@ -58,6 +58,7 @@
                 <p v-if="result.errorCount">Filas no escritas: ${ result.errorCount }.</p>
             </div>
 
+            <p v-if="groupRegistrationErrors" class="cdm-warning">${ registrationErrorSummary }</p>
             <ul v-if="visibleErrors.length" class="cdm-errors">
                 <li v-for="item in visibleErrors" :key="item.row + '-' + item.message">
                     Fila ${ item.row }${ item.documento ? ' (documento ' + item.documento + ')' : '' }: ${ item.message }

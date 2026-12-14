@@ -440,7 +440,7 @@
                 if (!riskStatus) {
                     return '—';
                 }
-                return map[riskStatus.toLowerCase()] || 'Desconocido';
+                return map[riskStatus.toLowerCase()] || 'Sin calcular';
             },
 
             riskBadgeClass: function(riskStatus) {

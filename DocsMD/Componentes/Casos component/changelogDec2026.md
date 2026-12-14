@@ -1,5 +1,46 @@
 # Changelog — Lista de casos — diciembre 2026
 
+## 2026-12-14 — Nivel de riesgo sin calcular
+
+En la columna Nivel de riesgo, un caso sin nivel (el slug `desconocido`, típico de Borrador e Iniciado) muestra «Sin calcular» en lugar de «Desconocido». El valor guardado no cambia y el filtro sigue sin ofrecer esa opción.
+
+### Archivos modificados
+
+| Archivo | Cambio |
+|---|---|
+| `src/frontend/js/components/casos-component.js` | Etiqueta del badge de riesgo ausente |
+| `src/frontend/js/components/reasignar-casos-modal.js` | La misma etiqueta en la lista del modal |
+| `src/frontend/css/casos-component.css` | El badge no capitaliza «Sin calcular» |
+
+## 2026-12-14 — Errores de registro agrupados en Importar decisiones
+
+Si el archivo trae dos o más casos en fase de registro, el modal deja de listar cada fila con el mismo texto. Muestra «N casos aún se encuentran en fase de registro, por lo cual no se pueden actualizar desde este archivo.» Un solo caso sigue viéndose con su fila y su documento. «Con error» y «Filas no escritas» siguen contando cada fila. Los demás errores se listan de a uno, hasta 30. «Y N errores más» no cuenta los de registro ya agrupados.
+
+### Archivos modificados
+
+| Archivo | Cambio |
+|---|---|
+| `src/frontend/js/components/case-decisions-modal.js` | Separa los errores de fase de registro cuando hay dos o más |
+| `src/frontend/html/salvia/list-cases/case_decisions_modal.html` | Frase agrupada encima de la lista de errores |
+
+## 2026-12-14 — Borrador e Iniciado se ven aparte de Activo
+
+En la tabla de Lista de casos y de Mis casos, `bo` muestra Borrador e `in` muestra Iniciado, cada uno con su badge. `te` sigue como Activo, con el badge de `ra`. El código guardado no cambia.
+
+El filtro Estado del caso ofrece Borrador, Iniciado, Activo y Cerrado. Activo trae `ra`, el estado vacío y `te`. Borrador e Iniciado son igualdad exacta. Con novedad, Vencido, Por aprobar, Recontacto, Completado e Inválido salen del desplegable. Si una fila vieja trae uno de esos códigos, la columna conserva la etiqueta.
+
+En el Excel de Descargar casos, la columna Estado usa las mismas etiquetas. La lista para editarla queda en Activo y Cerrado. Un caso guardado en `bo`, `in` o `te` sigue sin poder modificarse desde el archivo, y esos tres códigos siguen sin poder asignarse como destino. Un caso `te` se descarga como Activo y, al reimportarlo, se rechaza porque el código guardado sigue siendo `te`.
+
+### Archivos modificados
+
+| Archivo | Cambio |
+|---|---|
+| `src/frontend/js/components/casos-component.js` | Etiquetas y badge de `bo`, `in` y `te` |
+| `src/frontend/html/salvia/list-cases/list_cases.html` | Opciones del filtro Estado del caso |
+| `src/frontend/html/salvia/my_cases/get_my_cases.html` | Mismas opciones en Mis casos |
+| `src/internal/repository/cases_list_repository.go` | Activo agrupado incluye `te` y excluye `bo` e `in` |
+| `src/salvia/service/case_decisions_excel.go` | Etiquetas de exportación y lista editable Activo y Cerrado |
+
 ## 2026-12-06 — Descarga, modal de importación y errores de la fila
 
 «Descargar casos» muestra el aviso de página «Cargando / Estamos procesando tu requerimiento» y el botón pasa a «Descargando casos» mientras el Excel se genera. Queda deshabilitado hasta que termina.

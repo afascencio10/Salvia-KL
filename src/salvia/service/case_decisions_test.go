@@ -173,8 +173,9 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 	if got.Row != 2 || got.CaseID != "caso-1" || got.Status != "Activo" || got.AgentEmail != "ana@salvia.co" {
 		t.Fatalf("fila leída: %+v", got)
 	}
-	for _, code := range []string{"bo", "in", "te", ""} {
-		if label := DecisionStatusLabel(code); label != "Activo" {
+	labels := map[string]string{"bo": "Borrador", "in": "Iniciado", "te": "Activo", "": "Activo"}
+	for code, want := range labels {
+		if label := DecisionStatusLabel(code); label != want {
 			t.Fatalf("etiqueta de %q = %q", code, label)
 		}
 	}
@@ -220,7 +221,7 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 		t.Fatalf("catálogo = %q", catalog)
 	}
 	formStatus, _ := opened.GetCellValue(decisionSheetCases, "M4")
-	if formStatus != "Activo" || rows[2].CaseID != "caso-3" || rows[2].Status != "Activo" {
+	if formStatus != "Borrador" || rows[2].CaseID != "caso-3" || rows[2].Status != "Borrador" {
 		t.Fatalf("borrador exportado = celda %q fila %+v", formStatus, rows[2])
 	}
 

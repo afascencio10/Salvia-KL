@@ -4,8 +4,8 @@
 
 | Código | Etiqueta en lista | Qué lo escribe |
 |---|---|---|
-| `bo` | Activo | Crear el caso en Registro V2 o Registro V3 |
-| `in` | Activo | Registro V3, al completar la tríada |
+| `bo` | Borrador | Crear el caso en Registro V2 o Registro V3 |
+| `in` | Iniciado | Registro V3, al completar la tríada |
 | `te` | Activo | Registro V3, al finalizar el formulario |
 | `ra` | Activo | Alta clásica (cualquier rol distinto de enlace territorial), aprobar un caso, activar Registro V2, reabrir un cerrado, o el Excel |
 | *(vacío)* | Activo | No es una transición. La lista y el detalle lo leen como Activo y no lo reescriben |
@@ -17,7 +17,7 @@
 | `fc` | Recontacto | Solo el Excel de decisiones. En el catálogo el texto es «primer contacto» |
 | `iv` | Inválido | Solo el Excel de decisiones |
 
-`bo`, `in` y `te` siguen guardados así porque Registro V3 y el borrador en JSON dependen de ellos. En Lista de casos, Mis casos y la columna Estado del Excel se ven como Activo.
+`bo`, `in` y `te` siguen guardados así porque Registro V3 y el borrador en JSON dependen de ellos. En Lista de casos y Mis casos, `bo` se ve como Borrador e `in` como Iniciado. `te` se ve como Activo, igual que `ra` y el estado vacío. La columna Estado del Excel usa las mismas etiquetas. La lista para editar esa columna solo ofrece Activo y Cerrado.
 
 ## Diagrama
 
@@ -41,7 +41,7 @@ stateDiagram-v2
     cd --> ra: Supervisor reabre el caso
 ```
 
-El Excel de decisiones no está en las flechas. Si el caso guardado no es `bo`, `in` ni `te`, la importación puede dejar `ra`, `is`, `cd`, `ex`, `r`, `fc`, `c` o `iv`. No ejecuta el cierre formal ni mueve seguimientos. Si el caso sí es `bo`, `in` o `te`, la fila entera se rechaza y el código no cambia. El modal dice: «Este caso aún se encuentra en fase de registro, por lo cual no se puede actualizar desde este archivo.»
+El Excel de decisiones no está en las flechas. Si el caso guardado no es `bo`, `in` ni `te`, la importación puede dejar `ra`, `is`, `cd`, `ex`, `r`, `fc`, `c` o `iv`. No ejecuta el cierre formal ni mueve seguimientos. Si el caso sí es `bo`, `in` o `te`, la fila entera se rechaza y el código no cambia. Con un solo caso, el modal dice la fila y «Este caso aún se encuentra en fase de registro, por lo cual no se puede actualizar desde este archivo.» Con dos o más, esa lista se sustituye por «N casos aún se encuentran en fase de registro, por lo cual no se pueden actualizar desde este archivo.»
 
 ## Dónde se escribe cada paso
 
@@ -59,6 +59,6 @@ El Excel de decisiones no está en las flechas. Si el caso guardado no es `bo`, 
 
 ## Qué no modifica el estado
 
-La tabla de Lista de casos y Mis casos traduce `bo`, `in`, `te` y el valor vacío a la etiqueta Activo. El filtro Activo agrupa esos códigos con `ra`. El Reporte por agentes no los agrupa: sigue contando `bo`, `in` y `te` en columnas propias.
+La tabla de Lista de casos y Mis casos traduce `te` y el valor vacío a la etiqueta Activo. `bo` e `in` se muestran con su nombre. El filtro del caso ofrece Borrador, Iniciado, Activo y Cerrado. Activo agrupa `ra`, el vacío y `te`. Borrador e Iniciado son igualdad exacta. El Reporte por agentes no los agrupa: sigue contando `bo`, `in` y `te` en columnas propias.
 
 El detalle del caso y Registro V3 muestran Borrador, Iniciado y Terminado con su nombre. Ahí el código sí se usa para decidir si las entidades y las barreras siguen en el JSON del borrador.

@@ -1,4 +1,5 @@
 (function() {
+    var registrationErrorMessage = 'Este caso aún se encuentra en fase de registro, por lo cual no se puede actualizar desde este archivo.';
     var vueApp = (typeof app !== 'undefined') ? app : (typeof home !== 'undefined' ? home : null);
     if (!vueApp) {
         console.error('[case-decisions-modal] No se encontró app/home.');
@@ -29,8 +30,28 @@
                 }
                 return [];
             },
+            registrationErrors: function() {
+                return this.errorSource.filter(function(item) {
+                    return item && item.message === registrationErrorMessage;
+                });
+            },
+            groupRegistrationErrors: function() {
+                return this.registrationErrors.length >= 2;
+            },
+            registrationErrorSummary: function() {
+                var n = this.registrationErrors.length;
+                return n + ' casos aún se encuentran en fase de registro, por lo cual no se pueden actualizar desde este archivo.';
+            },
+            listedErrors: function() {
+                if (!this.groupRegistrationErrors) {
+                    return this.errorSource;
+                }
+                return this.errorSource.filter(function(item) {
+                    return !item || item.message !== registrationErrorMessage;
+                });
+            },
             visibleErrors: function() {
-                return this.errorSource.slice(0, 30);
+                return this.listedErrors.slice(0, 30);
             },
             hiddenErrorCount: function() {
                 var total = 0;
@@ -39,7 +60,8 @@
                 } else if (this.preview && this.preview.errorCount) {
                     total = this.preview.errorCount;
                 }
-                return Math.max(0, total - this.visibleErrors.length);
+                var grouped = this.groupRegistrationErrors ? this.registrationErrors.length : 0;
+                return Math.max(0, total - grouped - this.visibleErrors.length);
             },
         },
         methods: {
