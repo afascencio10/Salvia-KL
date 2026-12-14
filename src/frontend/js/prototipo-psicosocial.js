@@ -17,28 +17,15 @@ var PSICO_MOTIVOS = [
     ['objetivos', 'Cumplimiento de objetivos'],
     ['plan', 'Cumplimiento de plan de trabajo psicosocial'],
 ];
-var PSICO_IDENTIDAD = [
-    ['mujer_trans', 'Mujer transgénero'],
-    ['hombre_trans', 'Hombre transgénero'],
-    ['nb_aman', 'No binaria - asignado masculino al nacer (AMAN)'],
-    ['nb_afan', 'No binaria - asignado femenino al nacer (AFAN)'],
-    ['otro', 'Otro'],
-];
-var PSICO_ORIENTACION = [
-    ['gay', 'Gay'],
-    ['lesbiana', 'Lesbiana'],
-    ['bisexual', 'Bisexual'],
-    ['pansexual', 'Pansexual'],
-    ['heterosexual', 'Heterosexual'],
-    ['no_sabe', 'No sabe / No informa'],
-];
+var PSICO_VISIBLE = 'En Detalle del caso → Atenciones Salvia → Psicosocial se verán por ahora solo las observaciones y los nuevos hechos.';
 
 var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
     data: function () {
         return {
             ctx: { momento: 'primer', hasEntidades: true },
             a: {
-                poblacion: '',
+                // Sale del registro del caso; el prototipo lo simula con el selector de arriba.
+                poblacion: 'mujeres',
                 pc: {}, pa: {}, sg: {}, cn: {}, rem: {}, idn: {},
                 // Claves que reusan los bloques de entidades y barreras de V.4.
                 ident: { conocimiento: '', entidades: [] },
@@ -99,7 +86,10 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
             if (m === 'primera') {
                 if (this.esOsignh()) s.push(this.sectionIdentidad());
                 s.push(this.sectionPrimeraAtencion());
-                if (this.a.pa.consentimiento !== 'no' && this.a.pa.concluye === 'si') s.push(this.sectionCierre());
+                if (this.a.pa.consentimiento !== 'no') {
+                    s.push(this.sectionIdent()); // entidades, activación de ruta y barreras
+                    if (this.a.pa.concluye === 'si') s.push(this.sectionCierre());
+                }
             }
             if (m === 'seguimiento') {
                 s.push(this.sectionSeguimiento());
@@ -121,21 +111,14 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
                 options: opts([['agenda', 'Fecha diferente (la agenda)'], ['inmediata', 'De inmediato']]),
             }));
             if (this.a.pc.programar === 'agenda') {
-                b.push(this.field('pc.fecha', 'date', 'Fecha de la atención', { required: true }));
-                b.push(this.field('pc.hora', 'input', 'Hora de la atención (HH:MM)', { required: true }));
+                b.push(this.field('pc.fecha', 'date', 'Fecha de la atención', { required: true, rule: 'future' }));
+                b.push(this.field('pc.hora', 'time', 'Hora de la atención', { required: true, pairDate: 'pc.fecha' }));
             }
             if (this.a.pc.programar === 'inmediata') {
                 b.push(this.info('pc-inm', 'Con atención inmediata, al guardar se abre sola la Primera atención.'));
             }
-            b.push(this.field('poblacion', 'single', 'La atención psicosocial estará dirigida a', {
-                required: true,
-                options: opts([
-                    ['mujeres', 'A — Mujeres en todas sus diversidades (Formulario A)'],
-                    ['osignh', 'B — Personas OSIGNH (Formulario B)'],
-                ]),
-                hint: 'Última pregunta: de aquí en adelante define qué formulario se usa en TODA la atención psicosocial.',
-            }));
-            return { id: 'primer', title: 'Primer contacto', desc: 'Voluntariedad, ajustes, programación y formulario que se usará', blocks: b };
+            b.push(this.info('pc-form', 'El formulario (A — Mujeres o B — Personas OSIGNH) se abre solo, según los datos del registro del caso.'));
+            return { id: 'primer', title: 'Primer contacto', desc: 'Voluntariedad, ajustes y programación', blocks: b };
         },
 
         // Solo formulario B (Excel OSIGNH, sin tipo ni número de documento).
@@ -146,15 +129,6 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
             b.push(this.field('idn.juridico', 'input', '¿Cuáles son los nombres y apellidos que aparecen en su documento de identidad?', { required: true }));
             b.push(this.field('idn.pronombre', 'single', '¿Con qué pronombre(es) prefieres que me refiera a ti?', {
                 required: true, options: opts([['ella', 'Ella'], ['el', 'El'], ['elle', 'Elle']]),
-            }));
-            b.push(this.field('idn.identidad', 'single', 'Identidad de género', { required: true, options: opts(PSICO_IDENTIDAD) }));
-            if (this.a.idn.identidad === 'otro') b.push(this.field('idn.cual', 'input', '¿Cuál?', { required: true }));
-            b.push(this.field('idn.sexo', 'single', 'Sexo asignado al nacer', {
-                required: true, options: opts([['hombre', 'Hombre'], ['mujer', 'Mujer'], ['intersexual', 'Intersexual']]),
-            }));
-            b.push(this.field('idn.orientacion', 'single', 'Orientación sexual', {
-                required: true, options: opts(PSICO_ORIENTACION),
-                hint: 'El Excel no trae «Heterosexual»; el formulario actual sí. Por confirmar con el equipo.',
             }));
             return { id: 'identidad', title: 'Identidad (formulario B)', desc: 'Solo para personas OSIGNH', blocks: b };
         },
@@ -183,12 +157,20 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
             b.push(this.field('pa.compromisos', 'text', 'Compromisos', { required: true }));
             b.push(this.field('pa.agendar', 'bool', 'Agendar nueva sesión', { required: true }));
             if (this.a.pa.agendar === 'si') {
-                b.push(this.field('pa.fecha', 'date', 'Fecha de la próxima atención', { required: true }));
-                b.push(this.field('pa.hora', 'input', 'Hora de la próxima atención (HH:MM)', { required: true }));
+                b.push(this.field('pa.fecha', 'date', 'Fecha de la próxima atención', { required: true, rule: 'future' }));
+                b.push(this.field('pa.hora', 'time', 'Hora de la próxima atención', { required: true, pairDate: 'pa.fecha' }));
             }
             b.push(this.field('pa.observaciones', 'text', 'Observaciones', { required: true }));
-            b.push(this.info('pa-det', 'El plan de trabajo y las observaciones se verán en Detalle del caso → Atenciones Salvia → Psicosocial.'));
-            b.push(this.heading('pa-rem', 'Remisiones SALVIA'));
+            b.push(this.info('pa-det', PSICO_VISIBLE));
+            b = b.concat(this.bloquesRemision());
+            b.push(this.field('pa.concluye', 'bool', '¿Se concluye la atención psicosocial?', {
+                required: true, hint: 'Sí: se abre la sección Conclusión.',
+            }));
+            return { id: 'primera', title: 'Primera atención', desc: 'Consentimiento, contenido, compromisos y remisiones', blocks: b };
+        },
+
+        bloquesRemision: function () {
+            var b = [this.heading('rem-titulo', 'Remisiones SALVIA')];
             b.push(this.field('rem.necesita', 'bool', 'Durante la atención se han generado necesidades que requieran remisión a los equipos SALVIA', { required: true }));
             if (this.a.rem.necesita === 'si') {
                 var equipos = EQUIPOS.filter(function (e) { return e[0] !== 'psico' && e[0] !== 'osignh'; });
@@ -199,10 +181,7 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
                 }
                 b.push(this.field('rem.elementos', 'text', 'Describa los elementos que evidencia para realizar la remisión', { required: true }));
             }
-            b.push(this.field('pa.concluye', 'bool', '¿Se concluye la atención psicosocial?', {
-                required: true, hint: 'Sí: se abre la sección Conclusión.',
-            }));
-            return { id: 'primera', title: 'Primera atención', desc: 'Consentimiento, contenido, compromisos y remisiones', blocks: b };
+            return b;
         },
 
         sectionSeguimiento: function () {
@@ -216,16 +195,23 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
                     b.push(this.field('sg.riesgoTexto', 'text', 'Describa las acciones realizadas ante la situación de riesgo inminente', { required: true }));
                 }
             }
+            b.push(this.field('sg.hechos', 'bool', '¿Se presentaron nuevos hechos de violencia desde la última atención?', { required: true }));
+            if (this.a.sg.hechos === 'si') {
+                b.push(this.field('sg.hechosTexto', 'text', 'Registre los nuevos hechos: tiempo, modo, lugar y relación de la víctima con la persona agresora', { required: true }));
+                b.push(this.field('sg.hechosFecha', 'date', 'Fecha en la que se presentaron los hechos', { required: true, rule: 'past' }));
+            }
             b.push(this.field('sg.contenido', 'text', 'Contenido de la atención', { required: true }));
             b.push(this.field('sg.compromisos', 'text', 'Compromisos', { required: true }));
-            b.push(this.field('sg.fecha', 'date', 'Fecha de la próxima atención', { required: true }));
+            b.push(this.field('sg.fecha', 'date', 'Fecha de la próxima atención', { required: true, rule: 'future' }));
             b.push(this.field('sg.observaciones', 'text', 'Observaciones'));
+            b.push(this.info('sg-det', PSICO_VISIBLE));
             b.push(this.field('sg.nuevaEntidad', 'bool', '¿La persona ha accedido a una nueva entidad después del último contacto con Salvia?', {
                 required: true, hint: 'Sí: se abre Identificación de entidades como obligatoria.',
             }));
             b.push(this.field('sg.nuevaBarrera', 'bool', '¿En el seguimiento psicosocial identificó una nueva barrera?', {
                 required: true, hint: 'Sí: se abre Identificación de barreras como obligatoria.',
             }));
+            b = b.concat(this.bloquesRemision());
             b.push(this.field('sg.concluye', 'bool', '¿Se concluye la atención psicosocial?', { required: true, hint: 'Sí: se abre la sección Conclusión.' }));
             return { id: 'seguimiento', title: 'Seguimiento psicosocial', desc: 'Seguimiento 1, 2, 3, 4…', blocks: b };
         },
@@ -264,7 +250,7 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
             b.push(this.field('cn.temas', 'text', 'Temas trabajados durante la atención', { required: true }));
             b.push(this.field('cn.motivo', 'single', 'Conclusión de la atención', { required: true, options: opts(PSICO_MOTIVOS) }));
             b.push(this.field('cn.observaciones', 'text', 'Observaciones', { required: true }));
-            b.push(this.info('cn-det', 'Los temas trabajados, el criterio de cierre y las observaciones se verán en Detalle del caso → Atenciones Salvia → Psicosocial.'));
+            b.push(this.info('cn-det', PSICO_VISIBLE));
             return { id: 'cierre', title: 'Conclusión de la atención psicosocial', desc: 'Contenido, temas y criterio de cierre', blocks: b };
         },
 
@@ -287,8 +273,7 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
             '<label>Momento de la atención <select v-model="ctx.momento">' +
             PSICO_MOMENTOS.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') +
             '</select></label>' +
-            '<label>Formulario <select v-model="a.poblacion">' +
-            '<option value="">Sin definir</option>' +
+            '<label>Formulario según el registro del caso <select v-model="a.poblacion">' +
             '<option value="mujeres">A — Mujeres en todas sus diversidades</option>' +
             '<option value="osignh">B — Personas OSIGNH</option></select></label>' +
             '<label v-if="ctx.momento===\'seguimiento\'"><input type="checkbox" v-model="ctx.hasEntidades"> El caso ya tiene entidades y/o barreras</label>'

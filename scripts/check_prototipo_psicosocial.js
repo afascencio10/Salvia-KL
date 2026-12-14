@@ -52,8 +52,9 @@ ok('plantilla con selector de momento y formulario', App.template.includes('v-mo
 
 // Primer contacto
 let c = nuevo();
+ok('primer contacto: el formulario no se elige a mano', !tiene(c, 'primer', 'poblacion'), '');
 ok('primer contacto: una sola sección', ids(c) === 'primer', ids(c));
-ok('primer contacto: vacío falta lo obligatorio', c.missingOf(c.sections[0]).length >= 4, c.missingOf(c.sections[0]).length);
+ok('primer contacto: vacío falta lo obligatorio', c.missingOf(c.sections[0]).length >= 3, c.missingOf(c.sections[0]).length);
 set(c, 'pc.ajustes', 'si');
 ok('ajustes Sí pide ¿Cuál?', tiene(c, 'primer', 'pc.ajustesTexto'), '');
 set(c, 'pc.programar', 'agenda');
@@ -81,13 +82,13 @@ ok('con agenda el primer contacto termina sin abrir la Primera atención', e.ctx
 
 // Primera atención
 c = nuevo(); c.ctx.momento = 'primera'; set(c, 'poblacion', 'mujeres');
-ok('primera A: sin sección de identidad', ids(c) === 'primera', ids(c));
+ok('primera A: sin identidad, con entidades', ids(c) === 'primera,idEntidades', ids(c));
 set(c, 'poblacion', 'osignh');
-ok('primera B: con identidad antes', ids(c) === 'identidad,primera', ids(c));
-set(c, 'idn.identidad', 'otro');
-ok('identidad Otro pide ¿Cuál?', tiene(c, 'identidad', 'idn.cual'), '');
+ok('primera B: con identidad antes', ids(c) === 'identidad,primera,idEntidades', ids(c));
+ok('identidad B: sin identidad de género, sexo al nacer ni orientación',
+    !['idn.identidad', 'idn.sexo', 'idn.orientacion'].some((p) => tiene(c, 'identidad', p)) && tiene(c, 'identidad', 'idn.pronombre'), '');
 set(c, 'pa.consentimiento', 'no');
-ok('sin consentimiento se oculta el resto', !tiene(c, 'primera', 'pa.contenido'), '');
+ok('sin consentimiento se oculta el resto', !tiene(c, 'primera', 'pa.contenido') && !ids(c).includes('idEntidades'), ids(c));
 set(c, 'pa.consentimiento', 'si');
 const bloques = c.sections.find((s) => s.id === 'primera').blocks;
 ok('el consentimiento muestra su texto completo antes de preguntar',
@@ -111,6 +112,12 @@ ok('sin plan de orientación', !tiene(c, 'primera', 'pa.planOrientacion'), '');
 set(c, 'pa.concluye', 'si');
 ok('concluye Sí abre la conclusión', ids(c).endsWith('cierre'), ids(c));
 
+// Primera atención: entidades con activación de ruta y barreras
+set(c, 'ident.conocimiento', 'si');
+set(c, 'ident.entidades.0.nuevaBarrera', 'si');
+ok('primera: entidad con activación de ruta', tiene(c, 'idEntidades', 'ident.entidades.0.acuerdo'), '');
+ok('primera: barrera de la entidad', tiene(c, 'idEntidades', 'ident.entidades.0.barrerasNuevas.0.sector'), '');
+
 // Seguimiento
 c = nuevo(); c.ctx.momento = 'seguimiento';
 ok('seguimiento con entidades previas: 2 secciones', ids(c) === 'seguimiento,segEntidades', ids(c));
@@ -120,6 +127,9 @@ set(c, 'sg.seguro', 'no');
 ok('lugar no seguro pregunta riesgo inminente', tiene(c, 'seguimiento', 'sg.riesgo'), '');
 set(c, 'sg.riesgo', 'si');
 ok('riesgo inminente Sí pide acciones', tiene(c, 'seguimiento', 'sg.riesgoTexto'), '');
+ok('seguimiento tiene remisiones', tiene(c, 'seguimiento', 'rem.necesita'), '');
+set(c, 'sg.hechos', 'si');
+ok('nuevos hechos Sí pide relato y fecha', tiene(c, 'seguimiento', 'sg.hechosTexto') && tiene(c, 'seguimiento', 'sg.hechosFecha'), '');
 set(c, 'sg.nuevaEntidad', 'si');
 ok('nueva entidad abre identificación', ids(c).includes('idEntidades'), ids(c));
 ok('identificación de entidades arranca con una entidad', c.a.ident.entidades.length === 1, c.a.ident.entidades.length);
