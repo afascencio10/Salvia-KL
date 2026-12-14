@@ -16,7 +16,9 @@ func TestClassifyDecisionRows(t *testing.T) {
 		"c-both":  {Status: "is", AgentID: "a1"},
 		"c-code":  {Status: "ra", AgentID: "a2"},
 		"c-alt":   {Status: "ra", AgentID: "a1"},
-		"c-bo":    {Status: "bo", AgentID: "a1"},
+		"c-bo":    {Status: "bo", AgentID: "a1", DocNumber: "1098765432"},
+		"c-in":    {Status: "in", AgentID: "a1", DocNumber: decisionPlaceholderDoc},
+		"c-te":    {Status: "te", AgentID: "a1", DocNumber: ""},
 		"c-dest":  {Status: "ra", AgentID: "a2"},
 		"c-dup":   {Status: "ra", AgentID: "a1"},
 		"c-bad":   {Status: "ra", AgentID: "a1"},
@@ -43,11 +45,13 @@ func TestClassifyDecisionRows(t *testing.T) {
 		{Row: 4, CaseID: "c-both", Status: "Cerrado", AgentEmail: "luis@salvia.co"},
 		{Row: 5, CaseID: "c-code", Status: "cd", AgentEmail: "luis@salvia.co"},
 		{Row: 6, CaseID: "c-alt", Status: "Activo", AgentEmail: "ana.alt@salvia.co"},
-		{Row: 7, CaseID: "c-bo", Status: "Activo", AgentEmail: "ana@salvia.co"},
+		{Row: 7, CaseID: "c-bo", Status: "Activo", AgentEmail: "ana@salvia.co", Document: "otro"},
+		{Row: 21, CaseID: "c-in", Status: "Activo", AgentEmail: "ana@salvia.co", Document: "1098765432"},
+		{Row: 22, CaseID: "c-te", Status: "Activo", AgentEmail: "ana@salvia.co", Document: "445566"},
 		{Row: 8, CaseID: "c-dest", Status: "Borrador", AgentEmail: "luis@salvia.co"},
 		{Row: 9, CaseID: "c-dup", Status: "Inválido", AgentEmail: "ana@salvia.co"},
 		{Row: 10, CaseID: "c-dup", Status: "Inválido", AgentEmail: "ana@salvia.co"},
-		{Row: 11, CaseID: "missing", Status: "Activo", AgentEmail: "ana@salvia.co"},
+		{Row: 11, CaseID: "missing", Status: "Activo", AgentEmail: "ana@salvia.co", Document: "998877"},
 		{Row: 12, CaseID: "c-bad", Status: "No existe", AgentEmail: "ana@salvia.co"},
 		{Row: 13, CaseID: "c-noag", Status: "Activo", AgentEmail: "Sin asignar"},
 		{Row: 14, CaseID: "c-off", Status: "Activo", AgentEmail: "off@salvia.co"},
@@ -70,14 +74,27 @@ func TestClassifyDecisionRows(t *testing.T) {
 	if plan.Valid != 4 {
 		t.Fatalf("válidas = %d, se esperaba 4", plan.Valid)
 	}
-	if plan.ErrorCount != 12 {
-		t.Fatalf("errores = %d, se esperaba 12 (%v)", plan.ErrorCount, messagesOf(plan.Errors))
+	if plan.ErrorCount != 14 {
+		t.Fatalf("errores = %d, se esperaba 14 (%v)", plan.ErrorCount, messagesOf(plan.Errors))
 	}
 	if !errorMentions(plan.Errors, "Para quitarlo escriba sin asignar.") {
 		t.Fatalf("la celda vacía no indica cómo quitar el agente: %v", messagesOf(plan.Errors))
 	}
-	if !errorMentions(plan.Errors, "se muestra como Activo") {
-		t.Fatalf("un caso bo/in/te no explica que se muestra como Activo: %v", messagesOf(plan.Errors))
+	draft, ok := errorByRow(plan.Errors, 7)
+	if !ok || draft.Document != "1098765432" || draft.Message != decisionRegistrationMessage {
+		t.Fatalf("borrador = %+v", draft)
+	}
+	started, ok := errorByRow(plan.Errors, 21)
+	if !ok || started.Document != "" || started.Message != decisionRegistrationMessage {
+		t.Fatalf("iniciado = %+v", started)
+	}
+	finished, ok := errorByRow(plan.Errors, 22)
+	if !ok || finished.Document != "" || finished.Message != decisionRegistrationMessage {
+		t.Fatalf("terminado = %+v", finished)
+	}
+	missing, ok := errorByRow(plan.Errors, 11)
+	if !ok || missing.Document != "998877" {
+		t.Fatalf("caso ausente = %+v", missing)
 	}
 
 	byRow := map[int]DecisionChange{}
@@ -215,7 +232,7 @@ func TestBuildAndParseDecisionExcel(t *testing.T) {
 	if reimport.Valid != 0 || reimport.StatusChanges != 0 || reimport.ErrorCount != 1 {
 		t.Fatalf("reimportar un borrador no debe escribir: %+v", reimport)
 	}
-	if !errorMentions(reimport.Errors, "se muestra como Activo") {
+	if !errorMentions(reimport.Errors, "fase de registro") {
 		t.Fatalf("rechazo = %v", messagesOf(reimport.Errors))
 	}
 }
@@ -266,6 +283,15 @@ func TestParseDecisionWorkbookRejectsShape(t *testing.T) {
 	if _, err := ParseDecisionWorkbook(strings.NewReader(buf.String())); err == nil {
 		t.Fatal("un libro sin las columnas de decisión debe fallar")
 	}
+}
+
+func errorByRow(errs []DecisionRowError, row int) (DecisionRowError, bool) {
+	for _, err := range errs {
+		if err.Row == row {
+			return err, true
+		}
+	}
+	return DecisionRowError{}, false
 }
 
 func errorMentions(errs []DecisionRowError, fragment string) bool {

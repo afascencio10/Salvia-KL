@@ -34,6 +34,12 @@ var MASCARA_DOC_NUMERO_V3 = {
   pf: { regex: /^[A-Za-z0-9]+$/, hint: "Alfanumérico" },
 };
 
+// AJU-8 (acuerdo reunión 4-dic): una pregunta de selección múltiple con más de este número de
+// opciones se muestra como lista desplegable + chips (igual que en Seguimiento v4), no como lista
+// de checkboxes -- visualmente es agotador con muchas opciones. Umbral único para todo Registro V3.
+// En 3: toda pregunta con 4 o más opciones (incl. DP_4 Ley 1996 y DP_20 modalidad ASP) usa dropdown.
+var UMBRAL_MULTISELECT_DROPDOWN_V3 = 3;
+
 var DEPARTAMENTOS_V3 = [
   "Amazonas","Antioquia","Arauca","Atlántico","Bolívar","Boyacá","Caldas","Caquetá","Casanare",
   "Cauca","Cesar","Chocó","Córdoba","Cundinamarca","Guainía","Guaviare","Huila","La Guajira",
@@ -41,6 +47,18 @@ var DEPARTAMENTOS_V3 = [
   "San Andrés y Providencia","Santander","Sucre","Tolima","Valle del Cauca","Vaupés","Vichada",
   "Bogotá, D.C.",
 ];
+
+// AJU-4 (acuerdo reunión 4-dic): department_id real de security.department por cada nombre de
+// DEPARTAMENTOS_V3 (verificado en BD, 2026-12-11) -- permite pedir /api/v1/locations/cities?department_id=
+// para los selectores de municipio (HV_5, DP_28) sin tener que adivinar o hacer match difuso de nombres.
+var DEPARTAMENTO_ID_V3 = {
+  "Amazonas": 29, "Antioquia": 1, "Arauca": 25, "Atlántico": 2, "Bolívar": 4, "Boyacá": 5,
+  "Caldas": 6, "Caquetá": 7, "Casanare": 26, "Cauca": 8, "Cesar": 9, "Chocó": 12, "Córdoba": 10,
+  "Cundinamarca": 11, "Guainía": 30, "Guaviare": 31, "Huila": 13, "La Guajira": 14,
+  "Magdalena": 15, "Meta": 16, "Nariño": 17, "Norte de Santander": 18, "Putumayo": 27,
+  "Quindío": 19, "Risaralda": 20, "San Andrés y Providencia": 28, "Santander": 21, "Sucre": 22,
+  "Tolima": 23, "Valle del Cauca": 24, "Vaupés": 32, "Vichada": 33, "Bogotá, D.C.": 3,
+};
 
 // Etiquetas propias en español para categorías de victim_case_form2_enums
 // que son EXCLUSIVAS de Registro V3 (se sembraron con name = "{categoria}_
@@ -230,7 +248,9 @@ var CAMPOS_DP_V3 = [
   { id: "DP_25", tipo: "multiple", label: "¿Tiene personas o animales a su cargo?", req: "D", enumCategory: "victim_case_form2_has_dependents" },
   { id: "DP_26", tipo: "boolean", label: "¿Actualmente se encuentra en estado de gestación (embarazo)?", req: "C2", condicional: { campo: "__gestacionAplica", valor: true } },
   { id: "DP_27", tipo: "dropdown", label: "¿En qué departamento reside actualmente?", opciones: DEPARTAMENTOS_V3, req: "C1" },
-  { id: "DP_28", tipo: "text", label: "¿En qué municipio reside actualmente?", req: "C1" },
+  // AJU-4 (mismo ajuste que HV_5, pedido por el usuario para esta pantalla también): lista
+  // preseleccionada de municipios reales del departamento elegido en DP_27, no texto libre.
+  { id: "DP_28", tipo: "municipio_dependiente", label: "¿En qué municipio reside actualmente?", req: "C1", dependeDe: "DP_27" },
   { id: "DP_29", tipo: "text", label: "¿Cuál es la dirección de su lugar de residencia?", req: "C1" },
   { id: "DP_30", tipo: "dropdown", label: "¿En qué zona se encuentra su lugar de residencia?", req: "D", enumCategory: "victim_case_form2_residence_zone" },
 ];
@@ -257,7 +277,10 @@ var CAMPOS_HV_V3 = [
   { id: "HV_2", tipo: "date", label: "¿En qué fecha ocurrió el hecho?", req: "C1" },
   { id: "HV_3", tipo: "time", label: "¿A qué hora ocurrió el hecho?", req: "D" },
   { id: "HV_4", tipo: "dropdown", label: "¿En qué departamento ocurrieron los hechos?", opciones: DEPARTAMENTOS_V3, req: "C1" },
-  { id: "HV_5", tipo: "text", label: "¿En qué municipio ocurrieron los hechos?", req: "C1" },
+  // AJU-4: antes era texto libre (G-V3-10) -- ahora lista preseleccionada de municipios reales del
+  // departamento elegido en HV_4 (DEPARTAMENTO_ID_V3 + /api/v1/locations/cities), para evitar errores
+  // de tipeo y que el municipio guardado sí haga match contra security.city.
+  { id: "HV_5", tipo: "municipio_dependiente", label: "¿En qué municipio ocurrieron los hechos?", req: "C1", dependeDe: "HV_4" },
   { id: "HV_6", tipo: "dropdown", label: "¿En qué zona ocurrió el hecho?", req: "C1", enumCategory: "victim_case_form2_facts_zone" },
   { id: "HV_7", tipo: "text", label: "¿Cuál es la dirección donde ocurrieron los hechos (o nombre de la finca si es rural)?", req: "D" },
   { id: "HV_8", tipo: "dropdown", label: "¿En qué escenario ocurrieron los hechos?", req: "C1", enumCategory: "victim_case_form2_scenario_violence" },

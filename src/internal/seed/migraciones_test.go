@@ -46,7 +46,7 @@ func TestMigracionesDelRepoSePuedenAplicarSolas(t *testing.T) {
 		}
 		vistas++
 	}
-	if vistas != 3 {
-		t.Errorf("esperaba 3 migraciones fechadas y encontré %d", vistas)
+	if vistas != 5 {
+		t.Errorf("esperaba 5 migraciones fechadas y encontré %d", vistas)
 	}
 }

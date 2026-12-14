@@ -125,6 +125,15 @@ func (s *caseDetailService) CreateFollowUp(ctx context.Context, caseICode, agent
 		return nil, ErrInvalidICode
 	}
 
+	// BUG-5: un caso cerrado no admite seguimientos nuevos; hay que reabrirlo primero.
+	if s.db != nil {
+		var status string
+		s.db.WithContext(ctx).Raw(`SELECT COALESCE(victim_case_status, '') FROM salvia.victim_case WHERE victim_case_i_code = ? LIMIT 1`, caseICode).Scan(&status)
+		if status == "cd" {
+			return nil, errors.New("el caso está cerrado: reábrelo antes de crear un seguimiento")
+		}
+	}
+
 	// Parsear en zona horaria de Colombia para evitar desfase de fecha
 	loc, _ := time.LoadLocation("America/Bogota")
 	fecha, err := time.ParseInLocation("2006-01-02T15:04", scheduledDate, loc)

@@ -510,7 +510,8 @@ func TestCompleteFollowUpV4Barriers(t *testing.T) {
 	w.entry("repeater:segBarrerasActivas", "seg-a", 1, "seg-1",
 		"q:seg.barreraActiva.persisten", "true",
 		"q:seg.barreraActiva.cierre", "true",
-		"q:seg.barreraActiva.motivoCierre", "superada",
+		"q:seg.barreraActiva.motivoCierre", "sin_acciones",
+		"q:seg.barreraActiva.descripcion", "ya no requiere gestión",
 		"q:seg.barreraActiva.gestion", "activacion",
 	)
 	w.run(t)
@@ -522,9 +523,10 @@ func TestCompleteFollowUpV4Barriers(t *testing.T) {
 	assert.Equal(t, "05001000", w.barriers.rows[0].TownID)
 	assert.NotNil(t, w.barriers.rows[0].EntityBranchID)
 	assert.Equal(t, int64(42), *w.barriers.rows[0].EntityBranchID)
-	assert.Len(t, w.letters.rows, 1)
+	assert.Len(t, w.letters.rows, 2)
 	assert.Equal(t, w.barriers.rows[0].ID, w.letters.rows[0].BarrierID)
-	assert.Equal(t, []string{"proyectar_oficio", "gestion_llamada"}, taskTypes(w.tasks.rows))
+	assert.Equal(t, "b-active", w.letters.rows[1].BarrierID)
+	assert.Equal(t, []string{"proyectar_oficio", "gestion_llamada", "proyectar_oficio"}, taskTypes(w.tasks.rows))
 	assert.Equal(t, "Barreras", w.tasks.rows[0].Category)
 	assert.Equal(t, "Gestión administrativa - Llamada", w.tasks.rows[1].Description)
 	assert.Equal(t, "agent-1", w.tasks.rows[1].AssignedUserID)
@@ -535,6 +537,8 @@ func TestCompleteFollowUpV4Barriers(t *testing.T) {
 	assert.Len(t, w.barFollows.rows, 1)
 	assert.Equal(t, "b-active", w.barFollows.rows[0].BarrierID)
 	assert.True(t, w.barFollows.rows[0].ClosesBarrier)
+	assert.Equal(t, "sin_acciones", w.barFollows.rows[0].ClosureReason)
+	assert.Equal(t, "ya no requiere gestión", w.barFollows.rows[0].Actions)
 	assert.Equal(t, "activacion", w.barFollows.rows[0].ManagementActions)
 	assert.Equal(t, models.BarrierV2StatusManaged, w.barriers.status["b-active"])
 
@@ -670,17 +674,14 @@ func TestCompleteFollowUpV4Conclusion(t *testing.T) {
 		"q:con.otro", "se mudó",
 		"q:con.descripcion", "texto",
 		"q:con.accion", "true",
-		"q:con.entidad", "15",
-		"q:con.canales", "denuncia",
 	)
 	w.run(t)
 	assert.True(t, cierre.called)
 	assert.Equal(t, "otro", cierre.input.Motivo)
 	assert.Equal(t, "se mudó", cierre.input.OtroMotivo)
 	assert.True(t, cierre.input.AccionesInstitucionales)
-	assert.Len(t, w.entities.created, 1)
-	assert.Equal(t, int64(15), w.entities.created[0].EntityBranchID)
-	assert.Equal(t, []string{"gestion_llamada"}, taskTypes(w.tasks.rows))
+	assert.Empty(t, w.entities.created)
+	assert.Empty(t, w.tasks.rows)
 	assert.Empty(t, w.letters.rows)
 }
 
@@ -792,15 +793,11 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 	assert.True(t, solicitudRequiereAprobacion(solicitudTask(t, seguimiento.tasks.rows).FormData))
 
 	conclusion := newV4World(1)
-	conclusion.direct(
-		"q:con.accion", "true",
-		"q:con.entidad", "15",
-		"q:con.canales", "misalvia",
-	)
+	conclusion.direct("q:con.accion", "true")
 	conclusion.run(t)
 	assert.Empty(t, conclusion.obligations.created)
-	assert.Empty(t, decodeChecklist(t, solicitudTask(t, conclusion.tasks.rows).FormData))
-	assert.True(t, solicitudRequiereAprobacion(solicitudTask(t, conclusion.tasks.rows).FormData))
+	assert.Empty(t, conclusion.entities.created)
+	assert.NotContains(t, taskTypes(conclusion.tasks.rows), "solicitud_entidad")
 }
 
 type v4EntityUserFake struct{ n int64 }

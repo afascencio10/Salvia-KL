@@ -59,6 +59,7 @@ mindmap
       Revisa y reasigna medidas de emergencia
       Administra el directorio y crea el usuario de una entidad
       Diligencia el Registro V3
+      Consulta Notificaciones y no gestiona oficios
     Operador op
       Ve reportes, la lista de casos y el listado de reportes
       Gestiona sus reportes y también cualquier reporte

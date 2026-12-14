@@ -6,6 +6,7 @@ import (
 	"bitsflow/internal/models"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"gorm.io/gorm"
@@ -269,12 +270,58 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 	// contra la fecha actual en hora Colombia) se marcan como VENCIDO en la BD.
 	// Esto mantiene el estado consistente sin depender de un job programado; se
 	// hace por caso al abrir el detalle, con un UPDATE acotado a este caso.
+	//
+	// El día programado se calcula con followUpScheduledDayExpr (misma regla que la
+	// lista de casos y el detalle): las fechas del calendario automático se guardan a
+	// medianoche UTC y pasarlas a Bogotá las corría al día anterior, así que un
+	// seguimiento de HOY quedaba VENCIDO desde la mañana. Ahora vence al día siguiente.
+	//
+	// AJU-1: un seguimiento con el formulario iniciado (form_submission_id) tiene
+	// 48 h de gracia (models.FollowUpGraciaEnProcesoDias) después de su día
+	// programado. Si no se termina en ese plazo queda NO_COMPLETADO, no VENCIDO.
+	hoyBogota := "(now() AT TIME ZONE '" + casesListTimezone + "')::date"
+	iniciado := "COALESCE(form_submission_id, '') <> ''"
+	limiteGracia := fmt.Sprintf("(%s + %d)", followUpScheduledDayExpr, models.FollowUpGraciaEnProcesoDias)
+	abiertos := []string{models.FollowUpStatusPendiente, models.FollowUpStatusReprogramado}
+
+	// Sin iniciar: vencen al día siguiente del programado.
 	r.db.WithContext(ctx).
 		Model(&models.FollowUpV2{}).
 		Where("case_id = ?", vc.VictimCaseICode).
-		Where("status IN ?", []string{models.FollowUpStatusPendiente, models.FollowUpStatusReprogramado}).
-		Where("(scheduled_date AT TIME ZONE 'America/Bogota')::date < (now() AT TIME ZONE 'America/Bogota')::date").
+		Where("status IN ?", abiertos).
+		Where("NOT (" + iniciado + ")").
+		Where(followUpScheduledDayExpr + " < " + hoyBogota).
 		Update("status", models.FollowUpStatusVencido)
+
+	// Iniciados: quedan NO_COMPLETADO al terminar la gracia.
+	r.db.WithContext(ctx).
+		Model(&models.FollowUpV2{}).
+		Where("case_id = ?", vc.VictimCaseICode).
+		Where("status IN ?", abiertos).
+		Where(iniciado).
+		Where(limiteGracia + " < " + hoyBogota).
+		Update("status", models.FollowUpStatusNoCompletado)
+
+	// Corrección de los que reglas anteriores marcaron VENCIDO antes de tiempo
+	// (día programado hoy o futuro, o iniciados aún dentro de la gracia): vuelven
+	// a PENDIENTE. Este UPDATE perezoso es el único lugar que escribe VENCIDO.
+	r.db.WithContext(ctx).
+		Model(&models.FollowUpV2{}).
+		Where("case_id = ?", vc.VictimCaseICode).
+		Where("status = ?", models.FollowUpStatusVencido).
+		Where("completed_at IS NULL").
+		Where("("+followUpScheduledDayExpr+" >= "+hoyBogota+") OR ("+iniciado+" AND "+limiteGracia+" >= "+hoyBogota+")").
+		Update("status", models.FollowUpStatusPendiente)
+
+	// Iniciados que la regla anterior dejó VENCIDO después de la gracia: son NO_COMPLETADO.
+	r.db.WithContext(ctx).
+		Model(&models.FollowUpV2{}).
+		Where("case_id = ?", vc.VictimCaseICode).
+		Where("status = ?", models.FollowUpStatusVencido).
+		Where("completed_at IS NULL").
+		Where(iniciado).
+		Where(limiteGracia + " < " + hoyBogota).
+		Update("status", models.FollowUpStatusNoCompletado)
 
 	// Query 4: seguimientos v2 del caso (por icode) — ordenados por fecha programada
 	var followUpsV2 []models.FollowUpV2

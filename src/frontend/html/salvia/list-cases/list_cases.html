@@ -6,7 +6,13 @@
             <p v-if="isEnDepartmentScope" class="text-muted mb-0">Casos del departamento asignado al usuario</p>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-            <button v-if="canGestionarDecisiones" class="btn btn-secondary" :disabled="decisionsExporting" @click="onDescargarCasos">Descargar casos <i class="fas fa-download"></i></button>
+            <button
+                v-if="canGestionarDecisiones"
+                class="btn btn-secondary"
+                :disabled="decisionsExporting"
+                :aria-busy="decisionsExporting ? 'true' : 'false'"
+                @click="onDescargarCasos"
+            >${ decisionsExporting ? 'Descargando casos' : 'Descargar casos' } <i :class="decisionsExporting ? 'fas fa-spinner fa-spin' : 'fas fa-download'" aria-hidden="true"></i></button>
             <button v-if="canGestionarDecisiones" class="btn btn-secondary" @click="onImportarDecisiones">Importar decisiones <i class="fas fa-file-import"></i></button>
             <button v-if="canDescargarReporte" class="btn btn-secondary" @click="onDescargarReporte">Descargar reporte consolidado <i class="fas fa-file-excel"></i></button>
             <a v-if="canCrearCaso" href="/salvia/casos/nuevo"><button class="btn btn-primary">Crear Nuevo caso <i class="fas fa-plus-circle"></i></button></a>
@@ -260,6 +266,10 @@
                 }
                 self.decisionsExporting = true;
                 self.decisionsExportError = '';
+                var loadingOverlay = document.getElementById('loadingOverlay');
+                if (loadingOverlay) {
+                    loadingOverlay.style.display = 'flex';
+                }
                 fetch('/api/v1/cases/decisions/export?' + comp.listQueryParams())
                     .then(function(res) {
                         if (!res.ok) {
@@ -290,6 +300,9 @@
                     })
                     .finally(function() {
                         self.decisionsExporting = false;
+                        if (loadingOverlay) {
+                            loadingOverlay.style.display = 'none';
+                        }
                     });
             },
             onImportarDecisiones: function() {

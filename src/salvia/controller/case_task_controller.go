@@ -117,6 +117,10 @@ var equipoTecnicoRoles = map[string]bool{"te": true}
 // filterTasksByAssignedRole.
 var medidasTaskRoles = map[string]bool{"sm": true, "em": true, "te": true, "sc": true, "cr": true, "am": true, "en": true, "sv": true, "ro": true}
 
+// abrirMesaTecnicaRoles — únicos roles que pueden remitir un caso a mesa técnica a
+// mano (botón "Remitir a mesa técnica" del detalle del caso, pestaña Atención SALVIA).
+var abrirMesaTecnicaRoles = map[string]bool{"sv": true}
+
 // misTareasRolesExcludingEntidadMecanismo — mismos roles que misTareasRoles salvo
 // entidad y mecanismo. Gatea las tareas de un caso completo (caseId sin barrierId ni
 // psychosocialId), que alimentan la pestaña "Tareas" del detalle de caso — gestión
@@ -990,12 +994,13 @@ func (c *CaseTaskController) SaveComentarioEquipoTecnico(ctx *gin.Context) {
 // AbrirMesaTecnica crea una case_task ToDo tipo "comite_caso" en el pool del
 // Equipo Técnico (sin barrierId ni dueño) para analizar el caso en mesa
 // técnica — mismo efecto que marcar "Alerta por barreras" al guardar un
-// seguimiento. Accesible para cualquier rol autenticado.
+// seguimiento. Solo el Supervisor (sv) puede remitir un caso a mesa técnica a mano;
+// la vía automática ("Alerta por barreras" en el seguimiento) no pasa por aquí.
 //
 //	POST /api/v1/case-tasks/abrir-mesa-tecnica
 //	Body: { "caseId": "...", "justificacion": "..." }
 func (c *CaseTaskController) AbrirMesaTecnica(ctx *gin.Context) {
-	s := requireSession(ctx)
+	s := requireSessionRole(ctx, abrirMesaTecnicaRoles)
 	if s == nil {
 		return
 	}

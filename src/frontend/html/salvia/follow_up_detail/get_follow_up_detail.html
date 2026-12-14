@@ -18,7 +18,7 @@
     <!-- Tabs -->
     <div class="ms-tabs-wrapper">
         <div class="ms-tabs-header">
-            <button v-for="tab in TABS" :key="tab.id" @click="activeTab = tab.id"
+            <button v-for="tab in TABS" :key="tab.id" @click="selectTab(tab.id)"
                 :class="['ms-tab-button', { active: activeTab === tab.id }]">
                 <i :class="tab.icono"></i>
                 ${ tab.label }
@@ -245,6 +245,16 @@
             </div>
         </div>
     </div>
+
+    <div v-if="showEditRuleModal" class="ms-modal-overlay">
+        <div class="ms-modal-content" style="text-align: left !important; max-width: 28rem !important; display: flex; flex-direction: column; gap: 1rem;">
+            <h3 style="font-size: 1.125rem; font-weight: 700; color: #111827; margin: 0;">Edición del seguimiento</h3>
+            <p style="font-size: 0.875rem; color: #4b5563; margin: 0; line-height: 1.5;">${ editRuleModalText }</p>
+            <div style="display: flex; justify-content: flex-end;">
+                <button type="button" @click="closeEditRuleModal" style="background-color: #7c3aed; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 0.75rem; font-weight: 600; font-size: 0.875rem; cursor: pointer;">Entendido</button>
+            </div>
+        </div>
+    </div>
 </div>
 
 {{ template "standard_scripts.html" .}}
@@ -256,6 +266,8 @@
     // seguimiento cuyo form_id real sea distinto (Kobo, Bases Salvia, o cualquier
     // futura migración) se muestra siempre en solo lectura — ver canEdit más abajo.
     const FORM_ID_DEFAULT = '2d0aeb46-1af3-4c47-a0d5-c5bfc4d549ff';
+    const NO_EDIT_EXPIRED = 'Se completó hace más de 5 días.';
+    const EDIT_WINDOW_MS = 5 * 24 * 60 * 60 * 1000;
 
     const app = Vue.createApp({
         delimiters: ['${', '}'],
@@ -272,6 +284,8 @@
                 submissionId: null,
                 canEdit:      true,
                 noEditReason: null,
+                showEditRuleModal: false,
+                editRuleModalShown: false,
                 userRole:     '{{ .userRole }}',
                 formState: {
                     psysocialRemisionState: '',
@@ -321,6 +335,7 @@
                     time: '-',
                     agent: '-',
                     completedAt: null,
+                    completedAtDate: null,
                     status: '-',
                     values: {
                         nivel_riesgo_registro: '-',
@@ -345,7 +360,34 @@
             this.loadDetail('{{ .followUpId }}');
             this.loadLocations();
         },
+        computed: {
+            editRuleModalText() {
+                if (this.noEditReason === NO_EDIT_EXPIRED) {
+                    return 'El plazo de 5 días para editar este seguimiento ya pasó. El formulario está en solo lectura.';
+                }
+                const deadline = new Date(this.followUp.completedAtDate.getTime() + EDIT_WINDOW_MS);
+                const hasta = deadline.toLocaleString('es-CO', {
+                    day: '2-digit', month: '2-digit', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit', hour12: true
+                });
+                return 'Puedes corregir las respuestas de este formulario durante los 5 días siguientes a su realización, hasta el ' + hasta + '. Después de ese plazo queda en solo lectura.';
+            }
+        },
         methods: {
+            selectTab(tabId) {
+                if (tabId === 'formulario') this.maybeShowEditRuleModal();
+                this.activeTab = tabId;
+            },
+            maybeShowEditRuleModal() {
+                if (this.editRuleModalShown) return;
+                if (this.followUp.status !== 'REALIZADO' || !this.followUp.completedAtDate) return;
+                if (this.noEditReason && this.noEditReason !== NO_EDIT_EXPIRED) return;
+                this.editRuleModalShown = true;
+                this.showEditRuleModal = true;
+            },
+            closeEditRuleModal() {
+                this.showEditRuleModal = false;
+            },
             async loadDetail(followUpId) {
                 if (!followUpId) return;
                 this.loading = true;
@@ -383,7 +425,9 @@
                     }
 
                     if (data.followUp.completed_at) {
-                        this.followUp.completedAt = new Date(data.followUp.completed_at).toLocaleString('es-CO', {
+                        const completedAt = new Date(data.followUp.completed_at);
+                        this.followUp.completedAtDate = completedAt;
+                        this.followUp.completedAt = completedAt.toLocaleString('es-CO', {
                             day: '2-digit', month: '2-digit', year: 'numeric',
                             hour: '2-digit', minute: '2-digit', hour12: true
                         });
@@ -451,7 +495,7 @@
                         // canEdit: false si REALIZADO y han pasado más de 5 días desde completed_at
                         const diffDays = (Date.now() - new Date(data.followUp.completed_at)) / (1000 * 60 * 60 * 24);
                         this.canEdit = diffDays <= 5;
-                        this.noEditReason = this.canEdit ? null : 'Se completó hace más de 5 días.';
+                        this.noEditReason = this.canEdit ? null : NO_EDIT_EXPIRED;
                     } else {
                         this.canEdit = true;
                         this.noEditReason = null;

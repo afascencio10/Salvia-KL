@@ -14,10 +14,15 @@ GET /api/v1/entity-letters
 |---|---|---|
 | `op` / `ro` | Todos mis oficios | `agentId={userId}` |
 | `op` / `ro` | Oficios por gestionar | `agentId={userId}&manageableOnly=true` |
-| `an` | Todos | `listAll=true` |
-| `an` | Por Revisar | `listAll=true&state=para_revisar` |
-| `an` | Por radicar | `listAll=true&state=aprobacion_juridica` |
-| `an` | Por responder | `listAll=true&state=radicado` |
+| `op` / `ro` | Por proyectar | `agentId={userId}&state=por_proyectar` |
+| `op` / `ro` | Por corregir | `agentId={userId}&state=en_correccion` |
+| `an` / `sv` | Todos | `listAll=true` |
+| `an` / `sv` | Por Revisar | `listAll=true&state=para_revisar` |
+| `an` / `sv` | Por corregir | `listAll=true&state=en_correccion` |
+| `an` / `sv` | Por radicar | `listAll=true&state=aprobacion_juridica` |
+| `an` / `sv` | Por registrar respuesta | `listAll=true&state=radicado` |
+
+El supervisor (`sv`) usa las mismas colas que el agente de notificaciones y no gestiona. `PUT /api/v1/entity-letters/:id/action` y `PUT /api/v1/entity-letters/:id/state` responden 403 si la sesión es `sv`. En «Por corregir» el agente `an` tampoco ve Gestionar: ese estado lo atienden `op` y `ro`.
 
 ## Paginación
 
@@ -36,7 +41,7 @@ GET /api/v1/entity-letters
 | `numeroRadicado` | ILIKE sobre número radicado |
 | `manageableOnly` | Solo estados gestionables según rol |
 
-## Filtros agente de notificaciones (rol `an`)
+## Filtros agente de notificaciones (rol `an` y `sv`)
 
 | Parámetro | Columna BD |
 |---|---|
@@ -55,11 +60,13 @@ GET /api/v1/entity-letters
   "pendingCount": 7,
   "countPorRevisar": 3,
   "countPorRadicar": 1,
-  "countPorResponder": 4
+  "countPorResponder": 4,
+  "countPorCorregir": 2,
+  "countPorProyectar": 5
 }
 ```
 
-`countPorRevisar`, `countPorRadicar` y `countPorResponder` cuentan oficios no borrados en `para_revisar`, `aprobacion_juridica` y `radicado`. No dependen de la pestaña ni de los filtros de texto. `pendingCount` sigue siendo el total gestionable del alcance de la consulta (`op`/`ro` o `an`).
+`countPorRevisar`, `countPorRadicar` y `countPorResponder` cuentan oficios no borrados en `para_revisar`, `aprobacion_juridica` y `radicado`. No dependen de la pestaña ni de los filtros de texto. La etiqueta de pantalla de `countPorResponder` es «Por registrar respuesta». `countPorCorregir` cuenta `en_correccion`: el total del sistema si no hay `agentId` (colas de `an` y `sv`) y solo los oficios de ese agente si la consulta lo trae (`op`/`ro`). `countPorProyectar` cuenta `por_proyectar` solo cuando la consulta trae `agentId`; si no, vale 0. `pendingCount` sigue siendo el total gestionable del alcance de la consulta (`op`/`ro` o `an`).
 
 ## Catálogo de agentes `an`
 

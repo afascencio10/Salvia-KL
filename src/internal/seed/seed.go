@@ -70,6 +70,9 @@ var seguimientoV4EntidadesSelSQL string
 //go:embed seguimiento_v4_sin_info_exclusion.sql
 var seguimientoV4SinInfoExclusionSQL string
 
+//go:embed seguimiento_v4_entidades_dic.sql
+var seguimientoV4EntidadesDicSQL string
+
 //go:embed validation_tasks.sql
 var validationTasksSQL string
 
@@ -639,6 +642,50 @@ func EnsureSeguimientoV4SinInfoExclusion(db *gorm.DB) (bool, error) {
 		return false, fmt.Errorf("el aviso de exclusión del seguimiento V.4 sigue activo")
 	}
 	return true, nil
+}
+
+// EnsureSeguimientoV4EntidadesDic aplica los ajustes de diciembre en
+// Seguimiento a entidades e Identificación de entidades. Si el formulario
+// no existe, no escribe: el seed completo ya trae estos cambios.
+// Devuelve true cuando la pregunta de conclusión todavía tenía el texto viejo.
+func EnsureSeguimientoV4EntidadesDic(db *gorm.DB) (bool, error) {
+	const motivoID = "90bbfc91-9c05-43d9-8245-43ade2c9818b"
+	const nuevo = "¿Se realiza conclusión del seguimiento de la barrera?"
+
+	var form int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.form WHERE id = ? AND deleted_at IS NULL`,
+		SeguimientoV4FormID,
+	).Scan(&form).Error; err != nil {
+		return false, fmt.Errorf("verificando el formulario de seguimiento V.4: %w", err)
+	}
+	if form == 0 {
+		return false, nil
+	}
+
+	var antes string
+	if err := db.Raw(
+		`SELECT COALESCE(MAX(description), '') FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		motivoID,
+	).Scan(&antes).Error; err != nil {
+		return false, fmt.Errorf("verificando la conclusión de la barrera del seguimiento V.4: %w", err)
+	}
+
+	if err := db.Exec(seguimientoV4EntidadesDicSQL).Error; err != nil {
+		return false, fmt.Errorf("aplicando los ajustes de entidades del seguimiento V.4: %w", err)
+	}
+
+	var despues string
+	if err := db.Raw(
+		`SELECT COALESCE(MAX(description), '') FROM salvia.question WHERE id = ? AND deleted_at IS NULL`,
+		motivoID,
+	).Scan(&despues).Error; err != nil {
+		return false, fmt.Errorf("verificando la conclusión de la barrera del seguimiento V.4 tras aplicarla: %w", err)
+	}
+	if antes != "" && despues != nuevo {
+		return false, fmt.Errorf("la pregunta de conclusión de la barrera no quedó con el texto nuevo")
+	}
+	return antes != "" && antes != nuevo, nil
 }
 
 func ensureQuestion(db *gorm.DB, questionID, sql, nombre string) (bool, error) {

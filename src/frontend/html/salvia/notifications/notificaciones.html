@@ -7,11 +7,12 @@
     <!-- ─── Encabezado ─── -->
     <div class="nf-header">
         <h2><b>Notificaciones Salvia</b></h2>
-        <p class="nf-header-subtitle">Gestión de oficios asignados a tu rol</p>
+        <p class="nf-header-subtitle" v-if="currentRole === 'sv'">Consulta de oficios</p>
+        <p class="nf-header-subtitle" v-else>Gestión de oficios asignados a tu rol</p>
     </div>
 
     <!-- ─── Tabs ─── -->
-    <div class="nf-tabs-wrapper" v-if="currentRole !== 'an'">
+    <div class="nf-tabs-wrapper" v-if="currentRole === 'op' || currentRole === 'ro'">
         <button class="nf-tab" :class="{ active: currentTab === 'todos' }" @click="switchTab('todos')">
             Todos mis oficios
             <span class="nf-tab-badge">${ contarTab('todos') }</span>
@@ -19,6 +20,14 @@
         <button class="nf-tab" :class="{ active: currentTab === 'gestionar' }" @click="switchTab('gestionar')">
             Oficios por gestionar
             <span class="nf-tab-badge">${ contarTab('gestionar') }</span>
+        </button>
+        <button class="nf-tab" :class="{ active: currentTab === 'proyectar' }" @click="switchTab('proyectar')">
+            Por proyectar
+            <span class="nf-tab-badge">${ contarTab('proyectar') }</span>
+        </button>
+        <button class="nf-tab" :class="{ active: currentTab === 'corregir' }" @click="switchTab('corregir')">
+            Por corregir
+            <span class="nf-tab-badge">${ contarTab('corregir') }</span>
         </button>
     </div>
     <div class="nf-tabs-wrapper" v-else>
@@ -93,7 +102,7 @@
             <label>Número radicado</label>
             <input v-model="filters.radicado" type="text" class="nf-filter-input form-control" placeholder="Ej: 2026-FGN-00412">
         </div>
-        <template v-if="currentRole === 'an'">
+        <template v-if="currentRole === 'an' || currentRole === 'sv'">
             <div class="nf-filter-group">
                 <label>Revisado por</label>
                 <select v-model="filters.revisadoPor" class="nf-filter-input form-control">

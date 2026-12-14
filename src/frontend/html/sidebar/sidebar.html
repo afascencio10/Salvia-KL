@@ -109,7 +109,7 @@
                 <span>Reporte por agentes</span>
             </a>
             {{ end }}
-            {{ if or (eq .currentRole "ro") (eq .currentRole "an") (eq .currentRole "op") }}
+            {{ if or (eq .currentRole "ro") (eq .currentRole "an") (eq .currentRole "op") (eq .currentRole "sv") }}
             <a href="/salvia/notificaciones" class="salvia-sidebar__nav-link">
                 <i class="fas fa-bell" aria-hidden="true"></i>
                 <span>Notificaciones Salvia</span>

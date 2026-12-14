@@ -19,22 +19,24 @@ const (
 	decisionSheetCases  = "Casos"
 	decisionSheetAgents = "Agentes"
 
-	decisionColCaseID      = "ID caso"
-	decisionColVictim      = "Víctima"
-	decisionColDoc         = "Documento"
-	decisionColRegistered  = "Fecha de registro"
-	decisionColRisk        = "Nivel de riesgo"
-	decisionColCompleted   = "Seguimientos realizados"
-	decisionColLastFollow  = "Último seguimiento ejecutado"
-	decisionColFacts       = "Hechos del caso"
-	decisionColAgentName   = "Nombre agente"
-	decisionColBarriers    = "Barreras activas"
-	decisionColMeasures    = "Medidas de emergencia"
-	decisionColAgentTeam   = "Equipo del agente"
-	decisionColStatus      = "Estado"
-	decisionColAgentEmail  = "Correo agente"
-	decisionColEmailAlias  = "Correo"
-	decisionUnassignedMark = "sin asignar"
+	decisionColCaseID           = "ID caso"
+	decisionColVictim           = "Víctima"
+	decisionColDoc              = "Documento"
+	decisionColRegistered       = "Fecha de registro"
+	decisionColRisk             = "Nivel de riesgo"
+	decisionColCompleted        = "Seguimientos realizados"
+	decisionColLastFollow       = "Último seguimiento ejecutado"
+	decisionColFacts            = "Hechos del caso"
+	decisionColAgentName        = "Nombre agente"
+	decisionColBarriers         = "Barreras activas"
+	decisionColMeasures         = "Medidas de emergencia"
+	decisionColAgentTeam        = "Equipo del agente"
+	decisionColStatus           = "Estado"
+	decisionColAgentEmail       = "Correo agente"
+	decisionColEmailAlias       = "Correo"
+	decisionUnassignedMark      = "sin asignar"
+	decisionPlaceholderDoc      = "0000000000"
+	decisionRegistrationMessage = "Este caso aún se encuentra en fase de registro, por lo cual no se puede actualizar desde este archivo."
 
 	decisionSheetPassword = "salvia-decisiones"
 	decisionErrorCap      = 100
@@ -44,14 +46,16 @@ const (
 type DecisionSheetRow struct {
 	Row        int
 	CaseID     string
+	Document   string
 	Status     string
 	AgentEmail string
 }
 
 // DecisionCurrent es lo que hoy tiene el caso en la base.
 type DecisionCurrent struct {
-	Status  string
-	AgentID string
+	Status    string
+	AgentID   string
+	DocNumber string
 }
 
 // DecisionAgent es un usuario dueño del correo escrito en el Excel.
@@ -66,6 +70,7 @@ type DecisionAgent struct {
 type DecisionChange struct {
 	Row        int
 	CaseID     string
+	Document   string
 	StatusFrom string
 	StatusTo   string
 	AgentFrom  string
@@ -77,9 +82,10 @@ type DecisionChange struct {
 
 // DecisionRowError es un rechazo de una fila. Row es el número de fila de Excel.
 type DecisionRowError struct {
-	Row     int    `json:"row"`
-	CaseID  string `json:"idCaso,omitempty"`
-	Message string `json:"message"`
+	Row      int    `json:"row"`
+	CaseID   string `json:"idCaso,omitempty"`
+	Document string `json:"documento,omitempty"`
+	Message  string `json:"message"`
 }
 
 // DecisionPlan es el resultado de contrastar el Excel con la base, sin escribir.
@@ -524,7 +530,7 @@ func ParseDecisionWorkbook(r io.Reader) ([]DecisionSheetRow, error) {
 		return nil, &DecisionsFileError{Message: "No se encontró la hoja Casos."}
 	}
 
-	colCase, colStatus, colAgent, ok := decisionHeaderIndexes(rows[0])
+	colCase, colStatus, colAgent, colDoc, ok := decisionHeaderIndexes(rows[0])
 	if !ok {
 		return nil, &DecisionsFileError{Message: "Faltan las columnas ID caso, Estado o Correo agente."}
 	}
@@ -537,6 +543,7 @@ func ParseDecisionWorkbook(r io.Reader) ([]DecisionSheetRow, error) {
 		parsed = append(parsed, DecisionSheetRow{
 			Row:        i + 2,
 			CaseID:     decisionCell(row, colCase),
+			Document:   decisionCell(row, colDoc),
 			Status:     decisionCell(row, colStatus),
 			AgentEmail: decisionCell(row, colAgent),
 		})
@@ -547,8 +554,8 @@ func ParseDecisionWorkbook(r io.Reader) ([]DecisionSheetRow, error) {
 	return parsed, nil
 }
 
-func decisionHeaderIndexes(header []string) (caseCol, statusCol, agentCol int, ok bool) {
-	caseCol, statusCol, agentCol = -1, -1, -1
+func decisionHeaderIndexes(header []string) (caseCol, statusCol, agentCol, docCol int, ok bool) {
+	caseCol, statusCol, agentCol, docCol = -1, -1, -1, -1
 	emailAlias := -1
 	for i, cell := range header {
 		switch foldDecisionKey(cell) {
@@ -560,15 +567,17 @@ func decisionHeaderIndexes(header []string) (caseCol, statusCol, agentCol int, o
 			agentCol = i
 		case foldDecisionKey(decisionColEmailAlias):
 			emailAlias = i
+		case foldDecisionKey(decisionColDoc):
+			docCol = i
 		}
 	}
 	if agentCol < 0 {
 		agentCol = emailAlias
 	}
 	if caseCol < 0 || statusCol < 0 || agentCol < 0 {
-		return 0, 0, 0, false
+		return 0, 0, 0, 0, false
 	}
-	return caseCol, statusCol, agentCol, true
+	return caseCol, statusCol, agentCol, docCol, true
 }
 
 func decisionCell(row []string, idx int) string {
@@ -601,10 +610,13 @@ func ClassifyDecisionRows(rows []DecisionSheetRow, current map[string]DecisionCu
 		change, skipped, message := classifyDecisionRow(row, idCount, current, agents)
 		switch {
 		case message != "":
+			caseID := strings.TrimSpace(row.CaseID)
+			cur, found := current[caseID]
 			plan.Errors = append(plan.Errors, DecisionRowError{
-				Row:     row.Row,
-				CaseID:  strings.TrimSpace(row.CaseID),
-				Message: message,
+				Row:      row.Row,
+				CaseID:   caseID,
+				Document: decisionErrorDocument(found, cur.DocNumber, row.Document),
+				Message:  message,
 			})
 		case skipped:
 			plan.Skipped++
@@ -646,7 +658,7 @@ func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current m
 	}
 	origin := normalizeStoredStatus(cur.Status)
 	if isWorkflowStatus(origin) {
-		return nil, false, "Este caso se muestra como Activo, pero su estado lo cambia el formulario y no esta importación."
+		return nil, false, decisionRegistrationMessage
 	}
 	if statusRaw == "" {
 		return nil, false, "Falta el estado."
@@ -678,7 +690,11 @@ func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current m
 		return nil, true, ""
 	}
 
-	change := &DecisionChange{Row: row.Row, CaseID: caseID}
+	change := &DecisionChange{
+		Row:      row.Row,
+		CaseID:   caseID,
+		Document: decisionErrorDocument(true, cur.DocNumber, row.Document),
+	}
 	if statusChanges {
 		change.StatusFrom = origin
 		change.StatusTo = code
@@ -697,6 +713,17 @@ func classifyDecisionRow(row DecisionSheetRow, idCount map[string]int, current m
 		change.AgentTeam = agent.Team
 	}
 	return change, false, ""
+}
+
+func decisionErrorDocument(found bool, stored, fromFile string) string {
+	doc := strings.TrimSpace(fromFile)
+	if found {
+		doc = strings.TrimSpace(stored)
+	}
+	if doc == "" || doc == decisionPlaceholderDoc {
+		return ""
+	}
+	return doc
 }
 
 func resolveDecisionAgent(email string, agents map[string][]DecisionAgent) (DecisionAgent, string) {

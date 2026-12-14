@@ -32,7 +32,7 @@ END)`
 // seguimiento no completado de hoy en adelante: lo único que se mueve al reasignar
 // un caso. Excluye REALIZADO, CERRADO y VENCIDO, y los de fecha pasada aunque su
 // estado aún diga PENDIENTE (vencidos por fecha, igual que el detalle del caso).
-const FollowUpFuturoAbiertoSQL = `status NOT IN ('REALIZADO', 'CERRADO', 'VENCIDO')
+const FollowUpFuturoAbiertoSQL = `status NOT IN ('REALIZADO', 'CERRADO', 'VENCIDO', 'NO_COMPLETADO')
     AND deleted_at IS NULL
     AND ` + followUpScheduledDayExpr + ` >= (NOW() AT TIME ZONE '` + casesListTimezone + `')::date`
 

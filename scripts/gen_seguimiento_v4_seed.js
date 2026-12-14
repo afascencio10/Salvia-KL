@@ -113,16 +113,19 @@ function renderSet(targetKey, statePath) {
         statePath: statePath,
     });
 }
-function whenState(targetKey, targetType, path, value) {
+function whenState(targetKey, targetType, path, value, triggerKey) {
     conditions.push({
         id: id('vcstate:' + targetKey + ':' + path + ':' + value),
         targetType: targetType,
         targetKey: targetKey,
-        triggerKey: 'risk.respondiente',
+        triggerKey: triggerKey || 'risk.respondiente',
         value: value,
         op: 'EQUALS',
         statePath: path,
     });
+}
+function withOtra(list) {
+    return list.concat([['otra', 'Otra']]);
 }
 
 const SECTOR_BARRERA = [
@@ -133,9 +136,15 @@ const GESTION_BARRERA = [
     ['alerta', 'Alerta por barreras'],
     ['gestion_llamada', 'Gestión administrativa - Llamada'],
 ];
-const GESTION_SEG = [
-    ['activacion', 'Activación de ruta'],
-    ['alerta', 'Alerta por barreras'],
+const GESTION_SEG = GESTION_BARRERA.concat([
+    ['orientacion_llamada', 'Orientación y enrutamiento - Llamada'],
+]);
+const CIERRE_BARRERA = [
+    ['no_desea', 'La persona no desea que Salvia gestione la barrera'],
+    ['no_gestionable', 'Barrera no gestionable desde la competencia institucional'],
+    ['mal_clasificada', 'Se clasificó incorrectamente la barrera'],
+    ['sin_acciones', 'Barrera identificada que no requiere acciones adicionales inmediatas'],
+    ['gestionada_salvia', 'Barrera institucional identificada y gestionada por el equipo Salvia'],
 ];
 const RESPONDIENTE = [
     ['directo', 'Contacto directo con la víctima'],
@@ -147,24 +156,24 @@ function barrierQuestions(rep, prefix) {
     question(rep, { key: prefix + '.sector', type: 'single', label: 'Sector en el que se presentó la barrera', required: true, options: SECTOR_BARRERA });
     question(rep, { key: prefix + '.infoSalud', type: 'info', label: 'Salud: hospitales, IPS, EPS y puestos de salud.' });
     when(prefix + '.infoSalud', prefix + '.sector', 'salud');
-    question(rep, { key: prefix + '.tiposSalud', type: 'multiple', label: 'Barreras en salud', options: ctx.SALUD_B });
+    question(rep, { key: prefix + '.tiposSalud', type: 'multiple', label: 'Barreras en salud', required: true, options: withOtra(ctx.SALUD_B) });
     when(prefix + '.tiposSalud', prefix + '.sector', 'salud');
     question(rep, { key: prefix + '.otraTipoSalud', type: 'text', label: 'Otra barrera en sector Salud' });
-    when(prefix + '.otraTipoSalud', prefix + '.sector', 'salud');
+    when(prefix + '.otraTipoSalud', prefix + '.tiposSalud', 'otra', 'INCLUDES');
 
     question(rep, { key: prefix + '.infoJusticia', type: 'info', label: 'Justicia: fiscalía, policía, comisarías, jueces y medicina legal.' });
     when(prefix + '.infoJusticia', prefix + '.sector', 'justicia');
-    question(rep, { key: prefix + '.tiposJusticia', type: 'multiple', label: 'Barreras en justicia', options: ctx.JUSTICIA_B });
+    question(rep, { key: prefix + '.tiposJusticia', type: 'multiple', label: 'Barreras en justicia', required: true, options: withOtra(ctx.JUSTICIA_B) });
     when(prefix + '.tiposJusticia', prefix + '.sector', 'justicia');
     question(rep, { key: prefix + '.otraTipoJusticia', type: 'text', label: 'Otra barrera en sector Justicia' });
-    when(prefix + '.otraTipoJusticia', prefix + '.sector', 'justicia');
+    when(prefix + '.otraTipoJusticia', prefix + '.tiposJusticia', 'otra', 'INCLUDES');
 
     question(rep, { key: prefix + '.infoProteccion', type: 'info', label: 'Protección: comisarías, ICBF, UNP, defensoría de familia e inspección.' });
     when(prefix + '.infoProteccion', prefix + '.sector', 'proteccion');
-    question(rep, { key: prefix + '.tiposProteccion', type: 'multiple', label: 'Barreras en protección', options: ctx.PROTECCION_B });
+    question(rep, { key: prefix + '.tiposProteccion', type: 'multiple', label: 'Barreras en protección', required: true, options: withOtra(ctx.PROTECCION_B) });
     when(prefix + '.tiposProteccion', prefix + '.sector', 'proteccion');
     question(rep, { key: prefix + '.otraTipoProteccion', type: 'text', label: 'Otra barrera en el marco del sector Protección' });
-    when(prefix + '.otraTipoProteccion', prefix + '.sector', 'proteccion');
+    when(prefix + '.otraTipoProteccion', prefix + '.tiposProteccion', 'otra', 'INCLUDES');
 
     question(rep, { key: prefix + '.talento', type: 'multiple', label: 'Barreras institucionales y de talento humano', options: ctx.TALENTO });
     when(prefix + '.talento', prefix + '.sector', 'transversales');
@@ -188,6 +197,8 @@ function barrierQuestions(rep, prefix) {
 
 const riesgo = section('riesgo', 'Valoración del riesgo', 'Seguimiento al riesgo de feminicidio, homicidio abyecto o fútil');
 question(riesgo, { key: 'risk.respondiente', type: 'single', label: 'Indique quién brindó la información durante este seguimiento', required: true, options: RESPONDIENTE });
+question(riesgo, { key: 'risk.conQuien', type: 'text', label: 'Con quién', required: true });
+when('risk.conQuien', 'risk.respondiente', 'indirecto');
 question(riesgo, { key: 'risk.info', type: 'info', label: 'Los factores son indicadores técnicos de riesgo de feminicidio, homicidio abyecto o fútil y otras violencias graves. No son preguntas directas a la víctima. Registre solo hechos desde el último contacto hasta hoy.' });
 question(riesgo, { key: 'risk.hechos', type: 'boolean', label: '¿Se registraron nuevos hechos de violencia desde el último seguimiento?', required: true });
 question(riesgo, { key: 'risk.hechosTexto', type: 'text', label: 'Registre los nuevos hechos: tiempo, modo, lugar y relación de la víctima con la persona agresora', required: true });
@@ -224,17 +235,16 @@ const segRep = repeater(seg, 'segEntidades', 'Entidades del caso', 'Entidad', { 
 question(segRep, { key: 'seg.completadas', type: 'multiple', label: 'Acciones institucionales que ya se completaron', statePath: 'entidadesEnSeguimiento.{_entryIndex}.obligaciones' });
 question(segRep, { key: 'seg.otraCompletada', type: 'text', label: 'Cuál acción completada', required: true });
 when('seg.otraCompletada', 'seg.completadas', 'otra', 'INCLUDES');
-question(segRep, { key: 'seg.infoBarreras', type: 'info', label: 'Seguimiento a barreras de esta entidad. Las barreras ya asociadas las trae el sistema.' });
-whenState('seg.infoBarreras', 'QUESTION', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true');
 const segBarrerasActivas = repeater(seg, 'segBarrerasActivas', 'Seguimiento a barreras de esta entidad', 'Barrera', {
     parentKey: 'segEntidades',
     stateItems: 'entidadesEnSeguimiento.{_entryIndex}.barreras',
 });
-whenState('segBarrerasActivas', 'REPEATER_GROUP', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true');
 question(segBarrerasActivas, { key: 'seg.barreraActiva.persisten', type: 'boolean', label: '¿Las barreras persisten?', required: true });
 question(segBarrerasActivas, { key: 'seg.barreraActiva.cierre', type: 'boolean', label: '¿Se realiza cierre de la barrera?', required: true });
-question(segBarrerasActivas, { key: 'seg.barreraActiva.motivoCierre', type: 'single', label: 'Motivo del cierre', required: true, options: ctx.CIERRE_MOTIVOS });
+question(segBarrerasActivas, { key: 'seg.barreraActiva.motivoCierre', type: 'single', label: '¿Se realiza conclusión del seguimiento de la barrera?', required: true, options: CIERRE_BARRERA });
 when('seg.barreraActiva.motivoCierre', 'seg.barreraActiva.cierre', 'true');
+question(segBarrerasActivas, { key: 'seg.barreraActiva.descripcion', type: 'text', label: 'Descripción' });
+when('seg.barreraActiva.descripcion', 'seg.barreraActiva.cierre', 'true');
 question(segBarrerasActivas, { key: 'seg.barreraActiva.gestion', type: 'single', label: 'Gestión de la barrera por parte de Salvia', options: GESTION_SEG });
 question(segBarrerasActivas, { key: 'seg.barreraActiva.infoAlerta', type: 'info', label: 'Alerta por barreras: al guardar de verdad, esto notificaría al equipo técnico. Esta versión no envía la notificación.' });
 when('seg.barreraActiva.infoAlerta', 'seg.barreraActiva.gestion', 'alerta');
@@ -243,6 +253,9 @@ question(segRep, { key: 'seg.pendientes', type: 'multiple', label: 'Acciones ins
 question(segRep, { key: 'seg.otraPendiente', type: 'text', label: 'Otra acción pendiente', required: true });
 when('seg.otraPendiente', 'seg.pendientes', 'otra', 'INCLUDES');
 question(segRep, { key: 'seg.actualizacion', type: 'text', label: 'Describa cualquier actualización de la ruta desde el último seguimiento', required: true });
+question(segRep, { key: 'seg.infoBarreras', type: 'info', label: 'Seguimiento a barreras de esta entidad. Las barreras ya asociadas las trae el sistema.' });
+whenState('seg.infoBarreras', 'QUESTION', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true');
+whenState('segBarrerasActivas', 'REPEATER_GROUP', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true', 'seg.infoBarreras');
 question(segRep, { key: 'seg.infoNueva', type: 'info', label: 'Registro de barreras y activación de ruta' });
 question(segRep, { key: 'seg.nuevaBarrera', type: 'boolean', label: '¿Se identifica alguna nueva barrera en este seguimiento con relación a esta entidad?', required: true });
 const segBarreras = repeater(seg, 'segBarreras', 'Barreras nuevas de esta entidad', 'Barrera', { parentKey: 'segEntidades' });
@@ -250,8 +263,7 @@ when('segBarreras', 'seg.nuevaBarrera', 'true');
 barrierQuestions(segBarreras, 'seg.barrera');
 question(segRep, { key: 'seg.acuerdo', type: 'boolean', label: '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', required: true });
 question(segRep, { key: 'seg.debida', type: 'boolean', label: '¿Salvia debe activar rutas en el marco de la debida diligencia?', required: true });
-when('seg.debida', 'seg.acuerdo', 'true');
-question(segRep, { key: 'seg.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES });
+question(segRep, { key: 'seg.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES.filter(function (pair) { return pair[0] !== 'ninguna'; }) });
 when('seg.canales', 'seg.acuerdo', 'true');
 when('seg.canales', 'seg.debida', 'true');
 question(segRep, { key: 'seg.gestiones', type: 'text', label: 'Describa las gestiones realizadas para la activación de rutas y gestión de barreras en esta entidad' });
@@ -287,8 +299,7 @@ when('identBarreras', 'ident.nuevaBarrera', 'true');
 barrierQuestions(identBarreras, 'ident.barrera');
 question(identRep, { key: 'ident.acuerdo', type: 'boolean', label: '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', required: true });
 question(identRep, { key: 'ident.debida', type: 'boolean', label: '¿Salvia debe activar rutas en el marco de la debida diligencia?', required: true });
-when('ident.debida', 'ident.acuerdo', 'true');
-question(identRep, { key: 'ident.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES });
+question(identRep, { key: 'ident.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES.filter(function (pair) { return pair[0] !== 'ninguna'; }) });
 when('ident.canales', 'ident.acuerdo', 'true');
 when('ident.canales', 'ident.debida', 'true');
 question(identRep, { key: 'ident.gestiones', type: 'text', label: '¿Qué gestiones se realizaron desde Salvia para la activación de ruta?', required: true });
@@ -305,9 +316,8 @@ when('plan.medidasTipos', 'plan.equipos', 'medidas', 'INCLUDES');
 question(plan, { key: 'plan.riesgoInminente', type: 'boolean', label: '¿La remisión a medidas de emergencia es de riesgo inminente?', required: true });
 when('plan.riesgoInminente', 'plan.remision', 'true');
 when('plan.riesgoInminente', 'plan.equipos', 'medidas', 'INCLUDES');
-question(plan, { key: 'plan.motivoMedidas', type: 'text', label: 'Motivo de remisión a medidas de emergencia' });
+question(plan, { key: 'plan.motivoMedidas', type: 'text', label: 'Motivo de remisión' });
 when('plan.motivoMedidas', 'plan.remision', 'true');
-when('plan.motivoMedidas', 'plan.equipos', 'medidas', 'INCLUDES');
 question(plan, { key: 'plan.psico', type: 'multiple', label: 'Criterios de remisión a psicosocial', required: true, options: ctx.PSICO_CRIT });
 when('plan.psico', 'plan.remision', 'true');
 when('plan.psico', 'plan.equipos', 'psico', 'INCLUDES');
@@ -315,9 +325,6 @@ question(plan, { key: 'plan.psicoApto', type: 'info', label: 'Remisión:' });
 when('plan.psicoApto', 'plan.remision', 'true');
 when('plan.psicoApto', 'plan.equipos', 'psico', 'INCLUDES');
 renderSet('plan.psicoApto', 'psicoRemisionState');
-question(plan, { key: 'plan.motivoPsico', type: 'text', label: 'Motivo de remisión a psicosocial' });
-when('plan.motivoPsico', 'plan.remision', 'true');
-when('plan.motivoPsico', 'plan.equipos', 'psico', 'INCLUDES');
 question(plan, { key: 'plan.osignh', type: 'multiple', label: 'Criterios de psicosocial para personas OSIGNH', required: true, options: [
     ['obligatorio', 'Ser OSIGNH, mayor de 18 años, víctima de VpP, en post-emergencia, con voluntariedad y disponibilidad. Obligatorio'],
     ['eps', 'No aplica si ya recibe atención psicosocial por EPS, salvo barreras por orientación sexual o identidad de género'],
@@ -372,12 +379,6 @@ question(conclusion, { key: 'con.accionesDesc', type: 'text', label: 'Describa l
 when('con.accionesDesc', 'con.accion', 'true');
 question(conclusion, { key: 'con.alertaOficio', type: 'info', label: 'ALERTA: Si durante la gestión se elaboró y remitió un oficio a alguna entidad, recuerde registrar cada entidad destinataria en el apartado «Identificación de entidades».' });
 when('con.alertaOficio', 'con.accion', 'true');
-question(conclusion, { key: 'con.entidad', type: 'dropdown', label: 'Seleccione la entidad con la que realizará acción institucional', required: true, statePath: 'entidadesConocidas' });
-when('con.entidad', 'con.accion', 'true');
-question(conclusion, { key: 'con.otraEntidad', type: 'text', label: 'Otra ¿cuál?', required: true });
-when('con.otraEntidad', 'con.entidad', 'otra');
-question(conclusion, { key: 'con.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES });
-when('con.canales', 'con.accion', 'true');
 
 const repByKey = {};
 repeaters.forEach(function (r) { repByKey[r.key] = r; });

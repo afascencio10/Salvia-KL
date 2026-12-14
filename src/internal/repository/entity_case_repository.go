@@ -75,6 +75,7 @@ func (r *entityCaseRepository) ExistsActive(ctx context.Context, caseID string, 
 //   - town → city → department (ubicación completa)
 //   - COUNT(entity_letter) por case_id + entity_branch_id → oficiosCount
 //   - COUNT(barrier_v2 activas) por case_id + entity_branch_id → barrerasActivasCount
+//   - COUNT(general_user) por entity_branch_id → entityUsersCount
 const entityCaseWithRelationsSQL = `
 SELECT
     ec.id                       AS rel_id,
@@ -101,7 +102,10 @@ SELECT
     (SELECT COUNT(*) FROM salvia.barrier_v2 b
        WHERE b.case_id = ec.case_id AND b.entity_branch_id = ec.entity_branch_id
          AND b.status IN ('OPEN', 'En Gestion') AND b.deleted_at IS NULL
-    ) AS barreras_activas_count
+    ) AS barreras_activas_count,
+    (SELECT COUNT(*) FROM security.general_user gu
+       WHERE gu.entity_branch_id = ec.entity_branch_id
+    ) AS entity_users_count
 FROM salvia.entity_case ec
 JOIN salvia.entity_branch eb ON eb.entity_branch_id = ec.entity_branch_id
 JOIN salvia.entity e ON e.entity_id = eb.entity_id

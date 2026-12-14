@@ -245,7 +245,7 @@
                     if (this.currentTab === 'gestionar') {
                         params.set('manageableOnly', 'true');
                     }
-                } else if (role === 'an') {
+                } else if (role === 'an' || role === 'sv') {
                     const queueState = this.queueStateForTab(this.currentTab);
                     const gestionarMios = this.currentTab === 'gestionar' && this.gestionScope === 'mios';
                     if (queueState) {
@@ -274,7 +274,9 @@
                         params.set('notificationUserIdResponse', this.filters.respuestaPor);
                     }
                 }
-                const queueState = role === 'an' ? this.queueStateForTab(this.currentTab) : '';
+                const queueState = (role === 'an' || role === 'sv' || role === 'op' || role === 'ro')
+                    ? this.queueStateForTab(this.currentTab)
+                    : '';
                 if (queueState) {
                     params.set('state', queueState);
                 } else if (this.filters.estado) {
@@ -294,7 +296,7 @@
             },
 
             loadOficios() {
-                const VALID_ROLES = ['op', 'an', 'ro'];
+                const VALID_ROLES = ['op', 'an', 'ro', 'sv'];
                 const role = String(this.currentRole || '').trim();
                 if (!VALID_ROLES.includes(role)) {
                     this.loadError = 'Rol no autorizado para acceder a esta pantalla.';
@@ -341,6 +343,9 @@
             },
 
             canManageForRole(state) {
+                if (this.currentRole === 'sv') {
+                    return false;
+                }
                 if (this.currentRole === 'op' || this.currentRole === 'ro') {
                     return ['por_proyectar', 'en_correccion'].includes(state);
                 }
@@ -459,9 +464,11 @@
             queueStateForTab(tab) {
                 if (tab === 'corregir') return 'en_correccion';
                 if (tab === 'revisar') return 'para_revisar';
+                if (tab === 'corregir') return 'en_correccion';
                 if (tab === 'radicar') return 'aprobacion_juridica';
                 if (tab === 'responder') return 'radicado';
                 if (tab === 'respondidos') return 'respondido';
+                if (tab === 'proyectar') return 'por_proyectar';
                 return '';
             },
 
@@ -798,7 +805,7 @@
                         this.suppressEstadoWatch = false;
                         return;
                     }
-                    if (this.currentRole === 'an' && this.queueStateForTab(this.currentTab) && this.filters.estado) {
+                    if (this.queueStateForTab(this.currentTab) && this.filters.estado) {
                         this.currentTab = 'todos';
                     }
                     this.currentPage = 0;

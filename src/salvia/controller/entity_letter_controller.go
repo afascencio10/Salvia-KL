@@ -321,6 +321,9 @@ func (c *EntityLetterController) Delete(ctx *gin.Context) {
 //	PUT /api/v1/entity-letters/:id/state
 //	Body: { "state": "para_revisar", "userId": "uuid-del-agente" }
 func (c *EntityLetterController) UpdateState(ctx *gin.Context) {
+	if supervisorCannotManage(ctx) {
+		return
+	}
 	id := ctx.Param("id")
 
 	var body struct {
@@ -386,6 +389,9 @@ func (c *EntityLetterController) ListByBarrier(ctx *gin.Context) {
 //	PUT /api/v1/entity-letters/:id/action
 //	Body proyectar: { "action": "proyectar", "userId": "...", "nivel": "...", "entidad": "...", "urlKofax": "..." }
 func (c *EntityLetterController) Action(ctx *gin.Context) {
+	if supervisorCannotManage(ctx) {
+		return
+	}
 	id := ctx.Param("id")
 
 	var body struct {
@@ -461,6 +467,25 @@ func (c *EntityLetterController) Action(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, letter)
+}
+
+// supervisorCannotManage responde 403 cuando la sesión es del supervisor.
+// El rol sv consulta la pantalla y no puede cambiar el estado de un oficio.
+// Sin sesión no bloquea: el resto de roles conserva el comportamiento actual.
+func supervisorCannotManage(ctx *gin.Context) bool {
+	sessionID, valid := sessions.Default(ctx).Get("userData").(string)
+	if !valid || sessionID == "" {
+		return false
+	}
+	s, err := utils.GetCommonSession(sessionID)
+	if err != nil || s == nil {
+		return false
+	}
+	if s.CurrentRole != "sv" {
+		return false
+	}
+	ctx.JSON(http.StatusForbidden, gin.H{"error": "el supervisor solo puede consultar oficios"})
+	return true
 }
 
 // sessionUserCanRadicar exige sesión y el flag general_user_can_radicar del usuario logueado.

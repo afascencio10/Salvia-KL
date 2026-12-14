@@ -781,6 +781,8 @@ func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.Foll
 				CaseID: fu.CaseID, FollowUpID: &fu.ID,
 				BarrierID: &id,
 			})
+		case "orientacion_llamada":
+			// Queda en el seguimiento de la barrera. No crea tarea ni oficio.
 		}
 	}
 }
@@ -840,6 +842,7 @@ func (s *formService) v4ActiveBarriers(ctx context.Context, fu *models.FollowUpV
 	qPersiste := v4Key("q:seg.barreraActiva.persisten")
 	qCierre := v4Key("q:seg.barreraActiva.cierre")
 	qMotivo := v4Key("q:seg.barreraActiva.motivoCierre")
+	qDesc := v4Key("q:seg.barreraActiva.descripcion")
 	qGestion := v4Key("q:seg.barreraActiva.gestion")
 	for i, kid := range kids {
 		if i >= len(barriers) {
@@ -855,8 +858,8 @@ func (s *formService) v4ActiveBarriers(ctx context.Context, fu *models.FollowUpV
 			}
 		}
 		gestion := strings.TrimSpace(m[qGestion])
-		if gestion == "alerta" {
-			s.v4AlertaComite(ctx, fu, barrierID)
+		if gestion != "" {
+			s.v4GestionBarreraNueva(ctx, fu, actorID, barrierID, barriers[i].EntityBranchID, gestion)
 		}
 		if s.caseTimelineRepo != nil {
 			persiste := "No persiste"
@@ -880,6 +883,7 @@ func (s *formService) v4ActiveBarriers(ctx context.Context, fu *models.FollowUpV
 			row := &models.BarrierFollowUp{
 				BarrierID: barrierID, FollowUpID: &fu.ID, CreatedByID: actorID,
 				Persists: m[qPersiste] == "true", ManagementActions: gestion,
+				Actions:       strings.TrimSpace(m[qDesc]),
 				ClosesBarrier: closes, ClosureReason: m[qMotivo],
 			}
 			if err := s.barrierFollowUpRepo.Create(ctx, row); err != nil {
@@ -1020,20 +1024,6 @@ func (s *formService) v4ProcessConclusion(ctx context.Context, fu *models.Follow
 			v4Warn("no se pudo cerrar el caso %s: %v", fu.CaseID, err)
 		}
 	}
-	if direct[v4Key("q:con.accion")] != "true" {
-		return
-	}
-	branch, ok := v4ParseBranch(direct[v4Key("q:con.entidad")])
-	if !ok {
-		return
-	}
-	entityCaseID := s.v4EnsureEntityCase(ctx, fu.CaseID, branch, nil, nil, actorID)
-	canales := s.v4CanalesEfectivos(ctx, branch, direct[v4Key("q:con.canales")])
-	var checklist []solicitudChecklistItem
-	if canalIncluye(canales, "misalvia") {
-		checklist = []solicitudChecklistItem{}
-	}
-	s.v4ProcesarCanales(ctx, fu.CaseID, &fu.ID, actorID, entityCaseID, branch, canales, checklist)
 }
 
 func (s *formService) applyV4Reasignacion(ctx context.Context, fu *models.FollowUpV2, actorID string, dest v4Reasignacion) {

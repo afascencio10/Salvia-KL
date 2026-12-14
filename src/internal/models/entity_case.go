@@ -66,6 +66,9 @@ type EntityCaseWithRelations struct {
 	LastAction           *string   `gorm:"column:last_action"             json:"lastAction,omitempty"`
 	OficiosCount         int64     `gorm:"column:oficios_count"           json:"oficiosCount"`
 	BarrerasActivasCount int64     `gorm:"column:barreras_activas_count"  json:"barrerasActivasCount"`
+	// EntityUsersCount es el número de usuarios de Mi Salvia de la sede.
+	// Exactamente 1 habilita el canal; 0 o más de 1 se muestran como «Sin usuario».
+	EntityUsersCount int64 `gorm:"column:entity_users_count" json:"entityUsersCount"`
 	CreatedByID          string    `gorm:"column:created_by_id"           json:"createdById"`
 	CreatedAt            time.Time `gorm:"column:created_at"              json:"createdAt"`
 

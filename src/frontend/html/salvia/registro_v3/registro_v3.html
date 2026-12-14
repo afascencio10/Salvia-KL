@@ -88,7 +88,9 @@
       </div>
     </div>
     <div v-if="triadaCompleta" class="alert alert-success">La información mínima de contacto, víctima y hecho está completa — el Caso pasó a <b>Iniciado</b>.</div>
-    <button class="btn btn-sm btn-outline-dark float-end" :disabled="guardando" @click="guardarYSalir">Finalizar llamada (guardar y salir)</button>
+    <!-- AJU-7 (acuerdo reunión 4-dic): el texto anterior ("Finalizar llamada...") confundía -- este botón
+         no cuelga ninguna llamada, solo guarda el borrador y sale. -->
+    <button class="btn btn-sm btn-outline-dark float-end" :disabled="guardando" @click="guardarYSalir">Guardar borrador y salir</button>
 
     <ul class="nav nav-pills flex-column v3-menu" aria-label="Módulos del formulario">
       <li class="nav-item" v-for="m in modulos" :key="m.id">
@@ -98,12 +100,13 @@
       </li>
     </ul>
     <div v-if="mensajeModuloBloqueado" class="alert alert-warning py-2">${mensajeModuloBloqueado}</div>
-    <div class="d-flex align-items-center gap-2 mb-2 v3-nav">
+    <!-- AJU-7: Anterior/Siguiente se separan a los extremos para que no se pulsen sin querer. -->
+    <div class="d-flex align-items-center justify-content-between mb-2 v3-nav">
       <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="!moduloAnterior(moduloActivo)" @click="irAAnterior">← Anterior</button>
       <span class="small text-muted">Módulo ${posicionModulo()} de ${modulos.length}</span>
       <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="!moduloSiguiente(moduloActivo)" @click="irASiguiente">Siguiente →</button>
-      <span v-if="mensajeAvance" class="small text-success ms-2">${mensajeAvance}</span>
     </div>
+    <div v-if="mensajeAvance" class="small text-success mb-2">${mensajeAvance}</div>
 
     <div v-if="errorGuardado" id="registro-v3-error-guardado" class="alert alert-danger py-2" role="alert">${errorGuardado}</div>
     <!-- Módulos genéricos: CI / DP / CA / HV / AG -->
@@ -111,7 +114,14 @@
       <div v-for="campo in camposVisibles(moduloActivo)" :key="campo.id" class="mb-3">
         <label class="form-label">${campo.label}</label>
 
-        <input v-if="campo.tipo==='text'" class="form-control" :class="{'is-invalid': campoSoloLetrasInvalido(campo) || (campo.id==='CI_6' && ci6Invalido())}" :value="getVal(campo.id)" :placeholder="campo.placeholder||''" @input="setVal(campo.id,$event.target.value)">
+        <!-- AJU-4: municipio dependiente de un departamento ya elegido (HV_5 de HV_4, DP_28 de DP_27) --
+             lista preseleccionada de municipios reales, en vez de texto libre. -->
+        <select v-if="campo.tipo==='municipio_dependiente'" class="form-control" :disabled="!answers[campo.dependeDe]" :value="getVal(campo.id)" @change="setVal(campo.id,$event.target.value)">
+          <option value="">${answers[campo.dependeDe] ? 'Seleccione...' : 'Primero seleccione el departamento'}</option>
+          <option v-for="o in opcionesMunicipioDependiente(campo)" :key="o.label" :value="o.label">${o.label}</option>
+        </select>
+
+        <input v-else-if="campo.tipo==='text'" class="form-control" :class="{'is-invalid': campoSoloLetrasInvalido(campo) || (campo.id==='CI_6' && ci6Invalido())}" :value="getVal(campo.id)" :placeholder="campo.placeholder||''" @input="setVal(campo.id,$event.target.value)">
         <div v-if="campoSoloLetrasInvalido(campo)" class="text-danger small">No puede ser solo números.</div>
         <div v-if="campo.id==='CI_6' && ci6Mascara()" class="small text-muted">Formato esperado: ${ci6Mascara().hint}</div>
         <div v-if="campo.id==='CI_6' && ci6Invalido()" class="text-danger small">No cumple el formato esperado.</div>
@@ -123,7 +133,7 @@
 
         <input v-else-if="campo.tipo==='time'" type="time" step="60" class="form-control" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)">
 
-        <select v-else-if="campo.tipo==='dropdown' && campo.opciones" class="form-control" :value="getVal(campo.id)" @change="setVal(campo.id,$event.target.value)">
+        <select v-else-if="campo.tipo==='dropdown' && campo.opciones" class="form-control" :value="getVal(campo.id)" @change="setVal(campo.id,$event.target.value); onCambiaDepartamentoDependiente(campo.id)">
           <option value="">Seleccione...</option>
           <option v-for="o in campo.opciones" :key="o" :value="o">${o}</option>
         </select>
@@ -144,6 +154,40 @@
           </div>
         </div>
 
+        <!-- AJU-5 (hallazgo de Laura): HV_10 se agrupa por cada tipo marcado en HV_9 -- antes salían
+             todos los subtipos mezclados en una sola lista, sin decir a cuál tipo pertenecía cada uno. -->
+        <div v-else-if="campo.id==='HV_10'">
+          <div v-if="!subtiposAgrupados(campo).length" class="small text-muted">Primero marca un tipo de violencia.</div>
+          <div v-for="grupo in subtiposAgrupados(campo)" :key="grupo.tipoIcode" class="mb-2 ps-2 border-start">
+            <label class="form-label small text-muted mb-1">${grupo.tipoLabel}</label>
+            <div v-if="muchasOpciones(grupo.opciones)" class="v3-multi-select">
+              <select class="form-control" value="" @change="onAgregarMultipleDe(campo.id,campo.max,$event)">
+                <option value="">+ Agregar opción...</option>
+                <option v-for="o in opcionesSinMarcarDe(campo.id,grupo.opciones)" :key="o.icode" :value="o.icode">${etiqueta(campo,o)}</option>
+              </select>
+              <div class="v3-chip-list" v-if="opcionesMarcadasDe(campo.id,grupo.opciones).length">
+                <button type="button" class="v3-chip" v-for="o in opcionesMarcadasDe(campo.id,grupo.opciones)" :key="o.icode" @click="toggleMarcado(campo.id,o.icode,campo.max)">${etiqueta(campo,o)} <span class="v3-chip-remove">✕</span></button>
+              </div>
+            </div>
+            <div v-else>
+              <div class="form-check" v-for="o in grupo.opciones" :key="o.icode">
+                <input class="form-check-input" type="checkbox" :checked="estaMarcado(campo.id,o.icode)" @change="toggleMarcado(campo.id,o.icode,campo.max)">
+                <label class="form-check-label">${etiqueta(campo,o)}</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
+        <div v-else-if="campo.tipo==='multiple' && muchasOpciones(opcionesPara(campo))" class="v3-multi-select">
+          <select class="form-control" value="" @change="onAgregarMultiple(campo,$event)">
+            <option value="">+ Agregar opción...</option>
+            <option v-for="o in opcionesSinMarcar(campo)" :key="o.icode" :value="o.icode">${etiqueta(campo,o)}</option>
+          </select>
+          <div class="v3-chip-list" v-if="opcionesMarcadas(campo).length">
+            <button type="button" class="v3-chip" v-for="o in opcionesMarcadas(campo)" :key="o.icode" @click="toggleMarcado(campo.id,o.icode,campo.max)">${etiqueta(campo,o)} <span class="v3-chip-remove">✕</span></button>
+          </div>
+        </div>
         <div v-else-if="campo.tipo==='multiple'">
           <div class="form-check" v-for="o in opcionesPara(campo)" :key="o.icode">
             <input class="form-check-input" type="checkbox" :checked="estaMarcado(campo.id,o.icode)" @change="toggleMarcado(campo.id,o.icode,campo.max)">
@@ -176,7 +220,11 @@
       </table>
 
       <div v-show="tzRevelarResto">
-        <p class="text-muted">Rama detectada automáticamente según AG — Características del agresor: <b>${tzWasPartner() ? 'Pareja/expareja' : 'No pareja'}</b>.</p>
+        <!-- AJU-6 (acuerdo reunión 4-dic): "rama detectada" no decía qué tamizaje se aplicó -- son 4
+             combinaciones (Feminicidio/Homicidio abyecto, según DP -- identidad de género/orientación
+             sexual -- x Pareja/No pareja, según AG_3), no solo pareja/no pareja. -->
+        <p class="text-muted">Tamizaje aplicado (detectado automáticamente): <b>${tzEsOsigd() ? 'Homicidio abyecto' : 'Feminicidio'}</b> · <b>${tzWasPartner() ? 'Pareja/expareja' : 'No pareja'}</b> (según DP — identidad de género/orientación sexual, y AG — Características del agresor).</p>
+        <div v-if="tzEsOsigd()" class="alert alert-info py-2 small mb-2">Por la identidad de género u orientación sexual registrada (DP), este Caso corresponde al perfil de <b>Salvia Dignidad</b> (OSIGD) — considere esa remisión en el Plan de acción Salvia (GS § f).</div>
 
         <table class="table table-sm table-bordered align-middle">
           <caption class="visually-hidden">Resto del Tamizaje de riesgo</caption>
@@ -322,8 +370,9 @@
     </div>
 
     <!-- Plan de acción Salvia (REG-15). Orden definido por el cliente: a) párrafo síntesis · b) GS_1 · c) GS_15 ·
-         d) GS_16 y activaciones · e) GS_3 · f) remisión a otros equipos · g) GS_13 · h) GS_20 · i) GS_4, y luego
-         la alerta inminente. GS_14, GS_17 y las entidades acudidas están en «Ruta de atención integral». -->
+         d) GS_16 y activaciones · e) GS_3 · f) remisión a otros equipos · g) GS_13 · h) GS_20 · i) GS_4.
+         GS_14, GS_17 y las entidades acudidas están en «Ruta de atención integral». AJU-9 (acuerdo reunión
+         4-dic): se quitó la pregunta de alerta inminente (GS_18/GS_19) -- ya existe el botón rojo global. -->
     <div v-if="moduloActivo==='GS'">
       <!-- Encontrado en vivo con Playwright (2026-10-15): secciones.md dice
            "Al entrar a este módulo se muestra primero el párrafo síntesis"
@@ -414,21 +463,51 @@
 
       <!-- f) y g) Remisión a otros equipos de Salvia (con los criterios) y justificación -->
       <hr>
-      <div class="form-check form-check-inline mb-2">
-        <input class="form-check-input" type="radio" name="GS_5" :disabled="entitiesReadOnly && !!answers['GS_5']" :checked="answers['GS_5']==='true'" @change="setBool('GS_5',true)"><label class="form-check-label">Requiere remisión: Sí</label>
-      </div>
-      <div class="form-check form-check-inline mb-2">
-        <input class="form-check-input" type="radio" name="GS_5" :disabled="entitiesReadOnly && !!answers['GS_5']" :checked="answers['GS_5']==='false'" @change="setBool('GS_5',false)"><label class="form-check-label">No</label>
+      <!-- AJU-10 (por confirmar con Laura): el radio va limpio junto a "Sí"/"No", no pegado a
+           toda la frase "Requiere remisión" -- mismo patrón que GS_14/GS_15/GS_16 en este módulo. -->
+      <div class="mb-2">
+        <label class="form-label">Requiere remisión</label>
+        <div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="GS_5" :disabled="entitiesReadOnly && !!answers['GS_5']" :checked="answers['GS_5']==='true'" @change="setBool('GS_5',true)"><label class="form-check-label">Sí</label>
+          </div>
+          <div class="form-check form-check-inline">
+            <input class="form-check-input" type="radio" name="GS_5" :disabled="entitiesReadOnly && !!answers['GS_5']" :checked="answers['GS_5']==='false'" @change="setBool('GS_5',false)"><label class="form-check-label">No</label>
+          </div>
+        </div>
       </div>
 
       <div v-if="answers['GS_5']==='true'">
-        <div v-for="o in opcionesPara(campoPorId('GS_6'))" :key="o.icode" class="mb-2">
+        <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
+        <div v-if="muchasOpciones(opcionesPara(campoPorId('GS_6')))" class="v3-multi-select mb-2">
+          <select class="form-control" value="" :disabled="entitiesReadOnly" @change="onAgregarMultiple(campoPorId('GS_6'),$event)">
+            <option value="">+ Agregar equipo...</option>
+            <option v-for="o in opcionesSinMarcar(campoPorId('GS_6'))" :key="o.icode" :value="o.icode">${etiqueta(campoPorId('GS_6'),o)}</option>
+          </select>
+          <div class="v3-chip-list" v-if="opcionesMarcadas(campoPorId('GS_6')).length">
+            <button type="button" class="v3-chip" :disabled="entitiesReadOnly" v-for="o in opcionesMarcadas(campoPorId('GS_6'))" :key="o.icode" @click="toggleMarcado('GS_6',o.icode)">${etiqueta(campoPorId('GS_6'),o)} <span class="v3-chip-remove">✕</span></button>
+          </div>
+        </div>
+        <div v-else v-for="o in opcionesPara(campoPorId('GS_6'))" :key="o.icode" class="mb-2">
           <div class="form-check">
             <input class="form-check-input" type="checkbox" :disabled="entitiesReadOnly" :checked="estaMarcado('GS_6',o.icode)" @change="toggleMarcado('GS_6',o.icode)">
             <label class="form-check-label"><b>${etiqueta(campoPorId('GS_6'),o)}</b></label>
           </div>
-          <div v-if="estaMarcado('GS_6',o.icode) && equipoMeta(o.code) && equipoMeta(o.code).criterioFieldId" class="ms-4 ps-3 border-start">
-            <div class="form-check" v-for="co in opcionesPara(campoPorId(equipoMeta(o.code).criterioFieldId))" :key="co.icode">
+        </div>
+
+        <div v-for="o in opcionesMarcadas(campoPorId('GS_6'))" :key="'crit-'+o.icode" class="mb-2">
+          <div v-if="equipoMeta(o.code) && equipoMeta(o.code).criterioFieldId" class="ms-4 ps-3 border-start">
+            <label class="form-label small mb-1"><b>${etiqueta(campoPorId('GS_6'),o)}</b> — criterios</label>
+            <div v-if="muchasOpciones(opcionesPara(campoPorId(equipoMeta(o.code).criterioFieldId)))" class="v3-multi-select">
+              <select class="form-control" value="" :disabled="entitiesReadOnly" @change="onAgregarMultiple(campoPorId(equipoMeta(o.code).criterioFieldId),$event)">
+                <option value="">+ Agregar criterio...</option>
+                <option v-for="co in opcionesSinMarcar(campoPorId(equipoMeta(o.code).criterioFieldId))" :key="co.icode" :value="co.icode">${etiqueta(campoPorId(equipoMeta(o.code).criterioFieldId), co)}</option>
+              </select>
+              <div class="v3-chip-list" v-if="opcionesMarcadas(campoPorId(equipoMeta(o.code).criterioFieldId)).length">
+                <button type="button" class="v3-chip" :disabled="entitiesReadOnly" v-for="co in opcionesMarcadas(campoPorId(equipoMeta(o.code).criterioFieldId))" :key="co.icode" @click="toggleMarcado(equipoMeta(o.code).criterioFieldId, co.icode)">${etiqueta(campoPorId(equipoMeta(o.code).criterioFieldId), co)} <span class="v3-chip-remove">✕</span></button>
+              </div>
+            </div>
+            <div v-else class="form-check" v-for="co in opcionesPara(campoPorId(equipoMeta(o.code).criterioFieldId))" :key="co.icode">
               <input class="form-check-input" type="checkbox" :disabled="entitiesReadOnly" :checked="estaMarcado(equipoMeta(o.code).criterioFieldId, co.icode)" @change="toggleMarcado(equipoMeta(o.code).criterioFieldId, co.icode)">
               <label class="form-check-label small">${etiqueta(campoPorId(equipoMeta(o.code).criterioFieldId), co)}</label>
             </div>
@@ -436,8 +515,18 @@
               ${cumpleCriterioEquipo(equipoMeta(o.code)) ? '✓ Cumple criterios de remisión' : '✗ Aún no cumple los criterios mínimos'}
             </div>
           </div>
-          <div v-if="estaMarcado('GS_6',o.icode) && o.code==='me'" class="ms-4 ps-3 border-start">
-            <div class="form-check" v-for="mo in opcionesPara(campoPorId('GS_7'))" :key="mo.icode">
+          <div v-if="o.code==='me'" class="ms-4 ps-3 border-start">
+            <label class="form-label small mb-1">Medidas de emergencia</label>
+            <div v-if="muchasOpciones(opcionesPara(campoPorId('GS_7')))" class="v3-multi-select">
+              <select class="form-control" value="" :disabled="entitiesReadOnly" @change="onAgregarMultiple(campoPorId('GS_7'),$event)">
+                <option value="">+ Agregar medida...</option>
+                <option v-for="mo in opcionesSinMarcar(campoPorId('GS_7'))" :key="mo.icode" :value="mo.icode">${etiqueta(campoPorId('GS_7'),mo)}</option>
+              </select>
+              <div class="v3-chip-list" v-if="opcionesMarcadas(campoPorId('GS_7')).length">
+                <button type="button" class="v3-chip" :disabled="entitiesReadOnly" v-for="mo in opcionesMarcadas(campoPorId('GS_7'))" :key="mo.icode" @click="toggleMarcado('GS_7',mo.icode)">${etiqueta(campoPorId('GS_7'),mo)} <span class="v3-chip-remove">✕</span></button>
+              </div>
+            </div>
+            <div v-else class="form-check" v-for="mo in opcionesPara(campoPorId('GS_7'))" :key="mo.icode">
               <input class="form-check-input" type="checkbox" :disabled="entitiesReadOnly" :checked="estaMarcado('GS_7',mo.icode)" @change="toggleMarcado('GS_7',mo.icode)">
               <label class="form-check-label small">${etiqueta(campoPorId('GS_7'),mo)}</label>
             </div>
@@ -452,19 +541,6 @@
       <hr>
       <!-- h) elementos psicosociales (REG-16) e i) acompañamiento -->
       {{ template "rv3_gs_campos" "GS_20,GS_4" }}
-
-      <hr>
-      <h5>E. Alerta Inminente</h5>
-      <div class="form-check form-check-inline mb-2">
-        <input class="form-check-input" type="radio" name="GS_18" :checked="answers['GS_18']==='true'" @change="setBool('GS_18',true)"><label class="form-check-label">¿Activar alerta inminente? Sí</label>
-      </div>
-      <div class="form-check form-check-inline mb-2">
-        <input class="form-check-input" type="radio" name="GS_18" :checked="answers['GS_18']==='false'" @change="setBool('GS_18',false)"><label class="form-check-label">No</label>
-      </div>
-      <div v-if="answers['GS_18']==='true'">
-        <label class="form-label">Justificación de la alerta</label>
-        <textarea class="form-control" rows="2" :value="getVal('GS_19')" @input="setVal('GS_19',$event.target.value)"></textarea>
-      </div>
 
       <div class="mt-3">
         <button class="btn btn-primary" :disabled="guardando" @click="guardarModulo('GS')">Guardar sección</button>
@@ -541,7 +617,17 @@
   <div v-if="q.tipo==='info'" class="alert alert-info py-1 px-2 small mb-1">${q.label}</div>
   <template v-else>
     <label class="form-label mb-1">${q.label}<span v-if="q.required" class="text-danger"> *</span></label>
-    <div v-if="q.tipo==='multiple'">
+    <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
+    <div v-if="q.tipo==='multiple' && muchasOpciones(barreraOpciones(q))" class="v3-multi-select">
+      <select class="form-control" value="" @change="onAgregarBarreraMultiple(q,$event)">
+        <option value="">+ Agregar opción...</option>
+        <option v-for="o in barreraOpcionesSinMarcar(q)" :key="o.value" :value="o.value">${o.label}</option>
+      </select>
+      <div class="v3-chip-list" v-if="barreraOpcionesMarcadas(q).length">
+        <button type="button" class="v3-chip" v-for="o in barreraOpcionesMarcadas(q)" :key="o.value" @click="toggleBarreraOpcion(q,o.value)">${o.label} <span class="v3-chip-remove">✕</span></button>
+      </div>
+    </div>
+    <div v-else-if="q.tipo==='multiple'">
       <div class="form-check" v-for="o in barreraOpciones(q)" :key="o.value">
         <input class="form-check-input" type="checkbox" :checked="nuevaBarrera.v[q.key].indexOf(o.value)>=0" @change="toggleBarreraOpcion(q, o.value)">
         <label class="form-check-label small">${o.label}</label>
@@ -633,13 +719,18 @@
 {{ end }}
 
 {{ define "rv3_aviso_borrador" }}
-<!-- REG-15/D20 · Mientras el Caso es borrador las entidades, barreras y remisiones se guardan aparte y se crean al
-     pasar a Iniciado; después son un registro de solo lectura. -->
+<!-- REG-15/D20 · Mientras el Caso no esté Terminado las entidades, barreras y remisiones se pueden seguir
+     agregando y editando aquí; se materializan (y, si GS_5 es «Sí», se crea la remisión) al presionar
+     "Finalizar registro". Después son un registro de solo lectura.
+     BUG-1 (acuerdo reunión 4-dic): antes el aviso decía que esto se bloqueaba al pasar a Iniciado -- pero esa
+     transición es automática al completar la tríada, antes de que el agente llegue siquiera a este módulo, así
+     que en la práctica nunca se alcanzaba a agregar la entidad que dispara la remisión. Ahora se edita hasta
+     Finalizar, no hasta Iniciado. -->
 <div v-if="!entitiesReadOnly" class="alert alert-warning py-2 small">
-  <b>Borrador:</b> las entidades, las barreras y la remisión a otros equipos se crean cuando el Caso pase a <b>Iniciado</b> (al completar Contacto e identificación, Datos personales, Contacto de apoyo, Hechos de violencia y Características del agresor). Después quedan como un registro de solo lectura: deja todo registrado y guardado antes de completar esa información.
+  Las entidades, las barreras y la remisión a otros equipos se guardan aquí mientras el Caso no esté terminado, y se crean (la remisión incluida) al presionar <b>Finalizar registro</b>. Después quedan como un registro de solo lectura.
 </div>
 <div v-else class="alert alert-info py-2 small">
-  El Caso ya dejó de ser borrador: las entidades, las barreras y la remisión a otros equipos quedaron como un registro de solo lectura. Los cambios posteriores se hacen en las pestañas del detalle del caso.
+  El Caso ya está terminado: las entidades, las barreras y la remisión a otros equipos quedaron como un registro de solo lectura. Los cambios posteriores se hacen en las pestañas del detalle del caso.
 </div>
 {{ end }}
 
@@ -656,6 +747,16 @@
     </div>
   </div>
   <textarea v-else-if="campo.tipo==='textarea'" class="form-control" rows="2" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)"></textarea>
+  <!-- AJU-8: más de 4 opciones -> dropdown "+ Agregar opción..." + chips, como en Seguimiento -->
+  <div v-else-if="campo.tipo==='multiple' && muchasOpciones(opcionesPara(campo))" class="v3-multi-select">
+    <select class="form-control" value="" @change="onAgregarMultiple(campo,$event)">
+      <option value="">+ Agregar opción...</option>
+      <option v-for="o in opcionesSinMarcar(campo)" :key="o.icode" :value="o.icode">${etiqueta(campo,o)}</option>
+    </select>
+    <div class="v3-chip-list" v-if="opcionesMarcadas(campo).length">
+      <button type="button" class="v3-chip" v-for="o in opcionesMarcadas(campo)" :key="o.icode" @click="toggleMarcado(campo.id,o.icode)">${etiqueta(campo,o)} <span class="v3-chip-remove">✕</span></button>
+    </div>
+  </div>
   <div v-else-if="campo.tipo==='multiple'">
     <div class="form-check" v-for="o in opcionesPara(campo)" :key="o.icode">
       <input class="form-check-input" type="checkbox" :checked="estaMarcado(campo.id,o.icode)" @change="toggleMarcado(campo.id,o.icode)">

@@ -26,9 +26,10 @@ Ver detalle en [notificaciones-plan-v2-an.md](./notificaciones-plan-v2-an.md) y 
 
 | Rol | Código | Alcance en pantalla |
 |---|---|---|
-| Agente de Seguimiento | `op` | Oficios asignados como `agent_id`; gestiona `por_proyectar` y `en_correccion` |
+| Agente de Seguimiento | `op` | Oficios asignados como `agent_id`; gestiona `por_proyectar` y `en_correccion`. Colas «Por proyectar» y «Por corregir» filtran esos estados de sus oficios |
 | Revisor Operativo | `ro` | Mismo alcance que `op` |
-| Agente de Notificaciones | `an` | Ve todos los oficios; gestiona cualquier oficio en estado gestionable; tab "Mis Oficios" filtra por los 3 `notificationUserId*` propios |
+| Agente de Notificaciones | `an` | Ve todos los oficios. Colas: Por Revisar, Por corregir (solo ve `en_correccion`), Por radicar y Por registrar respuesta (`radicado`) |
+| Supervisor | `sv` | Mismas colas que `an`, sobre todos los oficios. Consulta: no ve Gestionar y el API rechaza sus acciones |
 
 ---
 
@@ -55,7 +56,7 @@ Ver detalle en [notificaciones-plan-v2-an.md](./notificaciones-plan-v2-an.md) y 
 
 **Nombre del evento:** Cuando carga la pantalla
 **Tipo:** Lifecycle
-**Descripción:** Se ejecuta al montar el componente Vue. Verifica que el rol del usuario sea válido (`op`, `ro` o `an`), construye la URL del API con paginación server-side y carga la primera página de oficios desde BD.
+**Descripción:** Se ejecuta al montar el componente Vue. Verifica que el rol del usuario sea válido (`op`, `ro`, `an` o `sv`), construye la URL del API con paginación server-side y carga la primera página de oficios desde BD.
 **Requerido:** Sí
 
 📄 [Ver flujo → flow-E01-cuando-carga-pantalla.md](./Flujos/flow-E01-cuando-carga-pantalla.md)

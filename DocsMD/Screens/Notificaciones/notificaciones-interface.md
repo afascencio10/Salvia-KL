@@ -1,6 +1,6 @@
 # Notificaciones — Interfaz
 
-Pantalla que gestiona el flujo completo de oficios enviados a entidades para atender barreras institucionales de casos VBG. El operador (`op`) y revisor operativo (`ro`) proyectan y corrigen oficios; el agente de notificaciones (`an`) los revisa, radica y registra respuestas. Cada oficio sigue un flujo de estados: `por_proyectar → para_revisar → aprobacion_juridica → para_radicar → radicado → respondido`, con una rama de corrección que devuelve al estado `para_revisar`.
+Pantalla que gestiona el flujo completo de oficios enviados a entidades para atender barreras institucionales de casos VBG. El operador (`op`) y revisor operativo (`ro`) proyectan y corrigen oficios; el agente de notificaciones (`an`) los revisa, radica y registra respuestas. El supervisor (`sv`) consulta las mismas colas que `an` y no gestiona. Cada oficio sigue un flujo de estados: `por_proyectar → para_revisar → aprobacion_juridica → para_radicar → radicado → respondido`, con una rama de corrección que devuelve al estado `para_revisar`.
 
 La pantalla carga oficios paginados desde el backend (5 por página), aplica filtros y tabs directamente en la base de datos, y permite gestionarlos mediante modales específicos por estado.
 
@@ -35,19 +35,26 @@ Pantalla: Notificaciones
 │
 ├── Encabezado
 │   ├── Título: "Notificaciones Salvia"
-│   └── Subtítulo: "Gestión de oficios asignados a tu rol"
+│   ├── Subtítulo (op, ro, an): "Gestión de oficios asignados a tu rol"
+│   └── Subtítulo (sv): "Consulta de oficios"
 │
-├── Tabs [rol op / ro — v1 actual]
+├── Tabs [rol op / ro]
 │   ├── Tab "Todos mis oficios"
-│   └── Tab "Oficios por gestionar"
-│       └── Badge con pendingCount del API
+│   ├── Tab "Oficios por gestionar"
+│   │   └── Badge con pendingCount del API
+│   ├── Tab "Por proyectar" — estado `por_proyectar` de sus oficios, badge `countPorProyectar`
+│   └── Tab "Por corregir" — estado `en_correccion` de sus oficios, badge `countPorCorregir`
+│       └── Aquí sí gestionan: el botón Gestionar abre el modal de corrección
 │
-├── Tabs [rol an]
+├── Tabs [rol an y sv]
 │   ├── Tab "Todos"
 │   ├── Tab "Por Revisar" — estado `para_revisar`, badge `countPorRevisar`
+│   ├── Tab "Por corregir" — estado `en_correccion`, badge `countPorCorregir`
+│   │   └── El an no gestiona esta cola; la atienden op y ro
 │   ├── Tab "Por radicar" — estado `aprobacion_juridica`, badge `countPorRadicar`
-│   └── Tab "Por responder" — estado `radicado`, badge `countPorResponder`
-│       Los badges cuentan todos los oficios del sistema en ese estado y no cambian con la pestaña ni con los filtros de texto.
+│   └── Tab "Por registrar respuesta" — estado `radicado`, badge `countPorResponder`
+│       Los badges de an/sv cuentan todos los oficios del sistema en ese estado y no cambian con la pestaña ni con los filtros de texto.
+│       El sv ve las mismas colas y no tiene botón Gestionar.
 │       Mis Oficios y Oficios por gestionar quedan comentados en el template.
 │
 ├── [v-if: isLoading] Estado de carga
@@ -65,7 +72,7 @@ Pantalla: Notificaciones
 │   ├── Input texto "Número de identidad"
 │   ├── Input texto "Entidad"
 │   ├── Input texto "Número radicado"
-│   └── [v2, solo rol an] 3 dropdowns de agentes an activos:
+│   └── [rol an y sv] 3 dropdowns de agentes an activos:
 │       ├── Select "Revisado por" (todos los an activos)
 │       ├── Select "Radicado por" (solo an con general_user_can_radicar = true)
 │       └── Select "Respuesta registrada por" (todos los an activos)
@@ -157,7 +164,7 @@ Modales (renderizados siempre, visibles según activeModal)
 
 | Aspecto | Detalle |
 |---|---|
-| Visible para | Todos los roles (`op`, `ro`, `an`) |
+| Visible para | Todos los roles de la pantalla (`op`, `ro`, `an`, `sv`) |
 | Fuente de datos | `notificationUserIdReview`, `notificationUserIdRadicado`, `notificationUserIdResponse` del API |
 | Resolución de nombre | Catálogo de agentes `an` cargado en frontend, o campos `*Name` enriquecidos desde backend |
 | Líneas mostradas | Solo las acciones que tengan agente registrado |

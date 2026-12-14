@@ -11,9 +11,19 @@ const (
 	FollowUpStatusPendiente    = "PENDIENTE"
 	FollowUpStatusRealizado    = "REALIZADO"
 	FollowUpStatusVencido      = "VENCIDO"
+	// FollowUpStatusNoCompletado: el formulario se inició (form_submission_id) pero no
+	// se terminó dentro de la gracia (FollowUpGraciaEnProcesoDias tras el día programado).
+	// Igual que VENCIDO: no se continúa y no cuenta en la numeración.
+	FollowUpStatusNoCompletado = "NO_COMPLETADO"
 	FollowUpStatusReprogramado = "REPROGRAMADO"
 	FollowUpStatusCerrado      = "CERRADO"
 )
+
+// FollowUpGraciaEnProcesoDias: 48 h de gracia para terminar un seguimiento ya
+// iniciado. Programado el día D, se puede terminar hasta el final de D+2 (hora
+// Colombia); desde D+3 queda NO_COMPLETADO. Debe coincidir con GRACIA_EN_PROCESO_DIAS
+// de get_case_detail_sv.html.
+const FollowUpGraciaEnProcesoDias = 2
 
 // FollowUpV2 representa la tabla salvia.follow_up_v2 (Fase 2).
 type FollowUpV2 struct {

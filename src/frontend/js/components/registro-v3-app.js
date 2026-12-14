@@ -18,7 +18,6 @@ var GS_ETIQUETAS_FINALIZAR_V3 = {
   GS_14: '¿Ya se reportó a alguna entidad?',
   GS_16: '¿Salvia debe activar rutas en el marco de la debida diligencia?',
   GS_17: '¿Se identificaron barreras?',
-  GS_18: '¿Activar alerta inminente?',
 };
 
 // Estilos de la pantalla (REG-05 y REG-01). Se inyectan desde aquí y no desde un <style> del HTML porque Vue ignora
@@ -39,6 +38,14 @@ var GS_ETIQUETAS_FINALIZAR_V3 = {
     '.v3-menu .nav-link { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }',
     '.v3-menu .nav-link.v3-bloqueado { color: #6c757d; }',
     '@media (max-width: 767px) { .v3-form { display: block; } }',
+    // AJU-8: selección múltiple con muchas opciones -- dropdown "+ Agregar opción..." + chips removibles,
+    // en vez de la lista larga de checkboxes (mismo patrón visual que el dropdown+chips de Seguimiento v4).
+    '.v3-multi-select { display: flex; flex-direction: column; gap: 8px; }',
+    '.v3-chip-list { display: flex; flex-wrap: wrap; gap: 6px; }',
+    '.v3-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid #0d6efd; background: #0d6efd; color: #fff; cursor: pointer; }',
+    '.v3-chip:hover:not(:disabled) { background: #0b5ed7; border-color: #0a58ca; }',
+    '.v3-chip:disabled { cursor: default; opacity: .85; }',
+    '.v3-chip-remove { font-size: 11px; opacity: .85; }',
   ].join('\n');
   var el = document.createElement('style');
   el.id = 'registro-v3-estilos';
@@ -108,6 +115,10 @@ var RegistroV3App = Vue.createApp({
       // entity_branch, igual que case-entities.js / Seguimiento (ver
       // registro-v3-pendientes.md § B).
       geoDepartamentos: [],
+      // AJU-4: municipios reales (security.city) por cada campo tipo 'municipio_dependiente'
+      // (HV_5 depende de HV_4, DP_28 depende de DP_27) -- mismo endpoint /api/v1/locations/cities
+      // que el buscador de abajo. Llave = id del campo municipio (ej. "HV_5"), valor = opciones.
+      municipiosPorCampo: {},
       entidadCiudades: [], entidadMunicipios: [], entidadesDisponibles: [],
       entidadBuscando: false, obligacionesEntidad: [], obligacionesCargando: false,
       errorEntidad: '',
@@ -395,6 +406,7 @@ var RegistroV3App = Vue.createApp({
             if (todas[k] !== undefined) filtradas[k] = todas[k];
           });
           self.answers = filtradas;
+          self.cargarTodosMunicipiosDependientes(); // AJU-4: repuebla HV_5/DP_28 si su departamento ya tenía respuesta
           // REG-34: el resto del Tamizaje se muestra si alguna de las cinco iniciales quedó en «Sí».
           self.tzRevelarResto = TAMIZAJE_GENERALES_V3.some(function (c) { return c.inicial && filtradas[c.id] === 'true'; });
           self.entidades = data.entities || [];
@@ -599,6 +611,65 @@ var RegistroV3App = Vue.createApp({
         actuales.push(icode);
       }
       this.answers[id] = actuales.join(',');
+    },
+
+    // AJU-8: con más de UMBRAL_MULTISELECT_DROPDOWN_V3 opciones, un campo 'multiple' se ve como
+    // dropdown "+ Agregar opción..." + chips removibles en vez de la lista de checkboxes -- mismo
+    // umbral y mismo patrón visual en toda la pantalla (genérico, GS, criterios de remisión y barreras).
+    muchasOpciones: function (opciones) {
+      return !!opciones && opciones.length > UMBRAL_MULTISELECT_DROPDOWN_V3;
+    },
+    opcionesMarcadas: function (campo) {
+      var self = this;
+      return this.opcionesPara(campo).filter(function (o) { return self.estaMarcado(campo.id, o.icode); });
+    },
+    opcionesSinMarcar: function (campo) {
+      var self = this;
+      return this.opcionesPara(campo).filter(function (o) { return !self.estaMarcado(campo.id, o.icode); });
+    },
+    // value="" fijo en el <select> (igual que dinamic-form.js): al elegir una opción, esta desaparece
+    // de opcionesSinMarcar y el <select> vuelve a mostrar "+ Agregar opción..." en el siguiente render.
+    onAgregarMultiple: function (campo, e) {
+      var v = e.target.value;
+      if (!v) return;
+      this.toggleMarcado(campo.id, v, campo.max);
+    },
+
+    // AJU-5 (hallazgo de Laura, 4-dic): antes HV_10 mezclaba en una sola lista los subtipos de TODOS
+    // los tipos marcados en HV_9 (opcionesPara solo concatenaba las categorías sin distinguirlas).
+    // Esto arma un grupo por cada tipo marcado, cada uno con sus propias opciones -- mismo umbral y
+    // mismo patrón visual de AJU-8, pero aplicado por grupo en vez de sobre la lista ya mezclada.
+    subtiposAgrupados: function (campo) {
+      if (!campo || !campo.subtipoDe) return [];
+      var self = this;
+      var tiposSeleccionados = (this.answers[campo.subtipoDe] || '').split(',').filter(function (v) { return v; });
+      var campoTipo = this.camposPorId[campo.subtipoDe];
+      var tipoOpts = this.opcionesPara(campoTipo);
+      var grupos = [];
+      tiposSeleccionados.forEach(function (icode) {
+        var opt = tipoOpts.filter(function (o) { return o.icode === icode; })[0];
+        var suf = opt && TIPO_A_SUFIJO_SUBTIPO_V3[opt.code];
+        if (!suf) return;
+        var cat = 'victim_case_form2_subtype_violence_experienced_' + suf;
+        grupos.push({ tipoIcode: icode, tipoLabel: self.etiqueta(campoTipo, opt), opciones: self.enumCatalog[cat] || [] });
+      });
+      return grupos;
+    },
+    // Variantes de opcionesMarcadas/opcionesSinMarcar/onAgregarMultiple que reciben la lista de
+    // opciones de un grupo en vez de resolverla de campo.opciones/enumCategory -- subtiposAgrupados
+    // ya la resolvió por grupo.
+    opcionesMarcadasDe: function (campoId, opciones) {
+      var self = this;
+      return (opciones || []).filter(function (o) { return self.estaMarcado(campoId, o.icode); });
+    },
+    opcionesSinMarcarDe: function (campoId, opciones) {
+      var self = this;
+      return (opciones || []).filter(function (o) { return !self.estaMarcado(campoId, o.icode); });
+    },
+    onAgregarMultipleDe: function (campoId, max, e) {
+      var v = e.target.value;
+      if (!v) return;
+      this.toggleMarcado(campoId, v, max);
     },
 
     // Resuelve el `code` (no el icode) de la respuesta actual de un campo
@@ -1076,6 +1147,10 @@ var RegistroV3App = Vue.createApp({
       return this.answers['TZP_24'] === 'true' || this.answers['TZNP_24'] === 'true';
     },
     tzWasPartner: function () { return this.calcularWasPartner(); },
+    // AJU-6 (acuerdo reunión 4-dic): la rama de Tamizaje en realidad combina DOS variables
+    // (esOsigd x wasPartner) -- antes la etiqueta solo mostraba wasPartner ("Pareja/No pareja") y
+    // escondía cuál de los 4 tamizajes (Feminicidio/Homicidio abyecto x Pareja/No pareja) se aplicó.
+    tzEsOsigd: function () { return this.calcularEsOsigd(); },
     tzListaPareja: function () { return TAMIZAJE_PAREJA_V3; },
     tzListaNoPareja: function () { return TAMIZAJE_NO_PAREJA_V3; },
 
@@ -1123,6 +1198,53 @@ var RegistroV3App = Vue.createApp({
         .then(function (r) { return r.json(); })
         .then(function (data) { self.geoDepartamentos = Array.isArray(data) ? data : []; })
         .catch(function () { self.geoDepartamentos = []; });
+    },
+    // AJU-4: todos los campos del catálogo con tipo 'municipio_dependiente' (HV_5, DP_28...) --
+    // se calcula de los módulos en vez de mantener una lista aparte, para no desincronizarse.
+    camposMunicipioDependiente: function () {
+      var out = [];
+      this.modulos.forEach(function (m) {
+        m.campos.forEach(function (c) { if (c.tipo === 'municipio_dependiente') out.push(c); });
+      });
+      return out;
+    },
+    // Carga los municipios reales del departamento respondido en campo.dependeDe. `resetear` solo es
+    // true cuando el agente ACABA de cambiar ese departamento en pantalla (ver
+    // onCambiaDepartamentoDependiente) -- al abrir un Caso existente se llama sin resetear, para no
+    // borrar una respuesta ya guardada mientras carga la lista.
+    cargarMunicipiosDependiente: function (campo, resetear) {
+      if (resetear) this.answers[campo.id] = '';
+      this.municipiosPorCampo[campo.id] = [];
+      var deptoId = DEPARTAMENTO_ID_V3[this.answers[campo.dependeDe]];
+      if (!deptoId) return;
+      var self = this;
+      fetch('/api/v1/locations/cities?department_id=' + deptoId)
+        .then(function (r) { return r.json(); })
+        .then(function (data) { self.municipiosPorCampo[campo.id] = Array.isArray(data) ? data : []; })
+        .catch(function () { self.municipiosPorCampo[campo.id] = []; });
+    },
+    // Enganchado al @change de CUALQUIER dropdown genérico (campo.opciones) -- si el campo que cambió
+    // es el departamento del que depende alguno de HV_5/DP_28, recarga su lista de municipios.
+    onCambiaDepartamentoDependiente: function (deptoCampoId) {
+      var self = this;
+      this.camposMunicipioDependiente()
+        .filter(function (c) { return c.dependeDe === deptoCampoId; })
+        .forEach(function (c) { self.cargarMunicipiosDependiente(c, true); });
+    },
+    // Repuebla todos los selectores de municipio al abrir un Caso existente, sin tocar sus respuestas.
+    cargarTodosMunicipiosDependientes: function () {
+      var self = this;
+      this.camposMunicipioDependiente().forEach(function (c) { self.cargarMunicipiosDependiente(c, false); });
+    },
+    // El municipio ya guardado (texto libre, de antes de AJU-4) puede no estar en la lista real --
+    // se antepone como opción para no perderlo de vista hasta que el agente elija uno de la lista.
+    opcionesMunicipioDependiente: function (campo) {
+      var actual = this.answers[campo.id];
+      var lista = this.municipiosPorCampo[campo.id] || [];
+      if (actual && !lista.some(function (o) { return o.label === actual; })) {
+        return [{ label: actual, value: '__actual__' }].concat(lista);
+      }
+      return lista;
     },
     recargarEntidadesBarreras: function () {
       var self = this;
@@ -1504,6 +1626,21 @@ var RegistroV3App = Vue.createApp({
       this.toggleEnArray(v[q.key], valor);
       // La perspectiva profesional solo aplica con la gestión «alerta».
       if (q.key === 'gestion' && v.gestion.indexOf('alerta') === -1) v.perspectiva = '';
+    },
+    // AJU-8, variante del formulario de barrera: acá el valor es un array (nuevaBarrera.v[q.key]),
+    // no el CSV de answers -- mismo patrón de dropdown + chips, mismo umbral.
+    barreraOpcionesSinMarcar: function (q) {
+      var marcadas = this.nuevaBarrera.v[q.key] || [];
+      return this.barreraOpciones(q).filter(function (o) { return marcadas.indexOf(o.value) < 0; });
+    },
+    barreraOpcionesMarcadas: function (q) {
+      var marcadas = this.nuevaBarrera.v[q.key] || [];
+      return this.barreraOpciones(q).filter(function (o) { return marcadas.indexOf(o.value) >= 0; });
+    },
+    onAgregarBarreraMultiple: function (q, e) {
+      var v = e.target.value;
+      if (!v) return;
+      this.toggleBarreraOpcion(q, v);
     },
     barreraVacio: function (q) {
       var val = this.nuevaBarrera.v[q.key];
