@@ -28,6 +28,7 @@ const CloseReasonLegacy = "legado"
 // observación (co/dp) se concatena en el cliente, no aquí.
 var closeReasonLabels = map[string]string{
 	"ni": "Inválido por No información Mínima",
+	"rp": "Inválido por Cierre por reporte de prueba",
 	"nc": "Inválido por Cierre por no contacto",
 	"co": "Inválido por Cierre por no competencia",
 	"dp": "Inválido por Cierre por decisión de la persona",

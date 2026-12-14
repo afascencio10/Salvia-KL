@@ -212,7 +212,7 @@
             },
 
             // ------------------------------------------------------------
-            // M-02 — "No información mínima" (M-03 "Reporte de prueba" removido)
+            // M-02 — "No información mínima" ('ni') y M-03 "Cierre por reporte de prueba" ('rp', AJU-2)
             // ------------------------------------------------------------
 
             cerrarPrevio: function(code) {
@@ -469,6 +469,7 @@
             closeReasonLabelFor: function(code, observation) {
                 var map = {
                     ni: 'Inválido por No información Mínima',
+                    rp: 'Inválido por Cierre por reporte de prueba',
                     nc: 'Inválido por Cierre por no contacto',
                     co: 'Inválido por Cierre por no competencia',
                     dp: 'Inválido por Cierre por decisión de la persona',

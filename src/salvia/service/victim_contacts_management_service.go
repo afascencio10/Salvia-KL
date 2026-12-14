@@ -53,7 +53,8 @@ func (s *victimContactsManagementService) GetDetail(ctx context.Context, icode s
 	return detail, nil
 }
 
-var validCloseReasonCodes = map[string]bool{"ni": true, "nc": true, "co": true, "dp": true, "ap": true}
+// 'rp' — Cierre por reporte de prueba (AJU-2): datos ficticios o registros de verificación técnica; queda Inválido.
+var validCloseReasonCodes = map[string]bool{"ni": true, "rp": true, "nc": true, "co": true, "dp": true, "ap": true}
 
 // deferredCloseReasonCodes — motivos que existen en el catálogo (migración) pero que NINGÚN endpoint puede
 // escribir todavía: 'ap' (Apertura de caso) depende de M-10, diferido. Sin este bloqueo, una llamada directa a
