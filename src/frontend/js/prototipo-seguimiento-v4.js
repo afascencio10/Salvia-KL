@@ -403,8 +403,27 @@ function humanField(field) {
     return String(v);
 }
 
+// Fecha de hoy en hora local (YYYY-MM-DD) y límites del año que acepta el prototipo.
+function protoHoy() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+var PROTO_FECHA_MIN = '1900-01-01';
+var PROTO_FECHA_MAX = '2100-12-31';
+
 var FieldView = {
     props: { field: { type: Object, required: true } },
+    computed: {
+        // «futura» pide hoy o después; «pasada» pide hoy o antes. Sin regla, solo el rango del año.
+        minAttr: function () {
+            if (this.field.type !== 'date') return undefined;
+            return this.field.rule === 'future' ? protoHoy() : PROTO_FECHA_MIN;
+        },
+        maxAttr: function () {
+            if (this.field.type !== 'date') return undefined;
+            return this.field.rule === 'past' ? protoHoy() : PROTO_FECHA_MAX;
+        },
+    },
     emits: ['set'],
     methods: {
         isOn: function (v) {
@@ -444,8 +463,9 @@ var FieldView = {
                 :disabled="blocked(o.v)" @click="choose(o.v)">{{ o.l }}</button>
         </div>
         <textarea v-else-if="field.type==='text'" class="df-textarea" :value="field.value || ''" @input="onInput"></textarea>
-        <input v-else-if="field.type==='input' || field.type==='date'" class="df-input"
-            :type="field.type==='date' ? 'date' : 'text'" :value="field.value || ''" @input="onInput">
+        <input v-else-if="field.type==='input' || field.type==='date' || field.type==='time'" class="df-input"
+            :type="field.type==='date' || field.type==='time' ? field.type : 'text'" :min="minAttr" :max="maxAttr"
+            :value="field.value || ''" @input="onInput">
         <select v-else-if="field.type==='select'" class="df-select" :value="field.value || ''" @change="onInput">
             <option value="">Seleccione</option>
             <option v-for="o in field.options" :key="o.v" :value="o.v">{{ o.l }}</option>
@@ -530,7 +550,9 @@ var SeguimientoV4App = {
                 options: opt.options || (type === 'bool' ? YN : []),
                 exclusive: opt.exclusive || '',
                 disabledValues: opt.disabledValues || [],
-                error: this.errors[path] || '',
+                rule: opt.rule || '',
+                pairDate: opt.pairDate || '',
+                error: this.errors[path] || this.valueProblem({ type: type, value: value, rule: opt.rule || '', pairDate: opt.pairDate || '' }),
             };
         },
         info: function (key, text) { return { kind: 'info', key: key, text: text }; },
@@ -626,7 +648,7 @@ var SeguimientoV4App = {
             b.push(this.field('risk.hechos', 'bool', '¿Se registraron nuevos hechos de violencia desde el último seguimiento?', { required: true }));
             if (this.a.risk.hechos === 'si') {
                 b.push(this.field('risk.hechosTexto', 'text', 'Registre los nuevos hechos: tiempo, modo, lugar y relación de la víctima con la persona agresora', { required: true }));
-                b.push(this.field('risk.hechosFecha', 'date', 'Fecha en la que se presentaron los hechos', { required: true }));
+                b.push(this.field('risk.hechosFecha', 'date', 'Fecha en la que se presentaron los hechos', { required: true, rule: 'past' }));
             }
             b.push(this.field('risk.protectores', 'multi', 'Indique si estos factores protectores se presentan en el caso', {
                 required: true, exclusive: 'ninguna', options: opts(PROTECTORES),
@@ -663,7 +685,7 @@ var SeguimientoV4App = {
                 b.push(this.info('m-ext', 'Este seguimiento es extemporáneo. Registre profesional, justificación y fecha. El cuestionario es el del momento elegido arriba.'));
                 b.push(this.field('ext.profesional', 'input', 'Profesional que realiza este seguimiento', { required: true }));
                 b.push(this.field('ext.justificacion', 'text', 'Justificación del seguimiento extemporáneo', { required: true }));
-                b.push(this.field('ext.fecha', 'date', 'Fecha del seguimiento extemporáneo', { required: true }));
+                b.push(this.field('ext.fecha', 'date', 'Fecha del seguimiento extemporáneo', { required: true, rule: 'past' }));
             }
             if (m === '1') b = b.concat(this.momento1(p));
             if (m === '2') b = b.concat(this.momento2(p));
@@ -879,7 +901,7 @@ var SeguimientoV4App = {
             f.push(this.field(base + '.entidad', 'select', 'Entidad', { required: true, options: entOpts }));
             if (ent.entidad === 'otra') f.push(this.field(base + '.otraEntidad', 'input', 'Otra ¿cuál?', { required: true }));
             f.push(this.field(base + '.radicado', 'input', 'Número de radicado (NUNC, medida de protección). Escriba tipo y número', { required: true, hint: 'Ejemplo: NUNC 2026120956789' }));
-            f.push(this.field(base + '.fecha', 'date', 'Fecha en la que reportó a la entidad', { required: true }));
+            f.push(this.field(base + '.fecha', 'date', 'Fecha en la que reportó a la entidad', { required: true, rule: 'past' }));
             var acc = optsNames(ACCIONES[ent.sector] || ACCIONES.otra);
             f.push(this.field(base + '.completadas', 'multi', 'Acciones institucionales completadas', { required: true, options: acc }));
             f.push(this.field(base + '.pendientes', 'multi', 'Acciones institucionales pendientes', { required: true, options: acc }));
@@ -985,7 +1007,7 @@ var SeguimientoV4App = {
         },
         fieldsBarreraComunes: function (base, bar) {
             var f = [];
-            f.push(this.field(base + '.fecha', 'date', 'Fecha en la que se presentó la barrera (aproximada)', { required: true }));
+            f.push(this.field(base + '.fecha', 'date', 'Fecha en la que se presentó la barrera (aproximada)', { required: true, rule: 'past' }));
             f.push(this.field(base + '.funcionario', 'input', 'Funcionario/a o dependencia donde se presentó la barrera', { required: true }));
             f = f.concat(this.territoryFields(base).slice(0, 2));
             var depto = this.val(base + '.depto');
@@ -1122,6 +1144,27 @@ var SeguimientoV4App = {
             }
             return { id: 'conclusion', title: 'Conclusión del ciclo de atención', desc: 'Criterio, motivo y acción institucional', blocks: b };
         },
+        // Mensaje si el valor escrito no es válido; vacío si está bien o sin llenar.
+        valueProblem: function (f) {
+            var v = f.value;
+            if (v == null || String(v).trim() === '') return '';
+            if (f.type === 'date') {
+                var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+                var d = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+                if (!d || d.getUTCMonth() !== +m[2] - 1 || v < PROTO_FECHA_MIN || v > PROTO_FECHA_MAX) return 'Fecha no válida';
+                if (f.rule === 'past' && v > protoHoy()) return 'La fecha no puede ser futura';
+                if (f.rule === 'future' && v < protoHoy()) return 'La fecha no puede ser anterior a hoy';
+            }
+            if (f.type === 'time') {
+                if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return 'Hora no válida (HH:MM)';
+                if (f.pairDate && getPath(this.a, f.pairDate) === protoHoy()) {
+                    var n = new Date();
+                    var ahora = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+                    if (v <= ahora) return 'La hora ya pasó';
+                }
+            }
+            return '';
+        },
         isEmpty: function (field) {
             var v = field.value;
             if (field.type === 'multi') return !v || !v.length;
@@ -1132,7 +1175,10 @@ var SeguimientoV4App = {
             var self = this;
             function walk(blocks) {
                 (blocks || []).forEach(function (block) {
-                    if (block.kind === 'field' && block.required && self.isEmpty(block)) missing.push(block);
+                    if (block.kind === 'field') {
+                        var problema = block.required && self.isEmpty(block) ? 'Obligatorio' : self.valueProblem(block);
+                        if (problema) missing.push({ path: block.path, msg: problema });
+                    }
                     if (block.kind === 'card' || block.kind === 'panel') walk(block.fields);
                     if (block.kind === 'repeater') {
                         (block.items || []).forEach(function (item) { walk(item.fields); });
@@ -1158,7 +1204,7 @@ var SeguimientoV4App = {
             var missing = this.missingOf(this.current);
             if (missing.length) {
                 var errors = {};
-                missing.forEach(function (m) { errors[m.path] = 'Obligatorio'; });
+                missing.forEach(function (m) { errors[m.path] = m.msg || 'Obligatorio'; });
                 this.errors = errors;
                 this.popupText = 'Revise los campos marcados en esta sección.';
                 this.popup = true;
@@ -1178,7 +1224,7 @@ var SeguimientoV4App = {
                 var miss = this.missingOf(this.sections[s]);
                 if (miss.length) {
                     var errs = {};
-                    miss.forEach(function (m) { errs[m.path] = 'Obligatorio'; });
+                    miss.forEach(function (m) { errs[m.path] = m.msg || 'Obligatorio'; });
                     this.errors = errs;
                     this.popupText = 'Falta completar "' + this.sections[s].title + '".';
                     this.popup = true;
