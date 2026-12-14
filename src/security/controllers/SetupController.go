@@ -346,6 +346,8 @@ func SetupUpdateUserRoleTeam(login string, dataInput string, connData *db.ConnDa
 	if err != nil {
 		return http.StatusInternalServerError, `{"error":"Error obteniendo roles actuales: ` + err.Error() + `"}`
 	}
+	prevTeam := user.GeneralUserTeam
+	rolesChanged := roleCodeSetChanged(currentRoles, req.RoleCodes)
 
 	// 5. Iniciar transacción
 	if _, err = db.StartTransaction(connData, &dbClientConfig, &dbServerConfig); err != nil {
@@ -385,12 +387,22 @@ func SetupUpdateUserRoleTeam(login string, dataInput string, connData *db.ConnDa
 	}
 
 	// 9. Actualizar team (fuera de la transacción — operación independiente)
+	teamChanged := false
 	if req.Team != "" {
 		var connTeam db.ConnData
 		defer db.ReleaseConnection(&connTeam)
 		if teamErr := security_daos.UpdateGeneralUserTeamByICode(user.GeneralUserICode, req.Team, &connTeam, &dbClientConfig, &dbServerConfig); teamErr != nil {
+			// El rol ya quedó guardado: si cambió, la sesión no puede seguir con el anterior.
+			if rolesChanged {
+				utils.RemoveCommonSessionsByUserICode(user.GeneralUserICode)
+			}
 			return http.StatusInternalServerError, `{"error":"Roles actualizados pero falló el team: ` + teamErr.Error() + `"}`
 		}
+		teamChanged = req.Team != prevTeam
+	}
+
+	if rolesChanged || teamChanged {
+		utils.RemoveCommonSessionsByUserICode(user.GeneralUserICode)
 	}
 
 	return http.StatusOK, `{"success":true,"login":"` + login + `","icode":"` + user.GeneralUserICode + `"}`

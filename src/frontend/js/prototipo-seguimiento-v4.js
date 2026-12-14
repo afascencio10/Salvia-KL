@@ -914,10 +914,6 @@ var SeguimientoV4App = {
             if (ent.entidad === 'otra') f.push(this.field(base + '.otraEntidad', 'text', 'Otra ¿cuál?', { required: true }));
             f.push(this.field(base + '.radicado', 'text', 'Número de radicado, NUNC o medida de protección. Escriba tipo y número', { required: true }));
             f.push(this.field(base + '.fecha', 'date', 'Fecha en la que reportó a la entidad', { required: true }));
-            f.push(this.field(base + '.completadas', 'multi', 'Acciones institucionales completadas', { required: true, options: obligaciones }));
-            if ((ent.completadas || []).indexOf('otra') !== -1) {
-                f.push(this.field(base + '.otraCompletada', 'text', 'Cuál acción completada', { required: true }));
-            }
             f.push(this.field(base + '.pendientes', 'multi', 'Acciones institucionales pendientes', {
                 required: true, exclusive: 'ninguna', options: this.conNinguna(obligaciones),
             }));
