@@ -1,33 +1,18 @@
 package controller
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
+	"bitsflow/internal/models"
+
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
-// Tipos del Directorio de Entidades contra el nombre de la entidad en la hoja 4.
-// Solo los que corresponden sin ambigüedad.
-//
-// Queda fuera AL (alcaldías): ya tienen sede en los 1121 municipios y el
-// directorio solo agregaría duplicados. También quedan fuera RU y LE, que no son
-// entidades, y los que el equipo no ha confirmado todavía: hospitales, centros
-// de salud, IPS/EPS y clínicas contra "IPS"; centros zonales contra ICBF o
-// Defensorías de Familia; CAIVAS y CAVIF como sedes de Fiscalía; y Personería,
-// Defensoría, Procuraduría y UARIV, que no están en la hoja 4.
-var entidadPorTipoDirectorio = map[string]string{
-	"FI": "Fiscalía General de la Nación (FGN)",
-	"CF": "Comisarías de Familia",
-	"PN": "Policía Nacional de Colombia",
-	"IP": "Inspecciones de Policía",
-	"JZ": "Jueces de Control de Garantías/Civil Municipal o Promiscuo/Familia/Tutela",
-	"IC": "Instituto Colombiano de Bienestar Familiar (ICBF)",
-	"SS": "Secretarías de Salud (Dptal./Distrital/Municipal)",
-	"SE": "Secretarías de Educación",
-	"SG": "Secretarias de la Mujer",
-	"GO": "Gobernaciones",
-}
+// Ver models.EntidadPorTipoDirectorio.
+var entidadPorTipoDirectorio = models.EntidadPorTipoDirectorio
 
 const maxTextoSede = 254
 
@@ -39,51 +24,109 @@ func recortaTexto(texto string, max int) string {
 	if len(r) <= max {
 		return texto
 	}
-	return string(r[:max])
+	return strings.TrimSpace(string(r[:max]))
 }
+
+const maxOmitidasListadas = 200
+
+// Sin municipio, la app móvil igual los lista enteros.
+var tiposNacionales = map[string]bool{
+	models.DirectoryTypeRedUrgencias:     true,
+	models.DirectoryTypeLineasEmergencia: true,
+}
+
+func genericaDelSector(sector string) string { return models.GenericaDelSector(sector) }
 
 type sedeOmitida struct {
 	Nombre    string `json:"nombre"`
+	Tipo      string `json:"tipo"`
 	Municipio string `json:"municipio"`
 	Motivo    string `json:"motivo"`
 }
 
-type sedesDirectorioResult struct {
-	SedesCreadas    int           `json:"sedesCreadas"`
-	SedesYaExistian int           `json:"sedesYaExistian"`
-	Omitidas        []sedeOmitida `json:"omitidas,omitempty"`
-	Errores         []string      `json:"errores,omitempty"`
-	DryRun          bool          `json:"dryRun"`
+type resumenTipo struct {
+	Registros       int `json:"registros"`
+	SedesCreadas    int `json:"sedesCreadas"`
+	SedesYaExistian int `json:"sedesYaExistian"`
+	Omitidas        int `json:"omitidas"`
 }
 
-// MigrateSedesDirectorio crea una sede en salvia.entity_branch por cada registro
-// del Directorio de Entidades cuyo tipo corresponda a una entidad de la hoja 4.
-// El icode de la sede es el id del registro del directorio, así que volver a
-// correrla no duplica nada.
+type sedesDirectorioResult struct {
+	Aplicado             bool                    `json:"aplicado"`
+	Registros            int                     `json:"registros"`
+	SedesCreadas         int                     `json:"sedesCreadas"`
+	SedesYaExistian      int                     `json:"sedesYaExistian"`
+	ContactosGuardados   int                     `json:"contactosGuardados"`
+	SedesOtraSinRegistro int                     `json:"sedesOtraSinRegistro"`
+	TextosRecortados     int                     `json:"textosRecortados"`
+	PorTipo              map[string]*resumenTipo `json:"porTipo"`
+	OmitidasPorMotivo    map[string]int          `json:"omitidasPorMotivo"`
+	Omitidas             []sedeOmitida           `json:"omitidas,omitempty"`
+}
+
+// MigrateSedesDirectorio lleva todo el Directorio de Entidades a salvia.entity_branch
+// y copia su contacto, horario, tipo, sector y estado a salvia.entity_branch_contact.
+// Cada registro queda con el id del directorio como icode, así que volver a
+// correrla no duplica nada, y el contacto que ya exista no se sobrescribe.
+//
+// Sin parámetros solo simula y devuelve el reporte; con aplicar=true escribe, todo
+// en una transacción: si algo falla no queda nada a medias.
 //
 // No crea sedes en municipios homónimos. El directorio resolvió varias filas al
 // municipio equivocado — la Fiscalía Seccional de Armenia, Quindío quedó con el
 // DIVIPOLA de Armenia, Antioquia — y ahí el dato de origen está mal, no la
 // migración. Esas filas salen en "omitidas" para corregirlas en el directorio.
 //
-//	POST /api/v1/admin/migrate/sedes-directorio?dry_run=true
+//	POST /api/v1/admin/migrate/sedes-directorio              (simula)
+//	POST /api/v1/admin/migrate/sedes-directorio?aplicar=true (escribe)
 func (c *MigrateController) MigrateSedesDirectorio(ctx *gin.Context) {
-	dryRun := ctx.Query("dry_run") == "true"
-	res := sedesDirectorioResult{DryRun: dryRun}
-	db := c.db.WithContext(ctx.Request.Context())
+	aplicar := ctx.Query("aplicar") == "true"
+	res := sedesDirectorioResult{
+		Aplicado:          aplicar,
+		PorTipo:           map[string]*resumenTipo{},
+		OmitidasPorMotivo: map[string]int{},
+	}
+	err := c.db.WithContext(ctx.Request.Context()).Transaction(func(db *gorm.DB) error {
+		return migraSedesDirectorio(db, aplicar, &res)
+	})
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "no se guardó nada: " + err.Error()})
+		return
+	}
+	ctx.JSON(http.StatusOK, res)
+}
 
+type sedeFila struct {
+	ID        string   `gorm:"column:id"`
+	Nombre    string   `gorm:"column:name"`
+	Direccion string   `gorm:"column:address"`
+	Tipo      string   `gorm:"column:type"`
+	Sector    *string  `gorm:"column:sector"`
+	Telefono  *string  `gorm:"column:phone"`
+	Correo    *string  `gorm:"column:email"`
+	Horario   *string  `gorm:"column:opening_hours"`
+	Activo    bool     `gorm:"column:active"`
+	Municipio *string  `gorm:"column:city_name"`
+	TownCode  string   `gorm:"column:town_code"`
+	Latitud   *float64 `gorm:"column:latitude"`
+	Longitud  *float64 `gorm:"column:longitude"`
+}
+
+func migraSedesDirectorio(db *gorm.DB, aplicar bool, res *sedesDirectorioResult) error {
 	type entidadFila struct {
 		EntityID   int64  `gorm:"column:entity_id"`
 		EntityName string `gorm:"column:entity_name"`
+		ICode      string `gorm:"column:entity_i_code"`
 	}
 	var entidades []entidadFila
-	if err := db.Raw(`SELECT entity_id, entity_name FROM salvia.entity`).Scan(&entidades).Error; err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error listando entidades: " + err.Error()})
-		return
+	if err := db.Raw(`SELECT entity_id, entity_name, entity_i_code FROM salvia.entity`).Scan(&entidades).Error; err != nil {
+		return fmt.Errorf("listando entidades: %w", err)
 	}
 	idPorClave := make(map[string]int64, len(entidades))
+	idPorICode := make(map[string]int64, len(entidades))
 	for _, e := range entidades {
 		idPorClave[claveNombre(e.EntityName)] = e.EntityID
+		idPorICode[e.ICode] = e.EntityID
 	}
 
 	// Un mismo nombre de municipio en varios departamentos: el directorio no
@@ -95,90 +138,230 @@ func (c *MigrateController) MigrateSedesDirectorio(ctx *gin.Context) {
 		esHomonimo[claveNombre(n)] = true
 	}
 
-	tipos := make([]string, 0, len(entidadPorTipoDirectorio))
-	for tipo := range entidadPorTipoDirectorio {
-		tipos = append(tipos, tipo)
+	// Sede que ya tiene cada registro: por icode, o la enlazada desde «Otra ¿cuál?».
+	var pares []struct {
+		DirID    string `gorm:"column:dir_id"`
+		BranchID int64  `gorm:"column:branch_id"`
+	}
+	if err := db.Raw(`
+		SELECT d.id AS dir_id, eb.entity_branch_id AS branch_id
+		FROM salvia.directories d
+		JOIN salvia.entity_branch eb
+		  ON eb.entity_branch_i_code = d.id OR eb.entity_branch_id = d.entity_branch_id
+		ORDER BY d.id, (eb.entity_branch_i_code = d.id) DESC`).Scan(&pares).Error; err != nil {
+		return fmt.Errorf("buscando sedes existentes: %w", err)
+	}
+	sedeDe := make(map[string]int64, len(pares))
+	for _, p := range pares {
+		if _, ok := sedeDe[p.DirID]; !ok {
+			sedeDe[p.DirID] = p.BranchID
+		}
+	}
+
+	var conContacto []int64
+	if err := db.Raw(`SELECT entity_branch_id FROM salvia.entity_branch_contact`).Scan(&conContacto).Error; err != nil {
+		return fmt.Errorf("listando contactos: %w", err)
+	}
+	tieneContacto := make(map[int64]bool, len(conContacto))
+	for _, id := range conContacto {
+		tieneContacto[id] = true
+	}
+
+	// Una sede de alcaldía por municipio: a ella va el contacto de los registros AL.
+	var alcaldias []struct {
+		Town string `gorm:"column:town"`
+		ID   int64  `gorm:"column:id"`
+	}
+	if idAlc := idPorClave[claveNombre(entidadAlcaldias)]; idAlc != 0 {
+		if err := db.Raw(`SELECT LEFT(entity_branch_town_code, 5) AS town, MIN(entity_branch_id) AS id
+		        FROM salvia.entity_branch WHERE entity_id = ? GROUP BY 1`, idAlc).Scan(&alcaldias).Error; err != nil {
+			return fmt.Errorf("listando alcaldías: %w", err)
+		}
+	}
+	alcaldiaDe := make(map[string]int64, len(alcaldias))
+	for _, a := range alcaldias {
+		if a.Town != "" {
+			alcaldiaDe[a.Town] = a.ID
+		}
 	}
 
 	// town_i_code guarda el DIVIPOLA cuando viene, igual que lo lee el Directorio
 	// de Entidades; si no, se cae al menor centro poblado del municipio.
-	type sedeFila struct {
-		ID        string   `gorm:"column:id"`
-		Nombre    string   `gorm:"column:name"`
-		Direccion string   `gorm:"column:address"`
-		Tipo      string   `gorm:"column:type"`
-		Municipio string   `gorm:"column:city_name"`
-		TownCode  string   `gorm:"column:town_code"`
-		Latitud   *float64 `gorm:"column:latitude"`
-		Longitud  *float64 `gorm:"column:longitude"`
-	}
 	var filas []sedeFila
-	err := db.Raw(`
-		SELECT d.id, d.name, d.address, d.type, c.city_name,
+	if err := db.Raw(`
+		SELECT d.id, d.name, d.address, d.type, d.sector, d.phone, d.email, d.opening_hours, d.active,
+		       c.city_name,
 		       COALESCE(NULLIF(TRIM(d.town_i_code), ''),
-		                (SELECT MIN(t.town_code) FROM security.town t WHERE t.city_id = c.city_id)) AS town_code,
+		                (SELECT MIN(t.town_code) FROM security.town t WHERE t.city_id = c.city_id), '') AS town_code,
 		       d.latitude, d.longitude
 		FROM salvia.directories d
-		JOIN security.city c ON c.city_i_code = d.city_id
-		WHERE d.active = true AND d.type IN ?
-		ORDER BY d.name`, tipos).Scan(&filas).Error
-	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error listando el directorio: " + err.Error()})
-		return
+		LEFT JOIN security.city c ON c.city_i_code = d.city_id
+		ORDER BY d.name`).Scan(&filas).Error; err != nil {
+		return fmt.Errorf("listando el directorio: %w", err)
 	}
 
-	for _, fila := range filas {
+	contacto := func(branchID int64, f sedeFila, tipo string) error {
+		if branchID != 0 && tieneContacto[branchID] {
+			return nil
+		}
+		res.ContactosGuardados++
+		if branchID != 0 {
+			tieneContacto[branchID] = true
+		}
+		if !aplicar {
+			return nil
+		}
+		return db.Exec(`
+			INSERT INTO salvia.entity_branch_contact
+				(entity_branch_id, phone, email, opening_hours, type, sector, active)
+			VALUES (?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (entity_branch_id) DO NOTHING`,
+			branchID, f.Telefono, f.Correo, f.Horario, tipo, f.Sector, f.Activo).Error
+	}
+
+	for _, f := range filas {
+		tipo := strings.ToUpper(strings.TrimSpace(f.Tipo))
+		f.Sector = models.SectorDeTipoDirectorio(tipo, f.Sector)
+		rt := res.PorTipo[tipo]
+		if rt == nil {
+			rt = &resumenTipo{}
+			res.PorTipo[tipo] = rt
+		}
+		rt.Registros++
+		res.Registros++
+
 		omite := func(motivo string) {
-			res.Omitidas = append(res.Omitidas, sedeOmitida{
-				Nombre: fila.Nombre, Municipio: fila.Municipio, Motivo: motivo,
-			})
+			rt.Omitidas++
+			res.OmitidasPorMotivo[motivo]++
+			if len(res.Omitidas) < maxOmitidasListadas {
+				municipio := ""
+				if f.Municipio != nil {
+					municipio = *f.Municipio
+				}
+				res.Omitidas = append(res.Omitidas, sedeOmitida{Nombre: f.Nombre, Tipo: tipo, Municipio: municipio, Motivo: motivo})
+			}
 		}
-
-		nombreEntidad := entidadPorTipoDirectorio[fila.Tipo]
-		clave := claveNombre(nombreEntidad)
-		if alias, ok := nombreEnBase[nombreEntidad]; ok {
-			clave = claveNombre(alias)
-		}
-		entityID, hayEntidad := idPorClave[clave]
-		if !hayEntidad {
-			omite("la entidad " + nombreEntidad + " todavía no existe: corre antes entidades-acciones")
-			continue
-		}
-		if strings.TrimSpace(fila.TownCode) == "" {
-			omite("sin municipio resuelto")
-			continue
-		}
-		if esHomonimo[claveNombre(fila.Municipio)] {
-			omite("el municipio " + fila.Municipio + " existe en más de un departamento y el directorio no distingue cuál")
-			continue
-		}
-
-		var existe int64
-		db.Raw(`SELECT COUNT(*) FROM salvia.entity_branch WHERE entity_branch_i_code = ?`, fila.ID).Scan(&existe)
-		if existe > 0 {
+		yaExiste := func(branchID int64) error {
+			rt.SedesYaExistian++
 			res.SedesYaExistian++
+			return contacto(branchID, f, tipo)
+		}
+
+		if id, ok := sedeDe[f.ID]; ok {
+			if err := yaExiste(id); err != nil {
+				return fmt.Errorf("%s: %w", f.Nombre, err)
+			}
 			continue
 		}
-		res.SedesCreadas++
-		if dryRun {
+		if tipo == models.DirectoryTypeAlcaldia {
+			id := alcaldiaDe[models.DivipolaMunicipio(f.TownCode)]
+			if id == 0 {
+				omite("no hay sede de alcaldía en ese municipio")
+				continue
+			}
+			if err := yaExiste(id); err != nil {
+				return fmt.Errorf("%s: %w", f.Nombre, err)
+			}
 			continue
 		}
 
-		nombre := recortaTexto(fila.Nombre, maxTextoSede)
-		err := db.Exec(`
-			INSERT INTO salvia.entity_branch
-				(entity_branch_i_code, entity_branch_creation_date, entity_branch_update_date,
-				 entity_branch_name, entity_branch_description, entity_branch_address,
-				 entity_branch_latitude, entity_branch_longitude,
-				 entity_branch_town_code, entity_id, entity_branch_source)
-			VALUES (?, now(), now(), ?, ?, ?, ?, ?, ?, ?, 's')`,
-			fila.ID, nombre, nombre, recortaTexto(fila.Direccion, maxTextoSede),
-			fila.Latitud, fila.Longitud, fila.TownCode, entityID).Error
-		if err != nil {
-			res.SedesCreadas--
-			res.Errores = append(res.Errores, fila.Nombre+": "+err.Error())
+		var entityID int64
+		if nombreEntidad, ok := entidadPorTipoDirectorio[tipo]; ok {
+			clave := claveNombre(nombreEntidad)
+			if alias, ok := nombreEnBase[nombreEntidad]; ok {
+				clave = claveNombre(alias)
+			}
+			if entityID = idPorClave[clave]; entityID == 0 {
+				omite("la entidad " + nombreEntidad + " no existe: corre antes entidades-acciones")
+				continue
+			}
+		} else {
+			sector := ""
+			if f.Sector != nil {
+				sector = strings.ToUpper(strings.TrimSpace(*f.Sector))
+			}
+			icode := genericaDelSector(sector)
+			if entityID = idPorICode[icode]; entityID == 0 {
+				omite("falta la entidad genérica " + icode + ": corre antes sedes-genericas")
+				continue
+			}
+		}
+
+		town := strings.TrimSpace(f.TownCode)
+		switch {
+		case f.Municipio == nil && tiposNacionales[tipo]:
+			town = ""
+		case f.Municipio == nil:
+			omite("sin municipio")
+			continue
+		case esHomonimo[claveNombre(*f.Municipio)]:
+			omite("el municipio existe en más de un departamento y el directorio no distingue cuál")
+			continue
+		case town == "":
+			omite("el municipio no tiene centro poblado")
+			continue
+		}
+
+		nombre := recortaTexto(f.Nombre, maxTextoSede)
+		direccion := recortaTexto(f.Direccion, maxTextoSede)
+		if len([]rune(strings.TrimSpace(f.Nombre))) > maxTextoSede || len([]rune(strings.TrimSpace(f.Direccion))) > maxTextoSede {
+			res.TextosRecortados++
+		}
+		if direccion == "" {
+			direccion = direccionSinRegistrar
+		}
+
+		var id int64
+		if aplicar {
+			err := db.Raw(`
+				INSERT INTO salvia.entity_branch
+					(entity_branch_i_code, entity_branch_creation_date, entity_branch_update_date,
+					 entity_branch_name, entity_branch_description, entity_branch_address,
+					 entity_branch_latitude, entity_branch_longitude,
+					 entity_branch_town_code, entity_id, entity_branch_source)
+				VALUES (?, now(), now(), ?, ?, ?, ?, ?, ?, ?, 's')
+				RETURNING entity_branch_id`,
+				f.ID, nombre, nombre, direccion, f.Latitud, f.Longitud, town, entityID).Scan(&id).Error
+			if err != nil {
+				return fmt.Errorf("%s: %w", f.Nombre, err)
+			}
+		}
+		rt.SedesCreadas++
+		res.SedesCreadas++
+		if err := contacto(id, f, tipo); err != nil {
+			return fmt.Errorf("%s: %w", f.Nombre, err)
 		}
 	}
 
-	ctx.JSON(http.StatusOK, res)
+	// Sedes «Otra ¿cuál?» (gs-…) que nunca tuvieron registro en el directorio.
+	var otras []struct {
+		ID     int64  `gorm:"column:id"`
+		Sector string `gorm:"column:sector"`
+	}
+	if err := db.Raw(`
+		SELECT eb.entity_branch_id AS id, COALESCE(e.entity_sector, '') AS sector
+		FROM salvia.entity_branch eb JOIN salvia.entity e ON e.entity_id = eb.entity_id
+		WHERE eb.entity_branch_i_code LIKE 'gs-%'`).Scan(&otras).Error; err != nil {
+		return fmt.Errorf("listando sedes Otra: %w", err)
+	}
+	for _, o := range otras {
+		if tieneContacto[o.ID] {
+			continue
+		}
+		res.SedesOtraSinRegistro++
+		if !aplicar {
+			continue
+		}
+		var sector *string
+		if s, ok := models.SectorEntidadADirectorio(o.Sector); ok {
+			sector = &s
+		}
+		if err := db.Exec(`
+			INSERT INTO salvia.entity_branch_contact (entity_branch_id, type, sector, active)
+			VALUES (?, ?, ?, true) ON CONFLICT (entity_branch_id) DO NOTHING`,
+			o.ID, models.DirectoryTypeOtra, sector).Error; err != nil {
+			return fmt.Errorf("sede Otra %d: %w", o.ID, err)
+		}
+	}
+	return nil
 }

@@ -11,6 +11,7 @@ import (
 
 	legacydb "bitsflow/common/db"
 	"bitsflow/common/utils"
+	"bitsflow/internal/models"
 	salvia_config "bitsflow/salvia/config"
 	"bitsflow/salvia/service"
 	security_ctrl "bitsflow/security/controllers"
@@ -143,6 +144,10 @@ func altaUsuarioEntidad(ctx context.Context, d altaDeps, directoryID string, nue
 		if entidadDeTipoDirectorio(tipo) == "" {
 			return http.StatusBadRequest, errorJSON("Ese tipo de entidad no admite usuario: desmarca la opción de crearlo.")
 		}
+		// Su sede ya existe y es compartida: agregarla con el usuario no se puede deshacer limpio.
+		if tipo == models.DirectoryTypeAlcaldia {
+			return http.StatusBadRequest, errorJSON("Las alcaldías ya tienen sede: crea el usuario desde su registro del Directorio.")
+		}
 		id, status, msg := d.crearDirectorio(ctx, *nuevo)
 		if status != 0 {
 			return status, errorJSON(msg)
@@ -177,7 +182,7 @@ func altaUsuarioEntidad(ctx context.Context, d altaDeps, directoryID string, nue
 
 	resp, _ := json.Marshal(gin.H{
 		"directoryId": directoryID, "branchICode": sede.ICode, "branchName": sede.BranchName,
-		"entityName": sede.EntityName, "login": strings.TrimSpace(u.Login), "sedeCreada": creada,
+		"entityName": sede.EntityName, "login": strings.TrimSpace(u.Login), "sedeCreada": creada || creoDirectorio,
 	})
 	return http.StatusCreated, resp
 }
@@ -221,30 +226,21 @@ func (c *DirectoryEntityUserController) deps(s utils.CommonSession) altaDeps {
 		},
 		asegurarSede: func(ctx context.Context, directoryID string) (sedeResuelta, bool, int, string) {
 			sede, status, msg := resolverSedeDeDirectorio(c.db.WithContext(ctx), directoryID)
-			if status != 0 || sede.Existe {
-				return sede, false, status, msg
-			}
-			if err := crearSedeDeDirectorio(c.db.WithContext(ctx), sede); err != nil {
-				log.Printf("[ERROR] alta-usuario-entidad: crear sede id=%q error=%v", directoryID, err)
-				return sede, false, http.StatusInternalServerError, "no se pudo crear la sede de la entidad"
-			}
-			return sede, true, 0, ""
+			return sede, false, status, msg
 		},
 		rolEntidad: func(ctx context.Context) string { return rolEntidadICode(c.db.WithContext(ctx)) },
 		crearUsuario: func(payload string) (int, string) {
 			return security_ctrl.SetGeneralUser(payload, s, &legacydb.ConnData{}, c.clientCfg, c.serverCfg)
 		},
-		deshacer: func(ctx context.Context, directoryID string, borrarDirectorio bool, sedeICode string, borrarSede bool) {
-			db := c.db.WithContext(ctx)
-			if borrarSede && sedeICode != "" {
-				if err := db.Exec(`DELETE FROM salvia.entity_branch WHERE entity_branch_i_code = ?`, sedeICode).Error; err != nil {
-					log.Printf("[ERROR] alta-usuario-entidad: no se pudo deshacer la sede %q: %v", sedeICode, err)
-				}
+		deshacer: func(ctx context.Context, directoryID string, borrarDirectorio bool, _ string, _ bool) {
+			// El registro es la sede: borrarla se lleva su contacto (ON DELETE CASCADE). La
+			// ventana de tiempo es una red de seguridad: nunca se borra una sede antigua.
+			if !borrarDirectorio {
+				return
 			}
-			if borrarDirectorio {
-				if err := db.Exec(`DELETE FROM salvia.directories WHERE id = ?`, directoryID).Error; err != nil {
-					log.Printf("[ERROR] alta-usuario-entidad: no se pudo deshacer el registro %q: %v", directoryID, err)
-				}
+			if err := c.db.WithContext(ctx).Exec(`DELETE FROM salvia.entity_branch
+				WHERE entity_branch_i_code = ? AND entity_branch_creation_date > now() - interval '10 minutes'`, directoryID).Error; err != nil {
+				log.Printf("[ERROR] alta-usuario-entidad: no se pudo deshacer el registro %q: %v", directoryID, err)
 			}
 		},
 	}

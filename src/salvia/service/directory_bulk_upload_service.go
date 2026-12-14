@@ -202,7 +202,10 @@ func (u *directoryUpsert) upsertRow(ctx context.Context, row int, get func(strin
 		return false, name, err
 	}
 
-	address := cleanDirectoryValue(get(colDireccion))
+	// La sede guarda nombre y dirección en 254 caracteres: se recortan acá para que la llave
+	// de coincidencia sea la misma al volver a cargar el archivo.
+	name = truncateRunes(name, 254)
+	address := truncateRunes(cleanDirectoryValue(get(colDireccion)), 254)
 	if address == "" {
 		address = directoryNoAddress
 	}
@@ -290,6 +293,10 @@ func (u *directoryUpsert) resolveCity(ctx context.Context, depID uint64, municip
 	if score < 1000 && looksLikeSeveralMunicipalities(municipio) {
 		return nil, fmt.Errorf("la fila trae varios municipios ('%s'); debe venir uno por fila", municipio)
 	}
+	if i < 0 && len(cities) == 1 {
+		// Bogotá D.C.: el archivo trae la localidad ("Bogotá - Localidad Usme"), no el municipio.
+		return &cities[0], nil
+	}
 	if i < 0 {
 		return nil, fmt.Errorf("municipio '%s' no encontrado en el departamento", municipio)
 	}
@@ -345,6 +352,13 @@ func cleanDirectoryValue(v string) string {
 		return ""
 	}
 	return v
+}
+
+func truncateRunes(s string, max int) string {
+	if r := []rune(s); len(r) > max {
+		return strings.TrimSpace(string(r[:max]))
+	}
+	return s
 }
 
 func optionalDirectoryValue(v string) *string {

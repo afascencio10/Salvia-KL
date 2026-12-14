@@ -29,6 +29,7 @@ func NewEntityBranchAPIController(db *gorm.DB) *EntityBranchAPIController {
 
 func (c *EntityBranchAPIController) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/entity-branches", c.ListByTownCode)
+	rg.GET("/entity-branches/:branchId/contact", c.GetContact)
 	rg.GET("/entity-branches/:branchId/obligations", c.ListObligationsByBranch)
 	rg.GET("/entity-branches/:branchId/usuarios-entidad", c.CountEntityUsers)
 	// Ruta aparte y no /entity-branches/by-directory/:id: ese segmento chocaría
@@ -45,6 +46,57 @@ func (c *EntityBranchAPIController) RegisterRoutes(rg *gin.RouterGroup) {
 	// servicio lo iba a atrapar porque ninguno pasa por el router real de
 	// Gin. El frontend de V3 sigue llamando el mismo path sin cambios: la
 	// respuesta es idéntica (mismo CompetenceOptions, con institutions=nil).
+}
+
+// branchContactSQL junta la sede con su contacto (salvia.entity_branch_contact),
+// que es donde el Directorio guarda teléfono, correo y horario. Una sede
+// deshabilitada en el Directorio no devuelve contacto.
+const branchContactSQL = `
+SELECT eb.entity_branch_name AS branch_name,
+       COALESCE(e.entity_name, '') AS organization,
+       COALESCE(eb.entity_branch_address, '') AS address,
+       COALESCE((SELECT t.town_name FROM security.town t WHERE t.town_code = eb.entity_branch_town_code LIMIT 1), '') AS town,
+       COALESCE(d.phone, '') AS phone,
+       COALESCE(d.email, '') AS email,
+       COALESCE(d.opening_hours, '') AS opening_hours
+FROM salvia.entity_branch eb
+LEFT JOIN salvia.entity e ON e.entity_id = eb.entity_id
+LEFT JOIN salvia.entity_branch_contact d ON d.entity_branch_id = eb.entity_branch_id AND d.active
+WHERE eb.entity_branch_id = ?`
+
+type branchContact struct {
+	BranchName   string `gorm:"column:branch_name" json:"branchName"`
+	Organization string `gorm:"column:organization" json:"organization"`
+	Address      string `gorm:"column:address" json:"address"`
+	Town         string `gorm:"column:town" json:"town"`
+	Phone        string `gorm:"column:phone" json:"phone"`
+	Email        string `gorm:"column:email" json:"email"`
+	OpeningHours string `gorm:"column:opening_hours" json:"openingHours"`
+}
+
+// GetContact devuelve la información de contacto de una sede.
+//
+//	GET /api/v1/entity-branches/:branchId/contact
+func (c *EntityBranchAPIController) GetContact(ctx *gin.Context) {
+	if requireSession(ctx) == nil {
+		return
+	}
+	id, err := strconv.ParseInt(ctx.Param("branchId"), 10, 64)
+	if err != nil || id <= 0 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "branchId inválido"})
+		return
+	}
+	var contacto branchContact
+	if err := c.db.WithContext(ctx.Request.Context()).Raw(branchContactSQL, id).Scan(&contacto).Error; err != nil {
+		log.Printf("[ERROR] entity-branch contact: id=%d error=%v", id, err)
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+		return
+	}
+	if contacto.BranchName == "" {
+		ctx.JSON(http.StatusNotFound, gin.H{"error": "sede no encontrada"})
+		return
+	}
+	ctx.JSON(http.StatusOK, contacto)
 }
 
 // CountEntityUsers cuenta los usuarios de Mi Salvia ligados a la sede.
@@ -155,7 +207,9 @@ func (c *EntityBranchAPIController) ListByTownCode(ctx *gin.Context) {
 			eb.entity_branch_id, eb.entity_branch_i_code, eb.entity_branch_name
 		FROM salvia.entity_branch eb
 		JOIN salvia.entity e ON e.entity_id = eb.entity_id
-		WHERE ` + dondeAplica
+		WHERE NOT EXISTS (SELECT 1 FROM salvia.entity_branch_contact bc
+		                  WHERE bc.entity_branch_id = eb.entity_branch_id AND NOT bc.active)
+		  AND ` + dondeAplica
 	if entitySectorCode != "" {
 		consulta += ` AND e.entity_sector = ?`
 		args = append(args, entitySectorCode)
