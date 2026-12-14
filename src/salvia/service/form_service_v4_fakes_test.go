@@ -168,6 +168,9 @@ func (f *v4LetterFake) FindByAgentIDWithRelations(context.Context, string) ([]mo
 func (f *v4LetterFake) FindByNotificationUserIDWithRelations(context.Context, string) ([]models.EntityLetterWithRelations, error) {
 	return nil, nil
 }
+func (f *v4LetterFake) FindHistory(context.Context, string) ([]repository.EntityLetterHistoryRow, error) {
+	return nil, nil
+}
 func (f *v4LetterFake) FindWithRelationsFilteredPaginated(context.Context, repository.EntityLetterListFilter, int, int) (repository.EntityLetterListResult, error) {
 	return repository.EntityLetterListResult{}, nil
 }

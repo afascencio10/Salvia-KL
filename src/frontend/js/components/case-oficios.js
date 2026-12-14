@@ -103,6 +103,12 @@
         .co-card-asunto { font-size: 12px; color: #4b5563; margin-bottom: 8px; line-height: 1.4; }
         .co-card-doc { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5106A7; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .co-card-fecha { font-size: 11px; color: #9ca3af; }
+        .co-card-proyecto { font-size: 12px; color: #374151; margin-bottom: 4px; }
+        .co-traza-wrap { overflow-x: auto; }
+        .co-traza { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .co-traza th, .co-traza td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        .co-traza th { font-size: 10.5px; color: #9ca3af; text-transform: uppercase; }
+        .co-card-agente { font-size: 12px; color: #374151; margin-bottom: 6px; }
 
         .co-badge {
             display: inline-block;
@@ -169,7 +175,7 @@
             background: #fff;
             border-radius: 16px;
             width: 100%;
-            max-width: 560px;
+            max-width: 760px;
             max-height: 90vh;
             display: flex;
             flex-direction: column;
@@ -244,7 +250,7 @@ const CO_STATUS_LABELS = {
     aprobacion_juridica: 'Aprobación jurídica',
     para_radicar:        'Para radicar',
     radicado:            'Radicado',
-    respondido:          'Respondido',
+    respondido:          'Respuesta de entidad',
 };
 const CO_NIVEL_LABELS = {
     nacional:      'Nacional',
@@ -275,6 +281,8 @@ app.component('case-oficios', {
             temaActivo:          null,
             estadoActivo:        null,
             oficioSeleccionado:  null,
+            historial:           [],
+            historialEstado:     '', // cargando | prohibido | error
         };
     },
 
@@ -311,7 +319,7 @@ app.component('case-oficios', {
                 const query = this.barrierId
                     ? 'barrierId=' + encodeURIComponent(this.barrierId)
                     : 'caseId=' + encodeURIComponent(this.caseId);
-                const res = await fetch('/api/v1/entity-letters?' + query);
+                const res = await fetch('/api/v1/entity-letters?conAgentes=true&' + query);
                 if (res.status === 401) { window.location.href = '/static/landing.html'; return; }
                 if (!res.ok) throw new Error('Error ' + res.status);
                 const data = await res.json();
@@ -334,6 +342,22 @@ app.component('case-oficios', {
 
         abrirDetalle(oficio) {
             this.oficioSeleccionado = oficio;
+            this.cargarHistorial(oficio);
+        },
+
+        async cargarHistorial(oficio) {
+            this.historial = [];
+            this.historialEstado = 'cargando';
+            try {
+                const res = await fetch('/api/v1/entity-letters/' + encodeURIComponent(oficio.id) + '/history');
+                if (this.oficioSeleccionado !== oficio) return; // ya se abrió otro
+                if (res.status === 403) { this.historialEstado = 'prohibido'; return; }
+                if (!res.ok) throw new Error('Error ' + res.status);
+                this.historial = (await res.json()).items || [];
+                this.historialEstado = '';
+            } catch (e) {
+                if (this.oficioSeleccionado === oficio) this.historialEstado = 'error';
+            }
         },
 
         cerrarDetalle() {
@@ -341,6 +365,25 @@ app.component('case-oficios', {
         },
 
         /* ── Presentación ─────────────────────────────────────────────────── */
+
+        // Quiénes de Notificaciones tienen o han movido el oficio, en orden del ciclo.
+        agentesNotificaciones(o) {
+            return [
+                ['Asignado a', o.notificationUserId, o.notificationUserName],
+                ['Revisado por', o.notificationUserIdReview, o.reviewByName],
+                ['Radicado por', o.notificationUserIdRadicado, o.radicadoByName],
+                ['Respuesta registrada por', o.notificationUserIdResponse, o.responseByName],
+            ].filter(a => a[1]).map(a => ({ rol: a[0], nombre: a[2] || 'Usuario no identificado' }));
+        },
+
+        proyectadoPor(o) {
+            return o.projectedByName || (o.state === 'por_proyectar' ? 'Sin proyectar' : 'Sin registro');
+        },
+
+        ultimoAgente(o) {
+            const ultimo = this.agentesNotificaciones(o).pop();
+            return ultimo ? ultimo.rol + ': ' + ultimo.nombre : 'Sin agente de notificaciones aún';
+        },
 
         asuntoResuelto(oficio) {
             return oficio.subject || oficio.asuntoRadicado || oficio.asuntoRespuesta || '';
@@ -420,7 +463,7 @@ app.component('case-oficios', {
                     <option value="aprobacion_juridica">Aprobación jurídica</option>
                     <option value="para_radicar">Para radicar</option>
                     <option value="radicado">Radicado</option>
-                    <option value="respondido">Respondido</option>
+                    <option value="respondido">Respuesta de entidad</option>
                 </select>
             </div>
         </div>
@@ -454,6 +497,9 @@ app.component('case-oficios', {
                 <div v-if="oficio.urlKofax" class="co-card-doc">
                     <i class="fas fa-file-pdf"></i> \${ truncateUrl(oficio.urlKofax) }
                 </div>
+
+                <div class="co-card-proyecto">Proyectado por: <strong>\${ proyectadoPor(oficio) }</strong></div>
+                <div class="co-card-agente"><i class="fas fa-user co-card-icon"></i> \${ ultimoAgente(oficio) }</div>
 
                 <div class="co-card-fecha">\${ formatDate(oficio.createdAt) }</div>
             </div>
@@ -505,7 +551,7 @@ app.component('case-oficios', {
                             <span class="co-mfield-value"><a :href="'mailto:' + oficioSeleccionado.correoEntidad" class="co-link">\${ oficioSeleccionado.correoEntidad }</a></span>
                         </div>
                         <div v-if="oficioSeleccionado.urlKofax" class="co-mfield co-mfield--full">
-                            <span class="co-mfield-label">Documento</span>
+                            <span class="co-mfield-label">Ruta del documento</span>
                             <span class="co-mfield-value">
                                 <i class="fas fa-file-pdf" style="color:#5106A7;margin-right:4px"></i>
                                 <a :href="oficioSeleccionado.urlKofax" target="_blank" rel="noopener" class="co-link">\${ oficioSeleccionado.urlKofax }</a>
@@ -519,6 +565,48 @@ app.component('case-oficios', {
                             <span class="co-mfield-label">Actualizado</span>
                             <span class="co-mfield-value">\${ formatDate(oficioSeleccionado.updatedAt) }</span>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Agentes -->
+                <div class="co-msection">
+                    <div class="co-msection-title"><i class="fas fa-user"></i> Agentes</div>
+                    <div class="co-mfields">
+                        <div class="co-mfield">
+                            <span class="co-mfield-label">Proyectado por</span>
+                            <span class="co-mfield-value">\${ proyectadoPor(oficioSeleccionado) }</span>
+                        </div>
+                        <div v-for="a in agentesNotificaciones(oficioSeleccionado)" :key="a.rol" class="co-mfield">
+                            <span class="co-mfield-label">\${ a.rol } (notificaciones)</span>
+                            <span class="co-mfield-value">\${ a.nombre }</span>
+                        </div>
+                        <div v-if="!agentesNotificaciones(oficioSeleccionado).length" class="co-mfield co-mfield--full">
+                            <span class="co-mfield-label">Notificaciones</span>
+                            <span class="co-mfield-value">Ningún agente lo ha tomado todavía.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Trazabilidad -->
+                <div class="co-msection">
+                    <div class="co-msection-title"><i class="fas fa-history"></i> Trazabilidad</div>
+                    <div v-if="historialEstado === 'cargando'" class="co-mfield-value">Cargando trazabilidad...</div>
+                    <div v-else-if="historialEstado === 'prohibido'" class="co-mfield-value">Tu rol no puede ver la trazabilidad.</div>
+                    <div v-else-if="historialEstado === 'error'" class="co-mfield-value" style="color:#b91c1c">No se pudo cargar la trazabilidad.</div>
+                    <div v-else-if="!historial.length" class="co-mfield-value">Este oficio no tiene movimientos registrados.</div>
+                    <div v-else class="co-traza-wrap">
+                        <table class="co-traza">
+                            <thead><tr><th>Fecha</th><th>Acción</th><th>Nombre</th><th>Rol</th><th>Contenido</th></tr></thead>
+                            <tbody>
+                                <tr v-for="(ev, i) in historial" :key="i">
+                                    <td>\${ formatDate(ev.date) }</td>
+                                    <td>\${ ev.action }</td>
+                                    <td>\${ ev.actorName || 'Usuario no identificado' }</td>
+                                    <td>\${ ev.actorRole || '—' }</td>
+                                    <td>\${ ev.description || '—' }</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
 

@@ -1,7 +1,7 @@
 {{ define "notifications/modal_aprobar.html" }}
 {{/* Modal: Radicar oficio — estado aprobacion_juridica
      Rol habilitado: Agente de Notificaciones (an)
-     El agente visualiza la ruta del oficio en el Kofax (solo lectura),
+     El agente visualiza la ruta del documento del oficio (solo lectura),
      completa los datos de radicación y cambia el estado a "radicado".
      Los abogados no pueden devolver el oficio por corregir desde este paso. */}}
 
@@ -15,13 +15,11 @@
 
         <div class="nf-modal-body">
 
-            <p class="nf-modal-desc" v-if="selectedOficio">
-                ${ selectedOficio.title }
-            </p>
+            <nf-entidad v-if="selectedOficio" :branch-id="selectedOficio.entityBranchId" :nombre="selectedOficio.entidad" :correo="selectedOficio.correoEntidad"></nf-entidad>
 
-            <!-- Ruta del Kofax (solo lectura) -->
+            <!-- Ruta del documento (solo lectura) -->
             <div class="nf-modal-form-group">
-                <label class="nf-modal-label">Ruta del oficio en el Kofax</label>
+                <label class="nf-modal-label">Ruta del documento</label>
                 <div v-if="selectedOficio && selectedOficio.urlKofax" class="nf-kofax-link-wrapper">
                     <i class="fas fa-file-alt nf-kofax-icon"></i>
                     <a :href="selectedOficio.urlKofax" target="_blank" rel="noopener" class="nf-kofax-link">

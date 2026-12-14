@@ -145,6 +145,7 @@ type EntityLetterService interface {
 	// Consultas enriquecidas con relaciones (barrier_v2 + victim_case)
 	ListByAgentWithRelations(ctx context.Context, agentID string) ([]models.EntityLetterWithRelations, error)
 	ListByNotificationUserWithRelations(ctx context.Context, notifUserID string) ([]models.EntityLetterWithRelations, error)
+	History(ctx context.Context, id string) ([]repository.EntityLetterHistoryRow, error)
 
 	// ListWithRelationsFiltered devuelve oficios paginados con filtros en BD y conteo de pendientes.
 	ListWithRelationsFiltered(ctx context.Context, filter repository.EntityLetterListFilter, page, limit int) (repository.EntityLetterListResult, error)
@@ -369,6 +370,9 @@ func (s *entityLetterService) PerformAction(ctx context.Context, id string, inpu
 		parsedDate, err := time.Parse("2006-01-02", *input.ResponseDate)
 		if err != nil {
 			return nil, fmt.Errorf("entity_letter: formato de fecha inválido para 'responseDate' (esperado YYYY-MM-DD): %w", err)
+		}
+		if esFechaFutura(*input.ResponseDate, time.Now()) {
+			return nil, fmt.Errorf("entity_letter: la fecha de respuesta no puede ser futura")
 		}
 		fields["correo_remitente"]   = *input.CorreoRemitente
 		fields["asunto_respuesta"]   = *input.AsuntoRespuesta
@@ -602,6 +606,11 @@ func (s *entityLetterService) registrarEventoOficio(
 	}
 }
 
+// esFechaFutura compara el día (YYYY-MM-DD) con el de hoy en Colombia, que no usa horario de verano.
+func esFechaFutura(fecha string, ahora time.Time) bool {
+	return fecha > ahora.In(time.FixedZone("COT", -5*3600)).Format("2006-01-02")
+}
+
 func (s *entityLetterService) Delete(ctx context.Context, id string) error {
 	err := s.repo.Delete(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -632,6 +641,10 @@ func (s *entityLetterService) ListByNotificationUser(ctx context.Context, notifi
 
 func (s *entityLetterService) ListByAgentWithRelations(ctx context.Context, agentID string) ([]models.EntityLetterWithRelations, error) {
 	return s.repo.FindByAgentIDWithRelations(ctx, agentID)
+}
+
+func (s *entityLetterService) History(ctx context.Context, id string) ([]repository.EntityLetterHistoryRow, error) {
+	return s.repo.FindHistory(ctx, id)
 }
 
 func (s *entityLetterService) ListByNotificationUserWithRelations(ctx context.Context, notifUserID string) ([]models.EntityLetterWithRelations, error) {

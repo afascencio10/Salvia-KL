@@ -26,7 +26,7 @@ var entityLetterStateLabels = map[string]string{
 	models.EntityLetterStateAprobacionJuridica: "En aprobación jurídica",
 	models.EntityLetterStateParaRadicar:        "Para radicar",
 	models.EntityLetterStateRadicado:           "Radicado",
-	models.EntityLetterStateRespondido:         "Respondido",
+	models.EntityLetterStateRespondido:         "Respuesta de entidad",
 }
 
 var mecanismoScopeLabels = map[string]string{

@@ -1,7 +1,7 @@
 {{ define "notifications/modal_revisar.html" }}
 {{/* Modal: Revisar oficio — estado para_revisar
      Rol habilitado: Agente de Notificaciones
-     El agente abre el oficio proyectado en el Kofax y decide:
+     El agente abre la ruta del documento del oficio proyectado y decide:
        · Marcar como revisado → aprobacion_juridica  (review_by = userId)
        · Por corregir         → en_correccion */}}
 
@@ -15,13 +15,11 @@
 
         <div class="nf-modal-body">
 
-            <p class="nf-modal-desc" v-if="selectedOficio">
-                ${ selectedOficio.title }
-            </p>
+            <nf-entidad v-if="selectedOficio" :branch-id="selectedOficio.entityBranchId" :nombre="selectedOficio.entidad" :correo="selectedOficio.correoEntidad"></nf-entidad>
 
-            <!-- Enlace al oficio en el Kofax -->
+            <!-- Enlace a la ruta del documento -->
             <div class="nf-modal-form-group">
-                <label class="nf-modal-label">Oficio en el Kofax</label>
+                <label class="nf-modal-label">Ruta del documento</label>
 
                 <div v-if="selectedOficio && selectedOficio.urlKofax" class="nf-kofax-link-wrapper">
                     <i class="fas fa-file-alt nf-kofax-icon"></i>
@@ -48,13 +46,28 @@
                 </span>
             </div>
 
+            <!-- Primero la decisión; las razones solo se piden al devolver -->
+            <div class="nf-modal-form-group" role="radiogroup" aria-label="Decisión">
+                <label class="nf-modal-label">Decisión <span class="nf-required">*</span></label>
+                <div class="nf-reason-checklist">
+                    <label class="nf-reason-check-item">
+                        <input type="radio" value="revisar" v-model="modalForm.decision">
+                        <span>Marcar oficio como revisado</span>
+                    </label>
+                    <label class="nf-reason-check-item">
+                        <input type="radio" value="por_corregir" v-model="modalForm.decision">
+                        <span>Por corregir</span>
+                    </label>
+                </div>
+            </div>
+
             <!-- Razones de corrección -->
-            <div class="nf-modal-form-group nf-reason-correction-group">
+            <div v-if="modalForm.decision === 'por_corregir'" class="nf-modal-form-group nf-reason-correction-group">
                 <label class="nf-modal-label">
                     Razones de corrección
                     <span v-if="!hasReasonCorrectionSelection"
                           style="color:#6c757d;font-weight:400;font-size:0.85em;margin-left:4px;">
-                        (requerido si marca "Por corregir")
+                        (seleccione al menos una)
                     </span>
                     <span v-else style="color:#198754;font-weight:400;font-size:0.85em;margin-left:4px;">
                         ✓ ${ getReasonCorrectionParts().length } seleccionada(s)
@@ -93,13 +106,10 @@
                 <button class="btn nf-btn-modal-cancel" @click="closeModal" :disabled="isSaving">
                     Cancelar
                 </button>
-                <button class="btn nf-btn-modal-secondary" @click="submitModal('por_corregir')" :disabled="isSaving">
-                    <span v-if="isSaving"><i class="fas fa-spinner fa-spin"></i></span>
-                    <span v-else><i class="fas fa-undo"></i> Por corregir</span>
-                </button>
-                <button class="btn nf-btn-modal-primary" @click="submitModal('revisar')" :disabled="isSaving">
+                <button class="btn nf-btn-modal-primary" @click="submitModal(modalForm.decision)" :disabled="!modalForm.decision || isSaving">
                     <span v-if="isSaving"><i class="fas fa-spinner fa-spin"></i> Guardando...</span>
-                    <span v-else><i class="fas fa-check"></i> Marcar oficio como revisado</span>
+                    <span v-else-if="modalForm.decision === 'por_corregir'"><i class="fas fa-undo"></i> Devolver para corrección</span>
+                    <span v-else><i class="fas fa-check"></i> Guardar decisión</span>
                 </button>
             </div>
 

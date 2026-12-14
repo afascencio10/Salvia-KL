@@ -14,15 +14,20 @@
     <div class="nf-tabs-wrapper" v-if="currentRole !== 'an'">
         <button class="nf-tab" :class="{ active: currentTab === 'todos' }" @click="switchTab('todos')">
             Todos mis oficios
+            <span class="nf-tab-badge">${ contarTab('todos') }</span>
         </button>
         <button class="nf-tab" :class="{ active: currentTab === 'gestionar' }" @click="switchTab('gestionar')">
             Oficios por gestionar
-            <span class="nf-tab-badge">${ pendingCount }</span>
+            <span class="nf-tab-badge">${ contarTab('gestionar') }</span>
         </button>
     </div>
     <div class="nf-tabs-wrapper" v-else>
         <button class="nf-tab" :class="{ active: currentTab === 'todos' }" @click="switchTab('todos')">
             Todos
+        </button>
+        <button class="nf-tab" :class="{ active: currentTab === 'corregir' }" @click="switchTab('corregir')">
+            Por corregir
+            <span class="nf-tab-badge">${ contarTab('corregir') }</span>
         </button>
         <!-- Mis Oficios y Oficios por gestionar quedan fuera: cualquier agente ve todas las colas por estado.
         <button class="nf-tab" :class="{ active: currentTab === 'mis_oficios' }" @click="switchTab('mis_oficios')">
@@ -30,24 +35,28 @@
         </button>
         <button v-if="gestionScope === 'todos'" class="nf-tab" :class="{ active: currentTab === 'gestionar' }" @click="switchTab('gestionar')">
             Oficios por gestionar
-            <span class="nf-tab-badge">${ pendingCount }</span>
+            <span class="nf-tab-badge">${ contarTab('gestionar') }</span>
         </button>
         <button v-else class="nf-tab" :class="{ active: currentTab === 'gestionar' }" @click="switchTab('gestionar')">
             Oficios por gestionar asignados a mí
-            <span class="nf-tab-badge">${ pendingCount }</span>
+            <span class="nf-tab-badge">${ contarTab('gestionar') }</span>
         </button>
         -->
         <button class="nf-tab" :class="{ active: currentTab === 'revisar' }" @click="switchTab('revisar')">
-            Por Revisar
-            <span class="nf-tab-badge">${ countPorRevisar }</span>
+            Por revisar
+            <span class="nf-tab-badge">${ contarTab('revisar') }</span>
         </button>
         <button class="nf-tab" :class="{ active: currentTab === 'radicar' }" @click="switchTab('radicar')">
             Por radicar
-            <span class="nf-tab-badge">${ countPorRadicar }</span>
+            <span class="nf-tab-badge">${ contarTab('radicar') }</span>
         </button>
         <button class="nf-tab" :class="{ active: currentTab === 'responder' }" @click="switchTab('responder')">
-            Por responder
-            <span class="nf-tab-badge">${ countPorResponder }</span>
+            Radicados
+            <span class="nf-tab-badge">${ contarTab('responder') }</span>
+        </button>
+        <button class="nf-tab" :class="{ active: currentTab === 'respondidos' }" @click="switchTab('respondidos')">
+            Con respuesta
+            <span class="nf-tab-badge">${ contarTab('respondidos') }</span>
         </button>
     </div>
 
@@ -69,7 +78,7 @@
                 <option value="aprobacion_juridica">Aprobación jurídica</option>
                 <option value="para_radicar">Para radicar</option>
                 <option value="radicado">Radicado</option>
-                <option value="respondido">Respondido</option>
+                <option value="respondido">Respuesta de entidad</option>
             </select>
         </div>
         <div class="nf-filter-group">
@@ -127,6 +136,8 @@
             <div>Caso</div>
             <div>Barrera</div>
             <div>Información del Oficio</div>
+            <div>Fecha de radicado</div>
+            <div>Última actualización</div>
             <div>Historial Agentes</div>
         </div>
 
@@ -175,11 +186,17 @@
                         </span>
                     </div>
 
-                    <!-- Entidad y municipio proyectados -->
-                    <div v-if="oficio.entidad" class="nf-meta-item" style="margin-top:4px;">
-                        <i class="fas fa-building" style="margin-right:4px;"></i>${ oficio.entidad }
+                    <!-- Entidad destinataria y su contacto -->
+                    <div class="nf-destino">
+                        Dirigido a: <strong>${ oficio.entidad || 'Entidad por definir' }</strong>
                         <span v-if="oficio.townName" style="color:#6c757d;"> · ${ oficio.townName }</span>
                     </div>
+                    <template v-if="oficio.entityBranchId || oficio.correoEntidad">
+                        <button type="button" class="nf-link nf-traza-btn" :aria-expanded="contactoId === oficio.id" @click="contactoId = contactoId === oficio.id ? '' : oficio.id">
+                            ${ contactoId === oficio.id ? 'Ocultar contacto' : 'Ver contacto de la entidad' }
+                        </button>
+                        <nf-entidad v-if="contactoId === oficio.id" :branch-id="oficio.entityBranchId" :nombre="oficio.entidad" :correo="oficio.correoEntidad"></nf-entidad>
+                    </template>
 
                     <!-- Funcionario y asunto -->
                     <div v-if="oficio.officialDependency" class="nf-meta-item">
@@ -189,7 +206,7 @@
                         Asunto: <span class="nf-meta-val">${ oficio.subject }</span>
                     </div>
 
-                    <!-- URL Kofax (si existe) -->
+                    <!-- Ruta del documento (si existe) -->
                     <div v-if="oficio.urlKofax" class="nf-info-kofax">
                         <i class="fas fa-file-alt"></i>
                         <a :href="oficio.urlKofax" target="_blank" rel="noopener" class="nf-link">
@@ -207,23 +224,29 @@
                     </div>
                 </div>
 
+                <!-- FECHAS -->
+                <div class="nf-fecha-col"><span class="nf-fecha-label">Fecha de radicado: </span>${ fechaCorta(oficio.radicadoDate) }</div>
+                <div class="nf-fecha-col"><span class="nf-fecha-label">Última actualización: </span>${ fechaHora(oficio.updatedAt) }</div>
+
                 <!-- HISTORIAL AGENTES -->
                 <div class="nf-historial-col">
-                    <template v-if="hasHistorial(oficio)">
-                        <div v-if="oficio.notificationUserIdReview" class="nf-historial-line">
-                            <span class="nf-historial-label">Revisado por:</span>
-                            <span class="nf-historial-name">${ agentDisplayName(oficio.notificationUserIdReview) }</span>
-                        </div>
-                        <div v-if="oficio.notificationUserIdRadicado" class="nf-historial-line">
-                            <span class="nf-historial-label">Radicado por:</span>
-                            <span class="nf-historial-name">${ agentDisplayName(oficio.notificationUserIdRadicado) }</span>
-                        </div>
-                        <div v-if="oficio.notificationUserIdResponse" class="nf-historial-line">
-                            <span class="nf-historial-label">Respuesta por:</span>
-                            <span class="nf-historial-name">${ agentDisplayName(oficio.notificationUserIdResponse) }</span>
-                        </div>
-                    </template>
-                    <span v-else class="nf-historial-empty">—</span>
+                    <div class="nf-historial-line">
+                        <span class="nf-historial-label">Proyectado por:</span>
+                        <span class="nf-historial-name">${ oficio.projectedByName || (oficio.status === 'por_proyectar' ? 'Sin proyectar' : 'Sin registro') }</span>
+                    </div>
+                    <div v-if="oficio.notificationUserIdReview" class="nf-historial-line">
+                        <span class="nf-historial-label">Revisado por:</span>
+                        <span class="nf-historial-name">${ oficio.reviewByName || 'Usuario no identificado' }</span>
+                    </div>
+                    <div v-if="oficio.notificationUserIdRadicado" class="nf-historial-line">
+                        <span class="nf-historial-label">Radicado por:</span>
+                        <span class="nf-historial-name">${ oficio.radicadoByName || 'Usuario no identificado' }</span>
+                    </div>
+                    <div v-if="oficio.notificationUserIdResponse" class="nf-historial-line">
+                        <span class="nf-historial-label">Respuesta por:</span>
+                        <span class="nf-historial-name">${ oficio.responseByName || 'Usuario no identificado' }</span>
+                    </div>
+                    <button type="button" class="nf-link nf-traza-btn" @click="abrirTraza(oficio)">Ver trazabilidad →</button>
                 </div>
 
             </div>
@@ -258,6 +281,40 @@
 
 </div>
 </main>
+
+<!-- ─── Trazabilidad del oficio ─── -->
+<div v-if="trazaOficio" class="nf-modal-overlay" @click.self="trazaOficio = null">
+    <div class="nf-modal nf-modal--traza" role="dialog" aria-modal="true" aria-label="Trazabilidad del oficio">
+        <div class="nf-modal-header">
+            <h5>Trazabilidad del oficio</h5>
+            <button class="nf-modal-close" aria-label="Cerrar" @click="trazaOficio = null">&times;</button>
+        </div>
+        <div class="nf-modal-body">
+            <p class="nf-modal-desc">${ trazaOficio.victimName } · ${ trazaOficio.entidad || 'Sin entidad' }</p>
+            <p>
+                <span class="nf-status-tag" :class="'nf-status-' + trazaOficio.status">${ statusLabels[trazaOficio.status] || trazaOficio.status }</span>
+                Proyectado por: <strong>${ trazaOficio.projectedByName || (trazaOficio.status === 'por_proyectar' ? 'Sin proyectar' : 'Sin registro') }</strong>
+            </p>
+            <p v-if="historialEstado === 'cargando'" class="nf-modal-hint">Cargando trazabilidad...</p>
+            <p v-else-if="historialEstado === 'error'" class="nf-error-state">No se pudo cargar la trazabilidad.</p>
+            <p v-else-if="!historial.length" class="nf-modal-hint">Este oficio no tiene movimientos registrados.</p>
+            <div v-else class="table-responsive">
+                <table class="table table-sm nf-traza">
+                    <thead><tr><th>Fecha</th><th>Acción</th><th>Nombre</th><th>Rol</th><th>Contenido</th></tr></thead>
+                    <tbody>
+                        <tr v-for="(ev, i) in historial" :key="i">
+                            <td>${ fechaHora(ev.date) }</td>
+                            <td>${ ev.action }</td>
+                            <td>${ ev.actorName || 'Usuario no identificado' }</td>
+                            <td>${ ev.actorRole || '—' }</td>
+                            <td class="nf-traza-contenido">${ ev.description || '—' }</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- ─── Modales (uno por estado) ─── -->
 {{ template "notifications/modal_corregir.html" . }}

@@ -37,7 +37,7 @@ import (
 //	    url_kofax             TEXT,
 //	    created_at            TIMESTAMPTZ,
 //	    updated_at            TIMESTAMPTZ,
-//	    reason_correction     VARCHAR(255),
+//	    reason_correction     TEXT, -- en bases existentes lo cambia a mano el dueño de la tabla
 //	    deleted_at            TIMESTAMPTZ
 //	);
 type EntityLetter struct {
@@ -67,7 +67,7 @@ type EntityLetter struct {
 	CorreoRemitente    *string        `gorm:"type:varchar(255);column:correo_remitente"            json:"correoRemitente,omitempty"`
 	AsuntoRespuesta    *string        `gorm:"type:varchar(255);column:asunto_respuesta"            json:"asuntoRespuesta,omitempty"`
 	ResponseReviewBy   *string        `gorm:"type:varchar(36);column:response_review_by"           json:"responseReviewBy,omitempty"`
-	ReasonCorrection   *string        `gorm:"type:varchar(255);column:reason_correction"           json:"reasonCorrection,omitempty"`
+	ReasonCorrection   *string        `gorm:"type:text;column:reason_correction"                   json:"reasonCorrection,omitempty"`
 	NotificationUserIDReview   *string `gorm:"type:varchar(36);column:notification_user_id_review"   json:"notificationUserIdReview,omitempty"`
 	NotificationUserIDRadicado *string `gorm:"type:varchar(36);column:notification_user_id_radicado" json:"notificationUserIdRadicado,omitempty"`
 	NotificationUserIDResponse *string `gorm:"type:varchar(36);column:notification_user_id_response" json:"notificationUserIdResponse,omitempty"`

@@ -30,7 +30,7 @@
         en_correccion:       'En corrección',
         aprobacion_juridica: 'Aprobación jurídica',
         para_radicar:        'Para radicar',
-        respondido:          'Respondido',
+        respondido:          'Respuesta de entidad',
     };
 
     var NIVEL_LABELS = {

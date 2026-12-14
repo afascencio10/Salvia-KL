@@ -469,7 +469,7 @@ app.component('case-task-history', {
                         <div class="cth-field-value">\${ tarea.formData.asunto || '—' }</div>
                     </div>
                     <div class="cth-field">
-                        <label class="cth-field-label">Ruta Kofax</label>
+                        <label class="cth-field-label">Ruta del documento</label>
                         <div class="cth-field-value">\${ tarea.formData.rutaKofax || '—' }</div>
                     </div>
                 </template>
@@ -495,7 +495,7 @@ app.component('case-task-history', {
                     <div class="cth-field-value">\${ tarea.formData.asunto || '—' }</div>
                 </div>
                 <div class="cth-field">
-                    <label class="cth-field-label">Ruta Kofax</label>
+                    <label class="cth-field-label">Ruta del documento</label>
                     <div class="cth-field-value">\${ tarea.formData.rutaKofax || '—' }</div>
                 </div>
             </template>

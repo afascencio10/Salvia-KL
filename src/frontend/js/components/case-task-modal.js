@@ -1131,7 +1131,7 @@ app.component('case-task-modal', {
                     if (f.generaOficio === true && (!f.asunto || !f.rutaKofax)) return false;
                     return true;
                 case 'proyectar_oficio':
-                    // Nombre de la entidad, Funcionario, Asunto, Ruta Kofax y Prioridad son
+                    // Nombre de la entidad, Funcionario, Asunto, Ruta del documento y Prioridad son
                     // opcionales — solo la ubicación y la entidad elegida son obligatorias.
                     if (!f.departamentoId || !f.ciudadId || !f.municipioId || !f.entidadId) return false;
                     return true;
@@ -3131,7 +3131,7 @@ app.component('case-task-modal', {
                     <input class="ctm-input" v-model="form.asunto" placeholder="Asunto…" maxlength="5000"/>
                 </div>
                 <div class="ctm-field">
-                    <label class="ctm-label">Ruta Kofax / URL del archivo <span class="req">*</span></label>
+                    <label class="ctm-label">Ruta del documento <span class="req">*</span></label>
                     <input class="ctm-input" v-model="form.rutaKofax" placeholder="\\\\servidor\\ruta\\archivo.pdf" maxlength="5000"/>
                 </div>
             </template>
@@ -3218,7 +3218,7 @@ app.component('case-task-modal', {
             </div>
 
             <div class="ctm-field">
-                <label class="ctm-label">Ruta Kofax / URL del archivo</label>
+                <label class="ctm-label">Ruta del documento</label>
                 <input class="ctm-input" v-model="form.rutaKofax" placeholder="\\\\servidor\\ruta\\archivo.pdf" maxlength="5000"/>
             </div>
 
@@ -3624,9 +3624,9 @@ app.component('case-task-modal', {
                     </div>
                 </div>
 
-                <!-- Ruta Kofax -->
+                <!-- Ruta del documento -->
                 <div v-if="oficioVinculado.urlKofax" class="ctm-field">
-                    <label class="ctm-label">Oficio en Kofax</label>
+                    <label class="ctm-label">Ruta del documento</label>
                     <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#f9fafb;border:1.5px solid #e5e7eb;border-radius:8px;font-size:13px">
                         <i class="fas fa-file-alt" style="color:#6b7280;flex-shrink:0"></i>
                         <span style="word-break:break-all;color:#374151">\${ oficioVinculado.urlKofax }</span>
@@ -3634,7 +3634,7 @@ app.component('case-task-modal', {
                 </div>
 
                 <p style="font-size:13px;color:#6b7280;margin:16px 0 0;line-height:1.5">
-                    Revisa el oficio en el Kofax, aplica las correcciones indicadas y presiona
+                    Abre la ruta del documento, aplica las correcciones indicadas y presiona
                     <strong>"Marcar como corregido"</strong> para enviarlo nuevamente a revisión.
                 </p>
 

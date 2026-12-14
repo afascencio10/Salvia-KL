@@ -13,9 +13,7 @@
 
         <div class="nf-modal-body">
 
-            <p class="nf-modal-desc" v-if="selectedOficio">
-                ${ selectedOficio.title }
-            </p>
+            <nf-entidad v-if="selectedOficio" :branch-id="selectedOficio.entityBranchId" :nombre="selectedOficio.entidad" :correo="selectedOficio.correoEntidad"></nf-entidad>
 
             <p class="nf-modal-hint">
                 Registra la respuesta recibida por parte de la entidad a la que se le envió el oficio.
@@ -29,6 +27,7 @@
                     <input
                         v-model="modalForm.fechaRespuesta"
                         type="date"
+                        :max="hoy()"
                         class="form-control nf-modal-input">
                 </div>
 

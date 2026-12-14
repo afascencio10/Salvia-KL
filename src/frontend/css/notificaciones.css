@@ -127,7 +127,7 @@
 
 .nf-table-header {
     display: grid;
-    grid-template-columns: 18% 22% 1fr 17%;
+    grid-template-columns: 14% 18% 1fr 9% 10% 15%;
     background: #fafafa;
     border-bottom: 2px solid #eeeeee;
     padding: 10px 20px;
@@ -144,7 +144,7 @@
 
 .nf-row {
     display: grid;
-    grid-template-columns: 18% 22% 1fr 17%;
+    grid-template-columns: 14% 18% 1fr 9% 10% 15%;
     padding: 16px 20px;
     border-bottom: 1px solid #f2f2f2;
     gap: 16px;
@@ -678,7 +678,7 @@
     color: #92400e !important;
 }
 
-/* ---- Link al Kofax dentro del modal ---- */
+/* ---- Link a la ruta del documento dentro del modal ---- */
 .nf-kofax-link-wrapper {
     display: flex;
     align-items: center;
@@ -741,7 +741,8 @@
     border-bottom: none;
 }
 
-.nf-reason-check-item input[type="checkbox"] {
+.nf-reason-check-item input[type="checkbox"],
+.nf-reason-check-item input[type="radio"] {
     margin-top: 2px;
     flex-shrink: 0;
     width: 15px;
@@ -833,7 +834,7 @@
     border: 1px solid #fdba74;
 }
 
-/* ---- Link Kofax dentro de la tabla ---- */
+/* ---- Link a la ruta del documento dentro de la tabla ---- */
 .nf-info-kofax {
     display: flex;
     align-items: center;
@@ -960,6 +961,8 @@
         padding: 16px;
     }
 
+    .nf-fecha-label { display: inline; }
+
     .nf-filters {
         grid-template-columns: 1fr;
     }
@@ -969,3 +972,23 @@
         margin: 16px;
     }
 }
+
+/* ── Trazabilidad del oficio ─────────────────────────────────────────── */
+.nf-traza-btn { background: none; border: 0; padding: 0; margin-top: 6px; cursor: pointer; text-align: left; }
+.nf-modal.nf-modal--traza { max-width: 920px; }
+.nf-traza { font-size: 0.8rem; }
+.nf-traza-contenido { min-width: 220px; white-space: pre-wrap; word-break: break-word; }
+
+/* ── Entidad destinataria ────────────────────────────────────────────── */
+.nf-destino { margin-top: 6px; font-size: 0.9rem; }
+.nf-entidad { margin: 8px 0 14px; padding: 10px 12px; border: 1px solid #e5e7eb; border-left: 4px solid #5106A7; border-radius: 8px; background: #faf9ff; text-align: left; }
+.nf-entidad-titulo { font-size: 0.72rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.04em; }
+.nf-entidad-nombre { font-weight: 700; word-break: break-word; }
+.nf-entidad-datos { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0 0; font-size: 0.8rem; }
+.nf-entidad-datos dt { font-weight: 600; color: #555; }
+.nf-entidad-datos dd { margin: 0; word-break: break-word; }
+.nf-entidad-aviso { margin-top: 4px; font-size: 0.78rem; color: #6c757d; }
+
+/* ── Columnas de fechas ─────────────────────────────────────────────── */
+.nf-fecha-col { font-size: 0.85rem; }
+.nf-fecha-label { display: none; font-weight: 600; color: #6c757d; }
