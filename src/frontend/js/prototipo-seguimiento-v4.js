@@ -380,10 +380,9 @@ var GESTION_BARRERA = [
     ['activacion', 'Activación de ruta interinstitucional (Generar oficio)'],
     ['alerta', 'Alerta por barreras'],
     ['gestion_llamada', 'Gestión administrativa - Llamada'],
-];
-var GESTION_SEG = GESTION_BARRERA.concat([
     ['orientacion_llamada', 'Orientación y enrutamiento - Llamada'],
-]);
+];
+var GESTION_SEG = GESTION_BARRERA;
 var CIERRE_BARRERA = [
     ['no_desea', 'La persona no desea que Salvia gestione la barrera'],
     ['no_gestionable', 'Barrera no gestionable desde la competencia institucional'],
@@ -715,7 +714,7 @@ var SeguimientoV4App = {
                     ['indirecto', 'Contacto indirecto (familiar o persona de confianza)'],
                 ]),
             }));
-            if (this.a.risk.respondiente === 'indirecto') {
+            if (this.a.risk.respondiente === 'indirecto' || this.a.risk.respondiente === 'institucion') {
                 b.push(this.field('risk.conQuien', 'text', 'Con quién', { required: true }));
             }
             b.push(this.info('r0', 'Los factores son indicadores técnicos de riesgo de feminicidio, homicidio abyecto o fútil y otras violencias graves. No son preguntas directas a la víctima. Registre solo hechos desde el último contacto hasta hoy.'));
@@ -819,7 +818,7 @@ var SeguimientoV4App = {
             if (!ent.barreras.length) {
                 f.push(this.field(base + '.acuerdo', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }));
                 f.push(this.field(base + '.debidaDiligencia', 'bool', '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', { required: true }));
-                if (row.acuerdo === 'si' && row.debidaDiligencia === 'si') {
+                if (row.debidaDiligencia === 'si') {
                     f.push(this.field(base + '.canales', 'multi', 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', {
                         required: true, options: opts(CANALES_RUTA),
                     }));
@@ -861,7 +860,7 @@ var SeguimientoV4App = {
                     };
                 }, this);
                 b.push({
-                    kind: 'repeater', key: 'ident-sug', label: 'Entidades a las que Salvia sugiere dirigirse',
+                    kind: 'repeater', key: 'ident-sug', label: 'Entidades a las que se realiza activación de ruta y/o articulación interinstitucional.',
                     canAdd: true, addId: 'identsug', addLabel: '+ Agregar Entidad', items: sugeridas,
                 });
             }
@@ -895,7 +894,7 @@ var SeguimientoV4App = {
             }
             f.push(this.field(base + '.acuerdo', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }));
             f.push(this.field(base + '.debidaDiligencia', 'bool', '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', { required: true }));
-            if (ent.acuerdo === 'si' && ent.debidaDiligencia === 'si') {
+            if (ent.debidaDiligencia === 'si') {
                 f.push(this.field(base + '.canales', 'multi', 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', {
                     required: true, options: opts(CANALES_RUTA),
                 }));
@@ -1028,7 +1027,7 @@ var SeguimientoV4App = {
                     b.push(this.field('plan.medidasTipos', 'multi', 'Medidas de emergencia a las que remite', { required: true, options: opts(MEDIDAS_TIPO) }));
                     b.push(this.field('plan.riesgoInminente', 'bool', '¿La remisión a medidas de emergencia es de riesgo inminente?', { required: true }));
                 }
-                b.push(this.field('plan.motivo', 'text', 'Motivo de remisión'));
+                b.push(this.field('plan.motivo', 'text', 'Motivo de remisión', { required: true }));
                 if ((this.a.plan.equipos || []).indexOf('psico') !== -1) {
                     b.push(this.field('plan.psico', 'multi', 'Criterios de remisión a psicosocial', { required: true, options: opts(PSICO_CRIT) }));
                     b.push(this.info('p-apto', this.psicoAviso()));
