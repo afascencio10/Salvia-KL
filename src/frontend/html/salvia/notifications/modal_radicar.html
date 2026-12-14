@@ -13,9 +13,7 @@
 
         <div class="nf-modal-body">
 
-            <p class="nf-modal-desc" v-if="selectedOficio">
-                ${ selectedOficio.title }
-            </p>
+            <nf-entidad v-if="selectedOficio" :branch-id="selectedOficio.entityBranchId" :nombre="selectedOficio.entidad" :correo="selectedOficio.correoEntidad"></nf-entidad>
 
             <div class="nf-modal-form-row">
                 <div class="nf-modal-form-group">
@@ -56,7 +54,7 @@
 
             <div class="nf-modal-form-group">
                 <label class="nf-modal-label">
-                    Ruta del oficio en el Kofax <span class="nf-required">*</span>
+                    Ruta del documento <span class="nf-required">*</span>
                 </label>
                 <input
                     v-model="modalForm.kofaxPath"

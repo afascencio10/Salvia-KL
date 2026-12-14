@@ -420,6 +420,9 @@ func (m *MockEntityLetterRepo) Update(ctx context.Context, e *models.EntityLette
 func (m *MockEntityLetterRepo) UpdateFields(ctx context.Context, id string, fields map[string]interface{}) error {
 	return m.Called(ctx, id, fields).Error(0)
 }
+func (m *MockEntityLetterRepo) FindHistory(context.Context, string) ([]repository.EntityLetterHistoryRow, error) {
+	return nil, nil
+}
 func (m *MockEntityLetterRepo) Delete(ctx context.Context, id string) error {
 	return m.Called(ctx, id).Error(0)
 }

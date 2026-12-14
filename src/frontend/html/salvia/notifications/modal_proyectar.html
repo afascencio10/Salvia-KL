@@ -1,7 +1,7 @@
 {{ define "notifications/modal_proyectar.html" }}
 {{/* Modal: Proyectar oficio — estado por_proyectar
      Rol habilitado: Agente Seguimiento
-     El agente selecciona la entidad por municipio y sube el documento al Kofax. */}}
+     El agente selecciona la entidad por municipio y registra la ruta del documento. */}}
 
 <div v-if="showModal && activeModal === 'proyectar'" class="nf-modal-overlay" @click.self="closeModal">
     <div class="nf-modal">
@@ -13,9 +13,6 @@
 
         <div class="nf-modal-body">
 
-            <p class="nf-modal-desc" v-if="selectedOficio">
-                ${ selectedOficio.title }
-            </p>
 
             <p class="nf-modal-hint">
                 Escribe el oficio y súbelo con las instrucciones del área de notificaciones.
@@ -84,6 +81,8 @@
                 </select>
             </div>
 
+            <nf-entidad v-if="modalForm.entityBranchId && modalForm.entityBranchId !== 'otra'" :branch-id="modalForm.entityBranchId"></nf-entidad>
+
             <!-- Nombre libre si "Otra entidad" -->
             <div v-if="modalForm.entityBranchId === 'otra'" class="nf-modal-form-group">
                 <label class="nf-modal-label">
@@ -120,10 +119,10 @@
                     placeholder="Ej: Solicitud de atención prioritaria">
             </div>
 
-            <!-- Ruta Kofax -->
+            <!-- Ruta del documento -->
             <div class="nf-modal-form-group">
                 <label class="nf-modal-label">
-                    Ruta del oficio en el Kofax
+                    Ruta del documento
                 </label>
                 <input
                     v-model="modalForm.kofaxPath"

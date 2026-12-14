@@ -50,3 +50,30 @@ func TestRecortaTexto(t *testing.T) {
 		t.Errorf("se esperaban %d runas y hay %d", maxTextoSede, n)
 	}
 }
+
+// Los tipos sin entidad propia caen en la genérica de su sector; si el sector no
+// tiene equivalente, en "Otra". Un icode que no exista deja esas sedes omitidas.
+func TestGenericaDelSector(t *testing.T) {
+	existentes := map[string]bool{}
+	for _, g := range models.EntidadesGenericas() {
+		existentes[g.ICode] = true
+	}
+	casos := map[string]string{
+		models.DirectorySectorSalud:             "generica-salud",
+		models.DirectorySectorJusticia:          "generica-justicia",
+		models.DirectorySectorProteccion:        "generica-proteccion",
+		models.DirectorySectorEducacion:         "generica-educacion",
+		models.DirectorySectorMinisterioPublico: "generica-ministerio",
+		models.DirectorySectorJusticiaPropia:    "generica-otra",
+		"":                                      "generica-otra",
+	}
+	for sector, esperada := range casos {
+		got := genericaDelSector(sector)
+		if got != esperada {
+			t.Errorf("el sector %q debería ir a %q y fue a %q", sector, esperada, got)
+		}
+		if !existentes[got] {
+			t.Errorf("%q no es una entidad genérica definida", got)
+		}
+	}
+}

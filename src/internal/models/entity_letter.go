@@ -37,7 +37,7 @@ import (
 //	    url_kofax             TEXT,
 //	    created_at            TIMESTAMPTZ,
 //	    updated_at            TIMESTAMPTZ,
-//	    reason_correction     TEXT,
+//	    reason_correction     TEXT, -- en bases existentes lo cambia a mano el dueño de la tabla
 //	    deleted_at            TIMESTAMPTZ
 //	);
 type EntityLetter struct {

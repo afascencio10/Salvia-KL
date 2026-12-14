@@ -56,4 +56,18 @@ type EntityLetterWithRelations struct {
 	VictimLastName  string `gorm:"column:victim_last_name"   json:"victimLastName"`
 	VictimDocNumber string `gorm:"column:victim_doc_number"  json:"victimDocNumber"`
 	CaseCode        string `gorm:"column:case_code"          json:"caseCode"`
+
+	// EntityBranchName cubre los oficios con sede pero sin el nombre escrito en entidad.
+	EntityBranchName string `gorm:"column:entity_branch_name" json:"entityBranchName"`
+
+	// ── Nombres de los usuarios que intervinieron ───────────────────────────
+	ProjectedByName string `gorm:"column:projected_by_name" json:"projectedByName"`
+	ReviewByName    string `gorm:"column:review_by_name"    json:"reviewByName"`
+	RadicadoByName  string `gorm:"column:radicado_by_name"  json:"radicadoByName"`
+	ResponseByName  string `gorm:"column:response_by_name"  json:"responseByName"`
+
+	// RadicadoDate sale del movimiento «Oficio radicado» de la trazabilidad.
+	RadicadoDate *time.Time `gorm:"column:radicado_date" json:"radicadoDate,omitempty"`
+
+	NotificationUserName string `gorm:"column:notification_user_name" json:"notificationUserName"`
 }

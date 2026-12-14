@@ -18,34 +18,9 @@ var sectorPorExcel = map[string]string{
 	"PROTECCIÓN": "pt",
 }
 
-// El Excel renombró entidades que llevan años en la base. Sin este puente la
-// migración crearía un duplicado de cada una.
-var nombreEnBase = map[string]string{
-	"Comisarías de Familia":                                                                                        "Comisaría de Familia",
-	"Fiscalía General de la Nación (FGN)":                                                                          "Fiscalía General de la Nación",
-	"Instituto Colombiano de Bienestar Familiar (ICBF)":                                                            "Instituto Colombiano de Bienestar Familiar",
-	"Instituto Nacional de Medicina Legal y Ciencias Forenses (INMLCF)":                                            "Instituto Nacional de Medicina Legal y Ciencias Forenses",
-	"Instituciones Prestadoras de Servicios de Salud (IPS)":                                                        "IPS",
-	"Instituciones Prestadoras de Servicios de Salud (IPS) (Clínicas, Hospitales, Consultorios, Centros de Salud)": "IPS",
-	"Policía Nacional de Colombia":                                                                                 "Policía Nacional",
-}
+var nombreEnBase = models.NombreEntidadEnBase
 
-var sinTilde = strings.NewReplacer(
-	"á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n",
-	"Á", "a", "É", "e", "Í", "i", "Ó", "o", "Ú", "u", "Ü", "u", "Ñ", "n",
-)
-
-// claveNombre deja solo letras y dígitos sin tildes, para comparar el nombre del
-// Excel contra el que ya está en la base pese a mayúsculas, acentos o puntuación.
-func claveNombre(nombre string) string {
-	var b strings.Builder
-	for _, r := range sinTilde.Replace(strings.ToLower(strings.TrimSpace(nombre))) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
+func claveNombre(nombre string) string { return models.ClaveNombre(nombre) }
 
 // codigoInteroperabilidad arma el valor de entity_interoperability_code, que es
 // varchar(32), a partir del nombre.

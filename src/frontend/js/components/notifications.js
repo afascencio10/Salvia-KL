@@ -35,11 +35,14 @@
                 gestionScope: 'todos',
                 suppressEstadoWatch: false,
 
-                countPorRevisar: 0,
-                countPorRadicar: 0,
-                countPorResponder: 0,
-                countPorCorregir: 0,
-                countPorProyectar: 0,
+                stateCounts: {},
+
+                contactoId: '', // oficio con el contacto de la entidad desplegado en la tabla
+
+                // Trazabilidad abierta
+                trazaOficio:     null,
+                historial:       [],
+                historialEstado: '', // '' | 'cargando' | 'error'
 
                 filters: {
                     estado:       '',
@@ -56,7 +59,6 @@
                 itemsPerPage: 5,
                 currentPage:  0,
                 totalItems:   0,
-                pendingCount: 0,
 
                 filterDebounceTimer: null,
 
@@ -93,6 +95,7 @@
                     correoRemitente:      '',
                     asuntoRespuesta:      '',
                     respuestaRecibidaPor: '',
+                    decision:                   '', // revisar | por_corregir
                     reasonCorrections:          [],
                     reasonCorrectionOtherEnabled: false,
                     reasonCorrectionOther:      ''
@@ -117,7 +120,7 @@
                     aprobacion_juridica: 'Aprobación jurídica',
                     para_radicar:        'Para radicar',
                     radicado:            'Radicado',
-                    respondido:          'Respondido'
+                    respondido:          'Respuesta de entidad'
                 },
 
                 priorityLabels: {
@@ -325,24 +328,7 @@
                         } else {
                             this.totalItems = items.length;
                         }
-                        if (response && typeof response.pendingCount === 'number') {
-                            this.pendingCount = response.pendingCount;
-                        }
-                        if (response && typeof response.countPorRevisar === 'number') {
-                            this.countPorRevisar = response.countPorRevisar;
-                        }
-                        if (response && typeof response.countPorRadicar === 'number') {
-                            this.countPorRadicar = response.countPorRadicar;
-                        }
-                        if (response && typeof response.countPorResponder === 'number') {
-                            this.countPorResponder = response.countPorResponder;
-                        }
-                        if (response && typeof response.countPorCorregir === 'number') {
-                            this.countPorCorregir = response.countPorCorregir;
-                        }
-                        if (response && typeof response.countPorProyectar === 'number') {
-                            this.countPorProyectar = response.countPorProyectar;
-                        }
+                        this.stateCounts = (response && response.stateCounts) || {};
 
                         if (this.currentPage > 0 && this.currentPage >= this.numPages) {
                             this.currentPage = Math.max(0, this.numPages - 1);
@@ -404,7 +390,8 @@
                     radicado:        null,
                     fecha:           fecha,
                     correo:          '—',
-                    entidad:              el.entidad             || null,
+                    entidad:              el.entidad             || el.entityBranchName || null,
+                    entityBranchId:       el.entityBranchId      || null,
                     nivel:                el.nivel               || null,
                     urlKofax:             el.urlKofax            || null,
                     asuntoRadicado:       el.asuntoRadicado      || null,
@@ -414,29 +401,50 @@
                     officialDependency:   el.officialDependency  || null,
                     subject:              el.subject             || null,
                     townName:             el.townName            || null,
+                    radicadoDate:         el.radicadoDate        || null,
+                    updatedAt:            el.updatedAt           || null,
+                    projectedByName:            el.projectedByName            || null,
+                    reviewByName:               el.reviewByName               || null,
+                    radicadoByName:             el.radicadoByName             || null,
+                    responseByName:             el.responseByName             || null,
                     notificationUserIdReview:   el.notificationUserIdReview   || null,
                     notificationUserIdRadicado: el.notificationUserIdRadicado || null,
                     notificationUserIdResponse: el.notificationUserIdResponse || null
                 };
             },
 
-            agentDisplayName(icode) {
-                if (!icode) return '—';
-                var agent = this.notificationAgents.find(function (a) {
-                    return a.icode === icode;
-                });
-                if (agent) {
-                    return [agent.names, agent.lastNames].filter(function (s) {
-                        return s && s.trim();
-                    }).join(' ').trim() || icode;
-                }
-                return icode;
+            abrirTraza(oficio) {
+                this.trazaOficio = oficio;
+                this.historial = [];
+                this.historialEstado = 'cargando';
+                getData('/api/v1/entity-letters/' + oficio.id + '/history', (status, response) => {
+                    if (!this.trazaOficio || this.trazaOficio.id !== oficio.id) return; // respuesta de otro oficio
+                    this.historialEstado = status === 200 ? '' : 'error';
+                    this.historial = (status === 200 && response && response.items) || [];
+                }, true);
             },
 
-            hasHistorial(oficio) {
-                return !!(oficio.notificationUserIdReview ||
-                    oficio.notificationUserIdRadicado ||
-                    oficio.notificationUserIdResponse);
+            // Hoy en Colombia (YYYY-MM-DD), tope de la fecha de respuesta.
+            hoy() {
+                return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
+            },
+
+            fechaCorta(iso) {
+                return iso ? new Date(iso).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) : '—';
+            },
+
+            fechaHora(iso) {
+                return iso ? new Date(iso).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+            },
+
+            // Lo que mostrará cada pestaña al abrirla, con los filtros escritos.
+            contarTab(tab) {
+                let estados = Object.keys(this.stateCounts);
+                const cola = this.queueStateForTab(tab);
+                if (cola) estados = [cola];
+                else if (tab === 'gestionar') estados = estados.filter((e) => this.canManageForRole(e));
+                else if (this.filters.estado) estados = [this.filters.estado];
+                return estados.reduce((total, e) => total + (this.stateCounts[e] || 0), 0);
             },
 
             /* ── Utilidades ─────────────────────────────────────────────────────── */
@@ -454,10 +462,12 @@
             },
 
             queueStateForTab(tab) {
+                if (tab === 'corregir') return 'en_correccion';
                 if (tab === 'revisar') return 'para_revisar';
                 if (tab === 'corregir') return 'en_correccion';
                 if (tab === 'radicar') return 'aprobacion_juridica';
                 if (tab === 'responder') return 'radicado';
+                if (tab === 'respondidos') return 'respondido';
                 if (tab === 'proyectar') return 'por_proyectar';
                 return '';
             },
@@ -519,6 +529,7 @@
                     correoRemitente:      oficio.correo            || '',
                     asuntoRespuesta:      '',
                     respuestaRecibidaPor: '',
+                    decision:                   '',
                     reasonCorrections:          [],
                     reasonCorrectionOtherEnabled: false,
                     reasonCorrectionOther:      ''
@@ -605,7 +616,7 @@
                         alert('El campo "Entidad" es requerido.');
                         return;
                     }
-                    // Nombre de la entidad, Funcionario, Asunto y Ruta Kofax son opcionales:
+                    // Nombre de la entidad, Funcionario, Asunto y Ruta del documento son opcionales:
                     // el agente puede no tener todavía el dato completo al proyectar el oficio.
                     var entityName = '';
                     if (this.modalForm.entityBranchId === 'otra') {
@@ -637,6 +648,10 @@
                 if (action === 'registrar_respuesta') {
                     if (!this.modalForm.fechaRespuesta) {
                         alert('El campo "Fecha de respuesta" es requerido.');
+                        return;
+                    }
+                    if (this.modalForm.fechaRespuesta > this.hoy()) {
+                        alert('La "Fecha de respuesta" no puede ser futura.');
                         return;
                     }
                     if (!this.modalForm.correoRemitente) {
@@ -801,6 +816,52 @@
                 }
             }
         }
+    });
+
+    // Entidad a la que va el oficio y sus datos de contacto; se usa en la tabla y en los modales.
+    home.component('nf-entidad', {
+        delimiters: ['${', '}'],
+        props: { branchId: [Number, String], nombre: String, correo: String },
+        data() { return { contacto: null, estado: '' }; },
+        watch: { branchId: { immediate: true, handler() { this.cargar(); } } },
+        computed: {
+            datos() {
+                const c = this.contacto || {};
+                return [
+                    ['Institución', c.organization],
+                    ['Dirección', c.address],
+                    ['Municipio', c.town],
+                    ['Teléfono', c.phone],
+                    ['Correo', c.email],
+                    ['Correo usado al radicar', this.correo],
+                    ['Horario', c.openingHours]
+                ].filter((d) => d[1] && d[1] !== '—');
+            }
+        },
+        methods: {
+            cargar() {
+                const id = Number(this.branchId) || 0; // «otra» entidad no tiene sede
+                this.contacto = null;
+                this.estado = id ? 'cargando' : '';
+                if (!id) return;
+                getData('/api/v1/entity-branches/' + id + '/contact', (status, response) => {
+                    if (Number(this.branchId) !== id) return; // ya se eligió otra
+                    this.estado = status === 200 ? '' : 'error';
+                    this.contacto = status === 200 ? response : null;
+                }, true);
+            }
+        },
+        template: `
+            <div class="nf-entidad">
+                <div class="nf-entidad-titulo">Oficio dirigido a</div>
+                <div class="nf-entidad-nombre">\${ nombre || (contacto && contacto.branchName) || 'Entidad por definir' }</div>
+                <div v-if="estado === 'cargando'" class="nf-entidad-aviso">Cargando contacto...</div>
+                <div v-else-if="estado === 'error'" class="nf-entidad-aviso">No se pudo cargar el contacto.</div>
+                <dl v-if="datos.length" class="nf-entidad-datos">
+                    <template v-for="d in datos" :key="d[0]"><dt>\${ d[0] }</dt><dd>\${ d[1] }</dd></template>
+                </dl>
+                <div v-if="!estado && (!contacto || (!contacto.phone && !contacto.email))" class="nf-entidad-aviso">Sin teléfono ni correo registrados para esta entidad.</div>
+            </div>`
     });
 
     home.mount('#app');

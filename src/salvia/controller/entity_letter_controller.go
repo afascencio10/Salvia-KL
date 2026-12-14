@@ -45,6 +45,7 @@ func (c *EntityLetterController) RegisterRoutes(rg *gin.RouterGroup) {
 
 	// Rutas con parámetro dinámico
 	letters.GET("/:id", c.GetByID)
+	letters.GET("/:id/history", c.History)
 	letters.PUT("/:id", c.Update)
 	letters.DELETE("/:id", c.Delete)
 	letters.PUT("/:id/state", c.UpdateState)
@@ -57,7 +58,7 @@ func (c *EntityLetterController) RegisterRoutes(rg *gin.RouterGroup) {
 //
 //	GET /api/v1/entity-letters?page=0&limit=5&agentId=...&state=...&identidad=...&entidad=...&numeroRadicado=...&manageableOnly=true
 //
-// Con agentId o notificationUserId + limit: respuesta paginada enriquecida { items, total, page, pageSize, pendingCount }.
+// Con agentId o notificationUserId + limit: respuesta paginada enriquecida { items, total, page, pageSize, stateCounts }.
 // Con agentId o notificationUserId sin limit: respuesta legacy (array completo) para compatibilidad con oficios-list.
 func (c *EntityLetterController) List(ctx *gin.Context) {
 	page := ginQueryInt(ctx, "page", 0)
@@ -87,6 +88,20 @@ func (c *EntityLetterController) List(ctx *gin.Context) {
 	_, hasLimit := ctx.GetQuery("limit")
 
 	switch {
+	case (caseID != "" || barrierID != "") && ctx.Query("conAgentes") == "true":
+		// Lleva nombres de funcionarios, así que exige sesión.
+		if requireSession(ctx) == nil {
+			return
+		}
+		filter := repository.EntityLetterListFilter{CaseID: caseID, BarrierID: barrierID, ListAll: true}
+		// ponytail: tope de 500; un caso o barrera tiene unos pocos oficios
+		result, err := c.svc.ListWithRelationsFiltered(ctx.Request.Context(), filter, 0, 500)
+		if err != nil {
+			ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+			return
+		}
+		ctx.JSON(http.StatusOK, result.Items)
+
 	case caseID != "":
 		items, err := c.svc.ListByCase(ctx.Request.Context(), caseID)
 		if err != nil {
@@ -130,12 +145,7 @@ func (c *EntityLetterController) List(ctx *gin.Context) {
 				"total":             result.Total,
 				"page":              result.Page,
 				"pageSize":          result.PageSize,
-				"pendingCount":      result.PendingCount,
-				"countPorRevisar":   result.CountPorRevisar,
-				"countPorRadicar":   result.CountPorRadicar,
-				"countPorResponder": result.CountPorResponder,
-				"countPorCorregir":  result.CountPorCorregir,
-				"countPorProyectar": result.CountPorProyectar,
+				"stateCounts":       result.StateCounts,
 			})
 			return
 		}
@@ -173,6 +183,22 @@ func (c *EntityLetterController) List(ctx *gin.Context) {
 		}
 		ctx.JSON(http.StatusOK, result)
 	}
+}
+
+// History devuelve la trazabilidad de un oficio. Lleva nombres y motivos, así que
+// exige sesión de un rol de la pantalla de Notificaciones.
+//
+//	GET /api/v1/entity-letters/:id/history
+func (c *EntityLetterController) History(ctx *gin.Context) {
+	if requireSessionRole(ctx, map[string]bool{"op": true, "ro": true, "an": true, "sv": true, "ad": true}) == nil {
+		return
+	}
+	rows, err := c.svc.History(ctx.Request.Context(), ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "error interno del servidor"})
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"items": rows})
 }
 
 // ─── GetByID ──────────────────────────────────────────────────────────────────

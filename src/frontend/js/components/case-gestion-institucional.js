@@ -77,7 +77,7 @@ var CGI_SECTOR_LABELS = { he: 'Salud', js: 'Justicia', pt: 'Protección' };
 var CGI_SECTORES_FIJOS = ['he', 'js', 'pt'];
 
 var CGI_ESTADOS_BARRERA = ['Abierta', 'En gestión', 'Resuelta'];
-var CGI_BUCKETS_OFICIO = ['En gestión', 'Radicado', 'Respondido'];
+var CGI_BUCKETS_OFICIO = ['En gestión', 'Radicado', 'Respuesta de entidad'];
 
 app.component('case-gestion-institucional', {
     delimiters: ['${', '}'],
@@ -137,7 +137,7 @@ app.component('case-gestion-institucional', {
             return {
                 'En gestión': this.oficios.filter(function(o) { return o.state !== 'radicado' && o.state !== 'respondido'; }).length,
                 'Radicado': this.oficios.filter(function(o) { return o.state === 'radicado'; }).length,
-                'Respondido': this.oficios.filter(function(o) { return o.state === 'respondido'; }).length,
+                'Respuesta de entidad': this.oficios.filter(function(o) { return o.state === 'respondido'; }).length,
             };
         },
         resumenVisible: function() {
@@ -282,7 +282,7 @@ app.component('case-gestion-institucional', {
             var filas;
             if (bucket === 'Radicado') {
                 filas = this.oficios.filter(function(o) { return o.state === 'radicado'; });
-            } else if (bucket === 'Respondido') {
+            } else if (bucket === 'Respuesta de entidad') {
                 filas = this.oficios.filter(function(o) { return o.state === 'respondido'; });
             } else {
                 filas = this.oficios.filter(function(o) { return o.state !== 'radicado' && o.state !== 'respondido'; });

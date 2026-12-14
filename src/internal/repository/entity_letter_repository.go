@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -25,23 +26,23 @@ type EntityLetterListFilter struct {
 	NotificationUserIDReview   string
 	NotificationUserIDRadicado string
 	NotificationUserIDResponse string
+	CaseID                     string // oficios de un caso (detalle del caso)
+	BarrierID                  string // oficios de una barrera
 }
 
-// EntityLetterListResult extiende PageResult con el conteo de oficios pendientes de gestionar.
+// EntityLetterListResult extiende PageResult con los conteos por estado.
 type EntityLetterListResult struct {
 	PageResult[models.EntityLetterWithRelations]
-	PendingCount      int64
-	CountPorRevisar   int64
-	CountPorRadicar   int64
-	CountPorResponder int64
-	CountPorCorregir  int64
-	CountPorProyectar int64
+	StateCounts map[string]int64 // oficios por estado con los filtros actuales
 }
 
 // EntityLetterRepository extiende el contrato CRUD genérico con consultas
 // específicas del dominio de oficios (EntityLetter).
 type EntityLetterRepository interface {
 	Repository[models.EntityLetter]
+
+	// FindHistory devuelve la trazabilidad de un oficio, lo más reciente primero.
+	FindHistory(ctx context.Context, id string) ([]EntityLetterHistoryRow, error)
 
 	// FindByCaseID devuelve todos los oficios asociados a un caso, ordenados por fecha de creación.
 	FindByCaseID(ctx context.Context, caseID string) ([]models.EntityLetter, error)
@@ -147,12 +148,21 @@ func (r *entityLetterRepository) FindByNotificationUserID(ctx context.Context, n
 	return items, err
 }
 
+// letterUserNameSQL resuelve el nombre de quien figura en una columna de usuario del oficio,
+// sea cual sea su rol o estado. Vacío si la columna no tiene usuario o este no existe.
+func letterUserNameSQL(column, alias string) string {
+	return `    COALESCE((SELECT TRIM(concat_ws(' ', gup.general_user_profile_names, gup.general_user_profile_last_names))
+        FROM security.general_user gu
+        JOIN security.general_user_profile gup ON gup.general_user_profile_id = gu.general_user_general_user_profile
+        WHERE gu.general_user_i_code::text = ` + column + `::text LIMIT 1), '') AS ` + alias
+}
+
 // withRelationsSQL es la query base que enriquece entity_letter con datos de
 // barrier_v2 y victim_case mediante LEFT JOIN.
 //
 //	entity_letter.barrier_id  → barrier_v2.id (UUID almacenado como varchar)
 //	entity_letter.case_id     → victim_case.victim_case_i_code
-const withRelationsSQL = `
+var withRelationsSQL = `
 SELECT
     el.id,
     el.barrier_id,
@@ -181,6 +191,7 @@ SELECT
     el.created_at,
     el.updated_at,
     el.entity_branch_id,
+    COALESCE(eb.entity_branch_name, '')             AS entity_branch_name,
     el.department_id,
     el.city_id,
     el.town_id,
@@ -192,8 +203,18 @@ SELECT
     COALESCE(vc.victim_case_victim_last_names, '')  AS victim_last_name,
     COALESCE(vc.victim_case_victim_doc_number, '')  AS victim_doc_number,
     COALESCE(vc.victim_case_i_code, '')             AS case_code,
-    COALESCE(t.town_name, '')                       AS town_name
+    COALESCE(t.town_name, '')                       AS town_name,
+    (SELECT MIN(COALESCE(cte.date, cte.created_at)) FROM salvia.case_timeline_event cte
+        WHERE cte.entity_letter_id = el.id AND cte.type = '` + models.TimelineTypeOficioRadicado + `'
+          AND cte.deleted_at IS NULL)                  AS radicado_date,
+` + letterUserNameSQL("el.register_by", "projected_by_name") + `,
+` + letterUserNameSQL("el.notification_user_id", "notification_user_name") + `,
+` + letterUserNameSQL("el.notification_user_id_review", "review_by_name") + `,
+` + letterUserNameSQL("el.notification_user_id_radicado", "radicado_by_name") + `,
+` + letterUserNameSQL("el.notification_user_id_response", "response_by_name") + `
 FROM salvia.entity_letter el
+LEFT JOIN salvia.entity_branch eb
+    ON eb.entity_branch_id = el.entity_branch_id
 LEFT JOIN salvia.barrier_v2 b
     ON b.id::text = el.barrier_id
 LEFT JOIN salvia.victim_case vc
@@ -243,6 +264,15 @@ func buildRelationsWhere(filter EntityLetterListFilter) (string, []interface{}) 
 		// sin filtro por usuario — todos los oficios
 	}
 
+	if filter.CaseID != "" {
+		conds = append(conds, "el.case_id = ?")
+		args = append(args, filter.CaseID)
+	}
+	if filter.BarrierID != "" {
+		conds = append(conds, "el.barrier_id = ?")
+		args = append(args, filter.BarrierID)
+	}
+
 	if filter.ManageableOnly && len(filter.ManageableStates) > 0 {
 		placeholders := strings.Repeat("?,", len(filter.ManageableStates))
 		placeholders = placeholders[:len(placeholders)-1]
@@ -260,8 +290,10 @@ func buildRelationsWhere(filter EntityLetterListFilter) (string, []interface{}) 
 		args = append(args, "%"+filter.Identidad+"%")
 	}
 	if filter.Entidad != "" {
-		conds = append(conds, "b.sector ILIKE ?")
-		args = append(args, "%"+filter.Entidad+"%")
+		// la tabla muestra el.entidad o, si falta, el nombre de la sede; el sector de la barrera se sigue aceptando
+		conds = append(conds, "(el.entidad ILIKE ? OR eb.entity_branch_name ILIKE ? OR b.sector ILIKE ?)")
+		like := "%" + filter.Entidad + "%"
+		args = append(args, like, like, like)
 	}
 	if filter.NumeroRadicado != "" {
 		conds = append(conds, "el.numero_radicado ILIKE ?")
@@ -289,6 +321,8 @@ func buildRelationsWhere(filter EntityLetterListFilter) (string, []interface{}) 
 const withRelationsCountSQL = `
 SELECT COUNT(*)
 FROM salvia.entity_letter el
+LEFT JOIN salvia.entity_branch eb
+    ON eb.entity_branch_id = el.entity_branch_id
 LEFT JOIN salvia.barrier_v2 b
     ON b.id::text = el.barrier_id
 LEFT JOIN salvia.victim_case vc
@@ -326,12 +360,7 @@ func (r *entityLetterRepository) FindWithRelationsFilteredPaginated(
 		return EntityLetterListResult{}, err
 	}
 
-	pendingCount, err := r.countManageableWithRelations(ctx, filter)
-	if err != nil {
-		return EntityLetterListResult{}, err
-	}
-
-	porRevisar, porRadicar, porResponder, porCorregir, porProyectar, err := r.countNotificationQueues(ctx, filter.AgentID)
+	stateCounts, err := r.countByState(ctx, filter)
 	if err != nil {
 		return EntityLetterListResult{}, err
 	}
@@ -343,78 +372,58 @@ func (r *entityLetterRepository) FindWithRelationsFilteredPaginated(
 			Page:     page,
 			PageSize: pageSize,
 		},
-		PendingCount:      pendingCount,
-		CountPorRevisar:   porRevisar,
-		CountPorRadicar:   porRadicar,
-		CountPorResponder: porResponder,
-		CountPorCorregir:  porCorregir,
-		CountPorProyectar: porProyectar,
+		StateCounts: stateCounts,
 	}, nil
 }
 
-func (r *entityLetterRepository) countManageableWithRelations(ctx context.Context, filter EntityLetterListFilter) (int64, error) {
-	if len(filter.ManageableStates) == 0 {
-		return 0, nil
-	}
+// countByState cuenta por estado con el mismo alcance y filtros del listado, sin el
+// estado ni la cola elegidos: cada número es lo que se verá al escoger esa pestaña.
+func (r *entityLetterRepository) countByState(ctx context.Context, filter EntityLetterListFilter) (map[string]int64, error) {
+	filter.State = ""
+	filter.ManageableOnly = false
+	whereExtra, args := buildRelationsWhere(filter)
 
-	pendingFilter := EntityLetterListFilter{
-		ManageableOnly:   true,
-		ManageableStates: filter.ManageableStates,
+	var rows []struct {
+		State string
+		Total int64
 	}
-	if filter.AgentID != "" {
-		pendingFilter.AgentID = filter.AgentID
-	} else if filter.MineOnly && filter.NotificationAgentID != "" {
-		pendingFilter.MineOnly = true
-		pendingFilter.NotificationAgentID = filter.NotificationAgentID
-	} else if filter.NotificationUserID != "" {
-		pendingFilter.NotificationUserID = filter.NotificationUserID
-	} else {
-		pendingFilter.ListAll = true
+	sql := strings.Replace(withRelationsCountSQL, "SELECT COUNT(*)", "SELECT el.state AS state, COUNT(*) AS total", 1)
+	if err := r.db.WithContext(ctx).Raw(sql+whereExtra+" GROUP BY el.state", args...).Scan(&rows).Error; err != nil {
+		return nil, err
 	}
-	whereExtra, args := buildRelationsWhere(pendingFilter)
-	if whereExtra == "" {
-		return 0, nil
+	counts := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		counts[row.State] = row.Total
 	}
-
-	var count int64
-	err := r.db.WithContext(ctx).
-		Raw(withRelationsCountSQL+whereExtra, args...).
-		Scan(&count).Error
-	return count, err
+	return counts, nil
 }
 
-// countNotificationQueues cuenta oficios no borrados en las colas de la pantalla.
-// No aplica la pestaña ni los filtros de texto: los badges permanecen estables.
-// Con agentID, Por corregir y Por proyectar cuentan solo los oficios de ese agente.
-// Sin agentID, Por corregir es el total del sistema y Por proyectar vale 0.
-func (r *entityLetterRepository) countNotificationQueues(ctx context.Context, agentID string) (int64, int64, int64, int64, int64, error) {
-	var row struct {
-		PorRevisar   int64 `gorm:"column:count_por_revisar"`
-		PorRadicar   int64 `gorm:"column:count_por_radicar"`
-		PorResponder int64 `gorm:"column:count_por_responder"`
-		PorCorregir  int64 `gorm:"column:count_por_corregir"`
-		PorProyectar int64 `gorm:"column:count_por_proyectar"`
-	}
+// EntityLetterHistoryRow es un evento del timeline ligado a un oficio.
+type EntityLetterHistoryRow struct {
+	Action      string    `gorm:"column:action"      json:"action"`
+	Description string    `gorm:"column:description" json:"description"`
+	Date        time.Time `gorm:"column:date"        json:"date"`
+	ActorName   string    `gorm:"column:actor_name"  json:"actorName"`
+	ActorRole   string    `gorm:"column:actor_role"  json:"actorRole"`
+}
+
+func (r *entityLetterRepository) FindHistory(ctx context.Context, id string) ([]EntityLetterHistoryRow, error) {
+	rows := []EntityLetterHistoryRow{}
 	err := r.db.WithContext(ctx).Raw(`
-		SELECT
-			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_revisar,
-			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_radicar,
-			COUNT(*) FILTER (WHERE el.state = ?) AS count_por_responder,
-			COUNT(*) FILTER (WHERE el.state = ? AND (? = '' OR el.agent_id = ?)) AS count_por_corregir,
-			COUNT(*) FILTER (WHERE ? <> '' AND el.agent_id = ? AND el.state = ?) AS count_por_proyectar
-		FROM salvia.entity_letter el
-		WHERE el.deleted_at IS NULL
-	`,
-		models.EntityLetterStateParaRevisar,
-		models.EntityLetterStateAprobacionJuridica,
-		models.EntityLetterStateRadicado,
-		models.EntityLetterStateEnCorreccion, agentID, agentID,
-		agentID, agentID, models.EntityLetterStatePorProyectar,
-	).Scan(&row).Error
-	if err != nil {
-		return 0, 0, 0, 0, 0, err
-	}
-	return row.PorRevisar, row.PorRadicar, row.PorResponder, row.PorCorregir, row.PorProyectar, nil
+SELECT
+    COALESCE(cte.type, cte.event_type, '')  AS action,
+    COALESCE(cte.description, '')           AS description,
+    COALESCE(cte.date, cte.created_at)      AS date,
+`+letterUserNameSQL("cte.event_user_id", "actor_name")+`,
+    COALESCE((SELECT string_agg(r.role_name, ', ' ORDER BY r.role_name)
+        FROM security.general_user gu
+        JOIN security.rel_role_general_user rr ON rr.general_user_id = gu.general_user_id
+        JOIN security.role r ON r.role_id = rr.role_id
+        WHERE gu.general_user_i_code::text = cte.event_user_id::text), '') AS actor_role
+FROM salvia.case_timeline_event cte
+WHERE cte.entity_letter_id = ? AND cte.deleted_at IS NULL
+ORDER BY 3 DESC`, id).Scan(&rows).Error
+	return rows, err
 }
 
 func (r *entityLetterRepository) UpdateState(ctx context.Context, id, state string) error {

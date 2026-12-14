@@ -216,6 +216,9 @@ func (s *directoryService) createOne(ctx context.Context, input CreateDirectoryI
 	}
 
 	if err := s.dirRepo.Create(ctx, &dir); err != nil {
+		if errors.Is(err, repository.ErrDirectorioSinEntidad) {
+			return nil, fmt.Errorf("%w: %v", ErrDirectoryInvalidInput, err)
+		}
 		return nil, err
 	}
 
