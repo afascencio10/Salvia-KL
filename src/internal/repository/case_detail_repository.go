@@ -6,8 +6,8 @@ import (
 	"bitsflow/internal/models"
 	"context"
 	"errors"
-	"fmt"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -276,12 +276,14 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 	// medianoche UTC y pasarlas a Bogotá las corría al día anterior, así que un
 	// seguimiento de HOY quedaba VENCIDO desde la mañana. Ahora vence al día siguiente.
 	//
-	// AJU-1: un seguimiento con el formulario iniciado (form_submission_id) tiene
-	// 48 h de gracia (models.FollowUpGraciaEnProcesoDias) después de su día
-	// programado. Si no se termina en ese plazo queda NO_COMPLETADO, no VENCIDO.
+	// AJU-1: un seguimiento con el formulario iniciado (form_submission_id) puede
+	// terminarse hasta las 12:00 m. (Colombia) del siguiente día hábil después de su
+	// día programado (FollowUpFormDeadline: los fines de semana y festivos no cuentan).
+	// Pasado ese instante queda NO_COMPLETADO, no VENCIDO. Ese plazo se calcula en Go
+	// (una sola definición, que también recibe el frontend en form_deadline) y se
+	// compara contra el instante actual, no contra la fecha.
 	hoyBogota := "(now() AT TIME ZONE '" + casesListTimezone + "')::date"
 	iniciado := "COALESCE(form_submission_id, '') <> ''"
-	limiteGracia := fmt.Sprintf("(%s + %d)", followUpScheduledDayExpr, models.FollowUpGraciaEnProcesoDias)
 	abiertos := []string{models.FollowUpStatusPendiente, models.FollowUpStatusReprogramado}
 
 	// Sin iniciar: vencen al día siguiente del programado.
@@ -293,35 +295,50 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 		Where(followUpScheduledDayExpr + " < " + hoyBogota).
 		Update("status", models.FollowUpStatusVencido)
 
-	// Iniciados: quedan NO_COMPLETADO al terminar la gracia.
-	r.db.WithContext(ctx).
-		Model(&models.FollowUpV2{}).
-		Where("case_id = ?", vc.VictimCaseICode).
-		Where("status IN ?", abiertos).
-		Where(iniciado).
-		Where(limiteGracia + " < " + hoyBogota).
-		Update("status", models.FollowUpStatusNoCompletado)
-
-	// Corrección de los que reglas anteriores marcaron VENCIDO antes de tiempo
-	// (día programado hoy o futuro, o iniciados aún dentro de la gracia): vuelven
-	// a PENDIENTE. Este UPDATE perezoso es el único lugar que escribe VENCIDO.
+	// Sin iniciar marcados VENCIDO antes de tiempo (día programado hoy o futuro):
+	// vuelven a PENDIENTE. Este UPDATE perezoso es el único lugar que escribe VENCIDO.
 	r.db.WithContext(ctx).
 		Model(&models.FollowUpV2{}).
 		Where("case_id = ?", vc.VictimCaseICode).
 		Where("status = ?", models.FollowUpStatusVencido).
 		Where("completed_at IS NULL").
-		Where("("+followUpScheduledDayExpr+" >= "+hoyBogota+") OR ("+iniciado+" AND "+limiteGracia+" >= "+hoyBogota+")").
+		Where("NOT (" + iniciado + ")").
+		Where(followUpScheduledDayExpr + " >= " + hoyBogota).
 		Update("status", models.FollowUpStatusPendiente)
 
-	// Iniciados que la regla anterior dejó VENCIDO después de la gracia: son NO_COMPLETADO.
+	// Iniciados sin terminar: según el plazo pasan a NO_COMPLETADO (ya venció) o a
+	// PENDIENTE (siguen en tiempo; corrige los que una regla anterior dejó VENCIDO
+	// o NO_COMPLETADO antes de tiempo).
+	var iniciados []models.FollowUpV2
 	r.db.WithContext(ctx).
-		Model(&models.FollowUpV2{}).
 		Where("case_id = ?", vc.VictimCaseICode).
-		Where("status = ?", models.FollowUpStatusVencido).
+		Where("status IN ?", append([]string{models.FollowUpStatusVencido, models.FollowUpStatusNoCompletado}, abiertos...)).
 		Where("completed_at IS NULL").
 		Where(iniciado).
-		Where(limiteGracia + " < " + hoyBogota).
-		Update("status", models.FollowUpStatusNoCompletado)
+		Find(&iniciados)
+	ahora := time.Now()
+	var idsNoCompletado, idsPendiente []string
+	for _, f := range iniciados {
+		vencido := !ahora.Before(FollowUpFormDeadline(f))
+		switch {
+		case vencido && f.Status != models.FollowUpStatusNoCompletado:
+			idsNoCompletado = append(idsNoCompletado, f.ID)
+		case !vencido && (f.Status == models.FollowUpStatusVencido || f.Status == models.FollowUpStatusNoCompletado):
+			idsPendiente = append(idsPendiente, f.ID)
+		}
+	}
+	if len(idsNoCompletado) > 0 {
+		r.db.WithContext(ctx).
+			Model(&models.FollowUpV2{}).
+			Where("id IN ?", idsNoCompletado).
+			Update("status", models.FollowUpStatusNoCompletado)
+	}
+	if len(idsPendiente) > 0 {
+		r.db.WithContext(ctx).
+			Model(&models.FollowUpV2{}).
+			Where("id IN ?", idsPendiente).
+			Update("status", models.FollowUpStatusPendiente)
+	}
 
 	// Query 4: seguimientos v2 del caso (por icode) — ordenados por fecha programada
 	var followUpsV2 []models.FollowUpV2
@@ -329,6 +346,7 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 		Where("case_id = ?", vc.VictimCaseICode).
 		Order("scheduled_date ASC").
 		Find(&followUpsV2)
+	FillFollowUpFormDeadlines(followUpsV2)
 
 	// Cargar intentos de contacto para cada seguimiento (esquema 3×3)
 	for i := range followUpsV2 {

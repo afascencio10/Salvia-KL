@@ -728,7 +728,7 @@
               <div class="cd-seg-title">
                 <p>${ esNoCompletado(seg) ? 'Seguimiento no completado' : (esVencido(seg) ? 'Seguimiento vencido' : 'Seguimiento #' + segNumero(seg)) }</p>
                 <span v-if="esNoCompletado(seg)" class="cd-seg-badge" style="background:#ffedd5;color:#c2410c;border:1px solid #fdba74"
-                  title="El formulario se inició pero no se terminó dentro del plazo de 48 horas">
+                  title="El formulario se inició pero no se terminó dentro del plazo (12:00 m. del siguiente día hábil)">
                   No se completó
                 </span>
                 <span v-else-if="esVencido(seg)" class="cd-seg-badge" style="background:#fee2e2;color:#dc2626">
@@ -768,11 +768,11 @@
               <div v-if="segEnProceso(seg)" class="cd-seg-proceso-nota">
                 <i class="fa fa-pen-to-square"></i>
                 <div><strong>Formulario iniciado</strong> <span>· Ya se inició el formulario, pero aún no se ha terminado.
-                  Puede terminarse hasta el ${ fechaDMY(limiteGraciaSeg(seg)) }<template v-if="enGracia(seg)"> (plazo de 48 horas después de la fecha programada)</template>.</span></div>
+                  Puede terminarse hasta el ${ fechaDMY(limiteGraciaSeg(seg)) } a las 12:00 m.</span></div>
               </div>
               <div v-if="esNoCompletado(seg)" class="cd-seg-proceso-nota" style="border-color:#fdba74;color:#9a3412">
                 <i class="fa fa-circle-exclamation" style="color:#ea580c"></i>
-                <div><strong>No se completó</strong> <span style="color:#9a3412">· El formulario se inició pero no se terminó antes del ${ fechaDMY(limiteGraciaSeg(seg)) }.</span></div>
+                <div><strong>No se completó</strong> <span style="color:#9a3412">· El formulario se inició pero no se terminó antes del ${ fechaDMY(limiteGraciaSeg(seg)) } a las 12:00 m.</span></div>
               </div>
             </div>
             <!-- Botones para seguimientos EJECUTADOS -->
@@ -1308,9 +1308,9 @@
 
 <script>
 var CASE_ICODE = "{{.caseICode}}";
-// AJU-1: días de gracia (48 h) para terminar un seguimiento ya iniciado.
-// Debe coincidir con models.FollowUpGraciaEnProcesoDias del backend.
-var GRACIA_EN_PROCESO_DIAS = 2;
+// AJU-1: un seguimiento iniciado puede terminarse hasta las 12:00 m. (Colombia) del siguiente
+// día hábil. El backend calcula ese instante (festivos incluidos) y lo manda en form_deadline;
+// aquí no se recalcula (ver repository.FollowUpFormDeadline).
 var API_URL    = "/api/v1/casos/" + CASE_ICODE + "/detalle";
 
 var home = Vue.createApp({
@@ -1328,6 +1328,7 @@ var home = Vue.createApp({
       form2:    null,
       entries:  [],
       followUpsV2: [],
+      ahora: Date.now(),
       townName: '',
       deptName: '',
       denunciasAnteriores: 0,
@@ -2090,9 +2091,11 @@ var home = Vue.createApp({
       return (b.sector || 'Barrera') + (b.institutionName ? ' · ' + b.institutionName : '');
     },
     alVolverAPantalla() {
+      this.ahora = Date.now();
       if (!document.hidden) this.refrescarSeguimientos();
     },
     refrescoPeriodicoSeguimientos() {
+      this.ahora = Date.now(); // reevalúa el plazo de los seguimientos sin recargar la página
       if (!document.hidden && this.tabActiva === 'seguimientos') this.refrescarSeguimientos();
     },
     // refrescarSeguimientos actualiza solo los seguimientos con la consulta liviana
@@ -2121,7 +2124,7 @@ var home = Vue.createApp({
             });
           if (requiereDetalle) return self.recargarSeguimientosDetalle();
           var campos = ['status', 'form_id', 'form_submission_id', 'scheduled_date', 'scheduled_time',
-                        'completed_at', 'last_attempt_at', 'summary', 'is_priority', 'sequence_number'];
+                        'completed_at', 'last_attempt_at', 'summary', 'is_priority', 'sequence_number', 'form_deadline'];
           nuevos.forEach(function(n) {
             var a = actuales[n.id];
             campos.forEach(function(c) {
@@ -2255,39 +2258,39 @@ var home = Vue.createApp({
     //
     // AJU-1: devuelve true para todo seguimiento que ya no se puede hacer (vencido o
     // no completado): sin número, gris y sin acciones. Uno con el formulario iniciado
-    // tiene GRACIA_EN_PROCESO_DIAS de gracia tras su día programado; esNoCompletado()
-    // distingue ese caso para la etiqueta. Misma regla que case_detail_repository.go.
+    // puede terminarse hasta form_deadline (12:00 m. del siguiente día hábil, calculado
+    // por el backend) y se compara con la hora actual; esNoCompletado() distingue ese
+    // caso para la etiqueta. Misma regla que case_detail_repository.go.
     esVencido(seg) {
       if (!seg) return false;
       if (seg.is_completed || seg.status === 'REALIZADO' || seg.status === 'CERRADO') return false;
       if (seg.status === 'NO_COMPLETADO') return true;
       var fechaSeg = this.diaProgramado(seg);
       if (seg.form_submission_id) {
-        var limite = this.limiteGraciaSeg(seg);
-        return !!limite && limite < this.hoyBogota();
+        var plazo = this.plazoFormularioMs(seg);
+        return !isNaN(plazo) && this.ahora >= plazo;
       }
       if (seg.status === 'VENCIDO') return true;
       if (!fechaSeg) return false;
       return fechaSeg < this.hoyBogota();
     },
-    // esNoCompletado: se inició el formulario pero no se terminó dentro de la gracia.
+    // esNoCompletado: se inició el formulario pero no se terminó antes de form_deadline.
     esNoCompletado(seg) {
       if (!seg) return false;
       if (seg.is_completed || seg.status === 'REALIZADO' || seg.status === 'CERRADO') return false;
       if (seg.status === 'NO_COMPLETADO') return true;
       return !!seg.form_submission_id && this.esVencido(seg);
     },
-    // limiteGraciaSeg: último día (YYYY-MM-DD) para terminar un seguimiento iniciado.
-    limiteGraciaSeg(seg) {
-      var dia = this.diaProgramado(seg);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return '';
-      var d = new Date(dia + 'T00:00:00Z');
-      d.setUTCDate(d.getUTCDate() + GRACIA_EN_PROCESO_DIAS);
-      return d.toISOString().substring(0, 10);
+    // plazoFormularioMs: instante límite (ms) para terminar un seguimiento iniciado, tal
+    // como lo calcula el backend (form_deadline: 12:00 m. Colombia del siguiente día
+    // hábil). NaN si el backend no lo envió.
+    plazoFormularioMs(seg) {
+      return seg && seg.form_deadline ? new Date(seg.form_deadline).getTime() : NaN;
     },
-    // enGracia: iniciado, sin terminar, ya pasó su día programado pero sigue en plazo.
-    enGracia(seg) {
-      return this.segEnProceso(seg) && this.diaProgramado(seg) < this.hoyBogota();
+    // limiteGraciaSeg: día (YYYY-MM-DD, hora Colombia) del plazo para terminar un
+    // seguimiento iniciado; la hora límite es siempre las 12:00 m.
+    limiteGraciaSeg(seg) {
+      return isNaN(this.plazoFormularioMs(seg)) ? '' : this.formatFecha(seg.form_deadline);
     },
     // segNumero calcula el número visible del seguimiento ("Seguimiento #N")
     // contando únicamente los seguimientos NO vencidos (realizados y pendientes),
