@@ -910,6 +910,7 @@
 .cc-risk-badge.desconocido {
     background: #f3f4f6;
     color: #9ca3af;
+    text-transform: none;
 }
 
 /* Intentos de contacto 3x3. El gris usa texto oscuro: el tono del detalle

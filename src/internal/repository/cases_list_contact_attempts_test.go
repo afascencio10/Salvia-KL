@@ -74,10 +74,11 @@ func TestEmptyCaseStatusBindsToActive(t *testing.T) {
 	if !strings.Contains(where, "btrim(vc.victim_case_status) = ''") {
 		t.Fatalf("filtrar Activo agrupado debe incluir el estado vacío:\n%s", where)
 	}
-	for _, code := range []string{"'bo'", "'in'", "'te'"} {
-		if !strings.Contains(where, code) {
-			t.Fatalf("filtrar Activo agrupado debe incluir %s:\n%s", code, where)
-		}
+	if !strings.Contains(where, "'te'") {
+		t.Fatalf("filtrar Activo agrupado debe incluir te:\n%s", where)
+	}
+	if strings.Contains(where, "'bo'") || strings.Contains(where, "'in'") {
+		t.Fatalf("filtrar Activo agrupado no debe arrastrar bo ni in:\n%s", where)
 	}
 	if len(args) != 1 || args[0] != "ra" {
 		t.Fatalf("el filtro Activo agrupado debe comparar contra ra, obtuvo %#v", args)
