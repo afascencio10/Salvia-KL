@@ -274,15 +274,17 @@ const registrationDateExpr = `(vc.victim_case_creation_date AT TIME ZONE '` + ca
 // lastExecutedFollowUpDateExpr mismo día de la columna, como fecha para el rango E-17.
 const lastExecutedFollowUpDateExpr = `(` + lastExecutedFollowUpDateCOSubquery + `)::date`
 
-// currentContactAttemptsSubquery attempts del seguimiento en curso: el más antiguo
-// con status PENDIENTE o REPROGRAMADO, incluidas fechas vencidas. NULL si no hay.
+// currentContactAttemptsSubquery attempts del seguimiento en curso: con varios
+// seguimientos abiertos (PENDIENTE o REPROGRAMADO, incluidas fechas vencidas) toma
+// solo el MÁS RECIENTE por fecha programada; no suma los de los demás. NULL si no hay.
+// También lo usan el reporte de agentes y su filtro de intentos 3x3.
 const currentContactAttemptsSubquery = `(
     SELECT fu.attempts
     FROM salvia.follow_up_v2 fu
     WHERE fu.case_id = vc.victim_case_i_code
       AND fu.status IN ('PENDIENTE', 'REPROGRAMADO')
       AND fu.deleted_at IS NULL
-    ORDER BY fu.scheduled_date ASC, fu.created_at ASC
+    ORDER BY fu.scheduled_date DESC, fu.created_at DESC
     LIMIT 1
 )`
 

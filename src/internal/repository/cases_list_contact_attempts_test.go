@@ -28,7 +28,9 @@ func TestCurrentContactAttemptsSubquery(t *testing.T) {
 		"fu.attempts",
 		"fu.status IN ('PENDIENTE', 'REPROGRAMADO')",
 		"fu.deleted_at IS NULL",
-		"ORDER BY fu.scheduled_date ASC, fu.created_at ASC",
+		// Con varios abiertos cuenta solo el más reciente (no suma ni toma el más antiguo).
+		"ORDER BY fu.scheduled_date DESC, fu.created_at DESC",
+		"LIMIT 1",
 	} {
 		if !strings.Contains(sqlText, fragment) {
 			t.Fatalf("la subconsulta no contiene %q:\n%s", fragment, sqlText)
