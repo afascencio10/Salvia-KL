@@ -377,10 +377,10 @@ var NIVEL_NACIONAL = '__nacional__';
 var NIVEL_DEPARTAMENTAL = '__departamental__';
 var SECTOR_BARRERA_MAP = { salud: 'salud', justicia: 'justicia', proteccion: 'proteccion' };
 var GESTION_BARRERA = [
+    ['orientacion_llamada', 'Orientación y enrutamiento - Llamada'],
+    ['gestion_llamada', 'Gestión administrativa - Llamada'],
     ['activacion', 'Activación de ruta interinstitucional (Generar oficio)'],
     ['alerta', 'Alerta por barreras'],
-    ['gestion_llamada', 'Gestión administrativa - Llamada'],
-    ['orientacion_llamada', 'Orientación y enrutamiento - Llamada'],
 ];
 var GESTION_SEG = GESTION_BARRERA;
 var CIERRE_BARRERA = [
@@ -846,8 +846,15 @@ var SeguimientoV4App = {
                     canAdd: true, addId: 'ident', addLabel: '+ Agregar Entidad', items: items,
                 });
             }
-            b.push(this.field('ident.acuerdoSugerida', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }));
-            b.push(this.field('ident.debidaSugerida', 'bool', '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', { required: true }));
+            b.push({
+                kind: 'panel',
+                key: 'ident-activar-ruta',
+                title: '',
+                fields: [
+                    this.field('ident.acuerdoSugerida', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }),
+                    this.field('ident.debidaSugerida', 'bool', '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', { required: true }),
+                ],
+            });
             if (this.a.ident.debidaSugerida === 'si') {
                 var sugeridas = (this.a.ident.sugeridas || []).map(function (ent, i) {
                     return {
@@ -1220,7 +1227,7 @@ var SeguimientoV4App = {
                         if (text) rows.push({ label: block.label, value: text });
                     }
                     if (block.kind === 'card' || block.kind === 'panel') {
-                        rows.push({ label: block.title, value: '', head: true });
+                        if (block.title) rows.push({ label: block.title, value: '', head: true });
                         walk(block.fields, rows);
                     }
                     if (block.kind === 'repeater') {
@@ -1296,6 +1303,15 @@ var SeguimientoV4App = {
                         <span>{{ block.text }}</span>
                     </div>
                     <div v-else-if="block.kind==='heading'" class="proto-heading">{{ block.text }}</div>
+                    <div v-else-if="block.kind==='panel'" class="proto-panel">
+                        <p v-if="block.title" class="proto-panel-title">{{ block.title }}</p>
+                        <div v-for="leaf in block.fields" :key="leaf.key || leaf.path" class="df-question">
+                            <label>{{ leaf.label }}<span v-if="leaf.required" class="df-required">*</span></label>
+                            <div v-if="leaf.hint" class="df-hint">{{ leaf.hint }}</div>
+                            <field-view :field="leaf" @set="onSet"></field-view>
+                            <div v-if="leaf.error" class="df-error">{{ leaf.error }}</div>
+                        </div>
+                    </div>
                     <div v-else-if="block.kind==='field'" class="df-question">
                         <label>{{ block.label }}<span v-if="block.required" class="df-required">*</span></label>
                         <div v-if="block.hint" class="df-hint">{{ block.hint }}</div>
