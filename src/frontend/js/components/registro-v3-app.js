@@ -1413,11 +1413,23 @@ var RegistroV3App = Vue.createApp({
       var j = this.nuevaEntidad[otra].indexOf(valor);
       if (j >= 0) this.nuevaEntidad[otra].splice(j, 1);
     },
-    // Acciones institucionales como chips (mismo estilo que el modal de Gestión institucional).
-    estiloChip: function (seleccionado) {
-      return seleccionado
-        ? 'border:1px solid #5106A7;background:#5106A7;color:#fff;border-radius:20px;padding:6px 14px;font-size:.8rem;font-weight:600;cursor:pointer'
-        : 'border:1px solid #c4b5fd;background:#fff;color:#5106A7;border-radius:20px;padding:6px 14px;font-size:.8rem;font-weight:500;cursor:pointer';
+    // Pedido directo (16-dic): "Acciones institucionales" como dropdown "+ Agregar opción..." + chips,
+    // igual al tipo 'multi' del formulario real de Seguimiento v4 (prototipo-seguimiento-v4.js
+    // FieldView) -- antes se mostraban siempre TODAS las opciones como botones sueltos (estiloChip,
+    // ya no se usa). Una acción ya marcada (completada o pendiente) desaparece de ambos desplegables
+    // hasta que se quite con su chip.
+    obligacionesDisponibles: function () {
+      var marcadas = this.nuevaEntidad.CompletedActions.concat(this.nuevaEntidad.PendingActions);
+      return this.obligacionesEntidad.filter(function (o) { return marcadas.indexOf(o.value) < 0; });
+    },
+    etiquetaObligacion: function (valor) {
+      var o = this.obligacionesEntidad.filter(function (x) { return x.value === valor; })[0];
+      return o ? o.label : valor;
+    },
+    onAgregarAccion: function (propia, otra, e) {
+      var v = e.target.value;
+      if (!v) return;
+      this.toggleAccion(propia, otra, v);
     },
     agregarEntidad: function () {
       var self = this;
@@ -1488,6 +1500,17 @@ var RegistroV3App = Vue.createApp({
       if (valor === 'ninguna') arr.splice(0, arr.length);
       else if (arr.indexOf('ninguna') >= 0) arr.splice(arr.indexOf('ninguna'), 1);
       arr.push(valor);
+    },
+    // Pedido directo (16-dic): los canales de activación también como dropdown "+ Agregar opción..." +
+    // chips, igual que Acciones institucionales -- mismo patrón v3-multi-select.
+    canalesDisponibles: function () {
+      var actuales = this.nuevaEntidad.ActivationChannels;
+      return CANAL_ACTIVACION_V3.filter(function (c) { return actuales.indexOf(c.value) < 0; });
+    },
+    onAgregarCanal: function (e) {
+      var v = e.target.value;
+      if (!v) return;
+      this.toggleCanal(v);
     },
     // Etiquetas de lo obligatorio que falta para agregar la entidad (vacío = se puede agregar).
     entidadFaltantes: function () {
