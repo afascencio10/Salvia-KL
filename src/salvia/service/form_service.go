@@ -1435,6 +1435,15 @@ type VisibilityResult struct {
 //	entryAnswers → respuestas de la entry actual (solo cuando itemToCheck está en un repeaterGroup)
 //	item         → elemento a evaluar
 //	formState    → estado externo del padre; nil = sin condiciones de estado
+func valueInList(value, list string) bool {
+	for _, part := range strings.Split(list, ",") {
+		if strings.TrimSpace(part) == value {
+			return true
+		}
+	}
+	return false
+}
+
 func checkVisibility(
 	fs *FormStructure,
 	submission *SubmissionStructure,
@@ -1519,6 +1528,8 @@ func checkVisibility(
 				condFailed = strings.Contains(stateVal, trigVal)
 			case "not_equals":
 				condFailed = stateVal == trigVal
+			case "in":
+				condFailed = !valueInList(stateVal, trigVal)
 			}
 			if condFailed {
 				failed = append(failed, FailedCondition{
@@ -1560,6 +1571,8 @@ func checkVisibility(
 				condFailed = strings.Contains(answer.Value, trigVal)
 			case "not_equals":
 				condFailed = answer.Value == trigVal
+			case "in":
+				condFailed = !valueInList(answer.Value, trigVal)
 			}
 		}
 

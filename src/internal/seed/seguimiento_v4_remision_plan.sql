@@ -87,7 +87,7 @@ BEGIN
         description, required, state_options_path, "order"
       )
       SELECT aviso_id, frm_id, sec_id, NULL, 'info',
-             'Remisión:',
+             'Para que la remisión sea válida se debe marcar el criterio obligatorio y sumar mínimo 3 puntos con los otros criterios. Estado de la Remisión: ',
              false, NULL, next_order
        WHERE NOT EXISTS (SELECT 1 FROM salvia.question WHERE id = aviso_id);
 
@@ -97,7 +97,7 @@ BEGIN
              form_section_id = sec_id,
              repeater_group_id = NULL,
              question_type = 'info',
-             description = 'Remisión:',
+             description = 'Para que la remisión sea válida se debe marcar el criterio obligatorio y sumar mínimo 3 puntos con los otros criterios. Estado de la Remisión: ',
              required = false,
              state_options_path = NULL,
              "order" = next_order
@@ -120,12 +120,18 @@ BEGIN
    );
 
   INSERT INTO salvia.render_modification (
-    id, target_type, target_id, target_field, modification_type, state_path
+    id, target_type, target_id, target_field, modification_type, state_path, search_string
   )
-  SELECT '38eb0ceb-1ec8-40aa-8fc2-95da23ede756', 'QUESTION', aviso_id, 'description', 'SET', 'psicoRemisionState'
+  SELECT '38eb0ceb-1ec8-40aa-8fc2-95da23ede756', 'QUESTION', aviso_id, 'description', 'REPLACE', 'psicoRemisionState', 'Remisión:'
    WHERE NOT EXISTS (
      SELECT 1 FROM salvia.render_modification WHERE id = '38eb0ceb-1ec8-40aa-8fc2-95da23ede756'
    );
+
+  UPDATE salvia.render_modification
+     SET modification_type = 'REPLACE',
+         search_string = 'Remisión:'
+   WHERE id = '38eb0ceb-1ec8-40aa-8fc2-95da23ede756'
+     AND (modification_type IS DISTINCT FROM 'REPLACE' OR search_string IS DISTINCT FROM 'Remisión:');
 
   UPDATE salvia.question
      SET description = 'Motivo de remisión'

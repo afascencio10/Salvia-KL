@@ -5,6 +5,7 @@
  */
 (function () {
     var IDENT_GROUP = '2bda4735-3927-4634-a666-c7f97949be0a';
+    var SUG_GROUP = '9986b564-d325-4e7c-bb92-7c3aa28af0fc';
     var Q_ENTIDADES_SEL = '533d2140-9070-44b8-b58f-750088837dd3';
     var NIVEL_NACIONAL = '__nacional__';
     var NIVEL_DEPARTAMENTAL = '__departamental__';
@@ -15,6 +16,14 @@
         ciudad: '1f5a960c-0fb6-4e6a-9afd-330b7b539630',
         entidad: '34a1fdb4-5876-4a51-ba04-5c1c169dbcf8',
         otra: 'e64c1a56-ff30-431d-8dd4-f98ccd4bff39',
+    };
+    var Q_SUG = {
+        sector: 'dc00b15f-a367-4585-8662-6131b8fce04c',
+        depto: '21c6e7ff-5085-4f6a-8dab-1451cd7e35b9',
+        municipio: '32d05c77-0ee6-4934-86e6-1779722636b3',
+        ciudad: '0c82a3a2-8de9-47ec-88b5-8ecd3aa18505',
+        entidad: '30a0eab2-0cdc-4118-9c2c-86b86a9c69e5',
+        otra: 'dd07da2b-7c3d-4896-b281-e399718c07ca',
     };
     var BARRERAS = {
         '52387e43-9d64-412d-83b5-b2b6cbbf02c8': {
@@ -83,6 +92,7 @@
     function ensure(vm) {
         var fs = vm.formState;
         if (!fs.identEntidades) fs.identEntidades = [];
+        if (!fs.identSugeridas) fs.identSugeridas = [];
         if (!fs.identDepartamentos) fs.identDepartamentos = [];
         if (!fs.entidadesConocidas) fs.entidadesConocidas = [];
         if (!fs.ident) fs.ident = { barrera: [] };
@@ -231,18 +241,20 @@
         fs.entidadesEnSeguimiento = next;
     }
 
-    function updateIdent(vm, entries) {
+    function updateIdent(vm, entries, cfg) {
+        cfg = cfg || { listName: 'identEntidades', q: Q_IDENT, keyPrefix: 'ident', collectLabels: true };
         var fs = vm.formState;
+        if (!fs[cfg.listName]) fs[cfg.listName] = [];
         var labels = [];
         entries.forEach(function (entry, idx) {
-            var row = slot(fs.identEntidades, idx);
-            var dept = answerValue(entry, Q_IDENT.depto);
-            var city = answerValue(entry, Q_IDENT.municipio);
-            var town = answerValue(entry, Q_IDENT.ciudad);
-            var sector = answerValue(entry, Q_IDENT.sector);
-            var entidad = answerValue(entry, Q_IDENT.entidad);
-            var otra = answerValue(entry, Q_IDENT.otra);
-            var key = 'ident:' + (entry.id || idx);
+            var row = slot(fs[cfg.listName], idx);
+            var dept = answerValue(entry, cfg.q.depto);
+            var city = answerValue(entry, cfg.q.municipio);
+            var town = answerValue(entry, cfg.q.ciudad);
+            var sector = answerValue(entry, cfg.q.sector);
+            var entidad = answerValue(entry, cfg.q.entidad);
+            var otra = answerValue(entry, cfg.q.otra);
+            var key = cfg.keyPrefix + ':' + (entry.id || idx);
             var citiesReady = !dept || dept === NIVEL_NACIONAL || (vm.allCities || []).length > 0;
             var alcance = townCodeIdent(vm, dept, city, town);
 
@@ -288,6 +300,7 @@
                         .catch(function () { row.obligaciones = []; });
                 }
             }
+            if (!cfg.collectLabels) return;
             if (entidad === 'otra' && otra) {
                 labels.push({ value: otra, label: otra });
             } else if (entidad && entidad !== 'otra') {
@@ -295,6 +308,7 @@
                 labels.push({ value: String(entidad), label: opt ? opt.label : String(entidad) });
             }
         });
+        if (!cfg.collectLabels) return;
         fs._identLabels = labels;
         knownEntities(fs);
     }
@@ -365,6 +379,9 @@
         updateEntidadesEnSeguimiento(vm, payload);
         var entries = (payload && payload.answers && payload.answers.repeaterEntries) || [];
         updateIdent(vm, entries.filter(function (e) { return e.repeaterGroupId === IDENT_GROUP; }));
+        updateIdent(vm, entries.filter(function (e) { return e.repeaterGroupId === SUG_GROUP; }), {
+            listName: 'identSugeridas', q: Q_SUG, keyPrefix: 'sug', collectLabels: false,
+        });
         Object.keys(BARRERAS).forEach(function (groupId) {
             updateBarrier(vm, BARRERAS[groupId], entries.filter(function (e) { return e.repeaterGroupId === groupId; }));
         });
@@ -376,23 +393,26 @@
         ident: '9cfcf58a-d511-4027-80c8-de1d70900a30',
         seg: '313c47e0-0f5c-4417-b11b-f250c33b631f',
         con: '729d7638-f568-4c87-b1c1-98aec8884ef1',
+        sug: '4e4794fa-efa4-4d77-a72d-ecb0ea4787d2',
     };
     var Q_CON_ENTIDAD = '6ebedc93-f632-4aa5-be1a-b828f8faadab';
     var AVISO_MI_SALVIA = 'Mi Salvia requiere que la sede tenga exactamente un usuario. Esta entidad no lo tiene.';
     var usuariosPorSede = {};
 
     function esCanalMiSalvia(questionId) {
-        return questionId === Q_CANALES.ident || questionId === Q_CANALES.seg || questionId === Q_CANALES.con;
+        return questionId === Q_CANALES.ident || questionId === Q_CANALES.seg || questionId === Q_CANALES.con || questionId === Q_CANALES.sug;
     }
 
     function canalDeEntidad(questionId) {
         if (questionId === Q_IDENT.entidad) return Q_CANALES.ident;
+        if (questionId === Q_SUG.entidad) return Q_CANALES.sug;
         if (questionId === Q_CON_ENTIDAD) return Q_CANALES.con;
         return '';
     }
 
     function sedeDeCanal(formState, questionId, read, iteration) {
         if (questionId === Q_CANALES.ident) return String(read(Q_IDENT.entidad) || '').trim();
+        if (questionId === Q_CANALES.sug) return String(read(Q_SUG.entidad) || '').trim();
         if (questionId === Q_CANALES.con) return String(read(Q_CON_ENTIDAD) || '').trim();
         if (questionId === Q_CANALES.seg) {
             var list = (formState && formState.entidadesEnSeguimiento) || [];

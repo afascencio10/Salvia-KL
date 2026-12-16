@@ -775,6 +775,9 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 	}
 
 	seguimiento := newV4World(1)
+	vacio := ""
+	seguimiento.fu.ActiveBarrierIDs = &vacio
+	seguimiento.barriers.active = nil
 	seguimiento.direct("q:seg.entidadesSel", "ec-1")
 	seguimiento.entry("repeater:segEntidades", "seg-1", 1, "",
 		"q:seg.acuerdo", "true",
@@ -1014,6 +1017,61 @@ func TestCompleteFollowUpV4SinSeleccionNoProcesa(t *testing.T) {
 	desconocida.run(t)
 	assert.Empty(t, desconocida.entFollows.rows)
 	assert.Empty(t, desconocida.entities.actions)
+}
+
+func TestCompleteFollowUpV4CanalesConAcuerdoNo(t *testing.T) {
+	w := newV4World(1)
+	w.direct("q:ident.conocimiento", "true")
+	w.entry("repeater:identEntidades", "ident-1", 1, "",
+		"q:ident.entidad", "42",
+		"q:ident.acuerdo", "false",
+		"q:ident.debida", "true",
+		"q:ident.canales", "notificacion",
+	)
+	w.run(t)
+	assert.Len(t, w.entities.created, 1)
+	assert.Len(t, w.letters.rows, 1)
+	assert.Contains(t, taskTypes(w.tasks.rows), "proyectar_oficio")
+}
+
+func TestCompleteFollowUpV4SugeridasConConocimientoNo(t *testing.T) {
+	w := newV4World(1)
+	w.direct("q:ident.conocimiento", "false", "q:ident.debidaRuta", "true", "q:ident.acuerdoRuta", "false")
+	w.entry("repeater:identSugeridas", "sug-1", 1, "",
+		"q:identSug.entidad", "42",
+		"q:identSug.canales", "notificacion",
+		"q:identSug.pendientes", "pend-1",
+		"q:identSug.radicado", "NUNC-B",
+	)
+	w.run(t)
+	if assert.Len(t, w.entities.created, 1) {
+		assert.Equal(t, int64(42), w.entities.created[0].EntityBranchID)
+		assert.Equal(t, "NUNC-B", *w.entities.created[0].Radicado)
+	}
+	assert.Len(t, w.letters.rows, 1)
+	assert.Empty(t, w.barriers.rows)
+	if assert.Len(t, w.obligations.created, 1) {
+		assert.Equal(t, models.EntityCaseObligationStatusPendiente, w.obligations.created[0].Status)
+		assert.Equal(t, "pend-1", *w.obligations.created[0].EntityObligationID)
+	}
+}
+
+func TestCompleteFollowUpV4SeguimientoConBarrerasNoActiva(t *testing.T) {
+	w := newV4World(1)
+	w.direct("q:seg.entidadesSel", "ec-1")
+	w.entry("repeater:segEntidades", "seg-1", 1, "",
+		"q:seg.acuerdo", "true",
+		"q:seg.debida", "true",
+		"q:seg.canales", "notificacion",
+		"q:seg.actualizacion", "con barreras",
+	)
+	w.run(t)
+	assert.Empty(t, w.letters.rows)
+	assert.NotContains(t, taskTypes(w.tasks.rows), "proyectar_oficio")
+	if assert.Len(t, w.entFollows.rows, 1) {
+		assert.False(t, w.entFollows.rows[0].RequiereNuevaActivacion)
+		assert.True(t, w.entFollows.rows[0].RutaActualizada)
+	}
 }
 
 func TestRemisionManualRiesgoInminente(t *testing.T) {

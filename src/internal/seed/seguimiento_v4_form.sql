@@ -72,7 +72,7 @@ INSERT INTO salvia.question (id, form_id, form_section_id, repeater_group_id, qu
   ('44b5dfcf-6006-4bfc-8014-1a273167ca49', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'ebc450d1-8296-4b93-99a1-7e75163d3c55', NULL, 'multiple', 'Indique los factores protectores que se presentan en el caso', true, NULL, 7),
   ('ffd0a2c8-5faa-407c-acf8-9b59c3942962', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'ebc450d1-8296-4b93-99a1-7e75163d3c55', NULL, 'multiple', 'Indique si estos factores de riesgo se presentan en el caso', true, NULL, 8),
   ('3886b772-0141-48d1-ae72-b0ec8e57f007', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'ebc450d1-8296-4b93-99a1-7e75163d3c55', NULL, 'multiple', 'Si identifica algún factor de riesgo extremo, remita al equipo de riesgo. Verifique si ya hay articulación interinstitucional y priorice la protección inmediata', true, NULL, 9),
-  ('b16284c9-344c-4f1e-b034-f35217359b8e', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'ebc450d1-8296-4b93-99a1-7e75163d3c55', NULL, 'info', 'Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.', false, NULL, 10),
+  ('b16284c9-344c-4f1e-b034-f35217359b8e', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'ebc450d1-8296-4b93-99a1-7e75163d3c55', NULL, 'info', 'Se identificó un factor de riesgo extremo. Considere remitir a medidas de emergencia.', false, NULL, 10),
   ('c111a59d-561e-47e5-aff8-5600edd1f1ca', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'ebc450d1-8296-4b93-99a1-7e75163d3c55', NULL, 'info', 'El caso califica para reasignación al equipo de Riesgo Bajo. Confirma para continuar.', false, NULL, 11),
   ('0a3f89a7-93af-490f-a5bf-5d9d6d1adbcd', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'ebc450d1-8296-4b93-99a1-7e75163d3c55', NULL, 'boolean', '¿Confirmar reasignación del caso a riesgo bajo?', true, NULL, 12),
   ('aa366ecc-199e-4c07-a538-be5ba22c2122', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'ebc450d1-8296-4b93-99a1-7e75163d3c55', NULL, 'text', 'Describa la situación de riesgo actual y cómo los factores de riesgo y protectores influyen en que este se mantenga o modifique', true, NULL, 13),
@@ -172,7 +172,7 @@ INSERT INTO salvia.question (id, form_id, form_section_id, repeater_group_id, qu
   ('10164e84-0e54-4ebc-80f2-8143c90820e1', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'c9d66717-fb8c-49e8-847d-4c5e1f880a2a', NULL, 'boolean', '¿La remisión a medidas de emergencia es de riesgo inminente?', true, NULL, 4),
   ('a186dd5e-582a-4a08-b7e7-03e996ccecbc', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'c9d66717-fb8c-49e8-847d-4c5e1f880a2a', NULL, 'text', 'Motivo de remisión', false, NULL, 5),
   ('a1df7e02-a0d1-45e9-a779-f1c6860dc5b4', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'c9d66717-fb8c-49e8-847d-4c5e1f880a2a', NULL, 'multiple', 'Criterios de remisión a psicosocial', true, NULL, 6),
-  ('0815b8d9-465b-47ec-8a9f-89b6a087c298', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'c9d66717-fb8c-49e8-847d-4c5e1f880a2a', NULL, 'info', 'Remisión:', false, NULL, 7),
+  ('0815b8d9-465b-47ec-8a9f-89b6a087c298', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'c9d66717-fb8c-49e8-847d-4c5e1f880a2a', NULL, 'info', 'Para que la remisión sea válida se debe marcar el criterio obligatorio y sumar mínimo 3 puntos con los otros criterios. Estado de la Remisión: ', false, NULL, 7),
   ('6cb564fc-40e6-4b0c-acc3-9bd2b1a27045', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'c9d66717-fb8c-49e8-847d-4c5e1f880a2a', NULL, 'multiple', 'Criterios de psicosocial para personas OSIGNH', true, NULL, 8),
   ('6ddc993e-c730-4a27-a59b-9ba482bd8655', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'c9d66717-fb8c-49e8-847d-4c5e1f880a2a', NULL, 'info', 'Si ya recibe atención por EPS y no hay barreras por orientación sexual o identidad de género, la remisión a OSIGNH no aplica.', false, NULL, 9),
   ('b8337cbd-79b0-4929-aee8-48c86b09ee41', 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f', 'c9d66717-fb8c-49e8-847d-4c5e1f880a2a', NULL, 'info', 'Criterio de Atención Hombres: hombres diversos victimarios o posibles victimarios.', false, NULL, 10),
@@ -532,8 +532,8 @@ INSERT INTO salvia.visibility_condition (id, target_type, target_id, trigger_que
   ('e0b5ac0b-e1bd-49cf-9db6-c6f8119a3646', 'QUESTION', '0446659b-9f5b-45b3-b98e-56fb62b57ae6', 'da5c0a72-3d27-470a-ac63-74929fc8e090', NULL, 'true', 'EQUALS')
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO salvia.render_modification (id, target_type, target_id, target_field, modification_type, state_path) VALUES
-  ('38eb0ceb-1ec8-40aa-8fc2-95da23ede756', 'QUESTION', '0815b8d9-465b-47ec-8a9f-89b6a087c298', 'description', 'SET', 'psicoRemisionState')
+INSERT INTO salvia.render_modification (id, target_type, target_id, target_field, modification_type, state_path, search_string) VALUES
+  ('38eb0ceb-1ec8-40aa-8fc2-95da23ede756', 'QUESTION', '0815b8d9-465b-47ec-8a9f-89b6a087c298', 'description', 'REPLACE', 'psicoRemisionState', 'Remisión:')
 ON CONFLICT (id) DO NOTHING;
 
 UPDATE salvia.form SET deleted_at = NULL, status = 'active',

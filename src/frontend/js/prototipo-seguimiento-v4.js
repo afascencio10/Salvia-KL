@@ -690,10 +690,12 @@ var SeguimientoV4App = {
             return level >= 3 && this.counted(this.a.risk.extremos).length === 0 && this.counted(this.a.risk.protectores).length >= 3;
         },
         psicoAviso: function () {
+            var base = 'Para que la remisión sea válida se debe marcar el criterio obligatorio y sumar mínimo 3 puntos con los otros criterios. Estado de la Remisión: ';
             var selected = this.a.plan.psico || [];
-            if (!selected.length) return 'Remisión:';
+            if (!selected.length) return base;
             var points = selected.reduce(function (sum, id) { return sum + (PSICO_PTS[id] || 0); }, 0);
-            return selected.indexOf('poblacion') !== -1 && points >= 3 ? 'Remisión: SI cumple' : 'Remisión: NO cumple';
+            var estado = selected.indexOf('poblacion') !== -1 && points >= 3 ? 'Remisión: SI cumple' : 'Remisión: NO cumple';
+            return base.split('Remisión:').join(estado);
         },
         buildSections: function () {
             var sections = [this.sectionRiesgo()];
@@ -733,7 +735,7 @@ var SeguimientoV4App = {
                 required: true, exclusive: 'ninguna', options: opts(EXTREMOS),
             }));
             if (this.counted(this.a.risk.extremos).length > 0) {
-                b.push(this.info('r-ext', 'Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.'));
+                b.push(this.info('r-ext', 'Se identificó un factor de riesgo extremo. Considere remitir a medidas de emergencia.'));
             }
             if (this.puedeReasignarBajo()) {
                 b.push(this.info('r-bajo', 'El caso califica para reasignación al equipo de Riesgo Bajo. Confirma para continuar.'));
@@ -849,7 +851,7 @@ var SeguimientoV4App = {
             b.push({
                 kind: 'panel',
                 key: 'ident-activar-ruta',
-                title: '',
+                title: 'Activación de ruta realizada por Salvia',
                 fields: [
                     this.field('ident.acuerdoSugerida', 'bool', '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', { required: true }),
                     this.field('ident.debidaSugerida', 'bool', '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', { required: true }),
