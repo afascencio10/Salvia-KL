@@ -78,7 +78,7 @@ En una base que ya tiene el formulario, las seis preguntas se ocultan al arranca
 
 ## 2026-12-02 — Extremos, ubicación de la barrera y llamada
 
-En Valoración del riesgo, al marcar un factor extremo distinto de Ninguna aparece «Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.» El aviso no crea la remisión.
+En Valoración del riesgo, al marcar un factor extremo distinto de Ninguna aparece «Se identificó un factor de riesgo extremo. Considere remitir a medidas de emergencia.» El aviso no crea la remisión.
 
 La barrera nueva, en Identificación de entidades y en Seguimiento a entidades, ya no pregunta Departamento, Municipio ni Vereda o zona. Al completar copia la ubicación de su entidad. Nacional queda sin territorio. Departamental guarda solo el departamento. Con municipio y vereda guarda departamento, municipio y el DIVIPOLA de la vereda o zona. En Seguimiento copia los tres datos de la entidad del caso.
 

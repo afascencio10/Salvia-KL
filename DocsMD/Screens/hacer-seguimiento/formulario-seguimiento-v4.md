@@ -17,21 +17,23 @@ La lectura del Excel queda debajo. Donde choque con el formulario sembrado, mand
 
 En Seguimiento a entidades, el aviso y las fichas de «Seguimiento a barreras de esta entidad» quedan después de «Describa cualquier actualización de la ruta desde el último seguimiento». Cada ficha muestra el nombre de la barrera que ya trae el caso.
 
-«Gestión de la barrera por parte de Salvia» sigue siendo una sola opción. Ofrece las tres de «Gestión de la barrera» —activación de ruta interinstitucional, alerta y gestión administrativa por llamada— y además «Orientación y enrutamiento - Llamada». Al completar, las tres primeras crean el mismo efecto que en la barrera nueva: oficio, alerta al comité o tarea de llamada. La orientación solo queda registrada en el seguimiento.
+«Gestión de la barrera» y «Gestión de la barrera por parte de Salvia» ofrecen las mismas cuatro opciones, en este orden: Orientación y enrutamiento - Llamada, Gestión administrativa - Llamada, Activación de ruta interinstitucional (Generar oficio) y Alerta por barreras. Al completar, las tres últimas crean oficio, tarea de llamada o alerta al comité. La orientación solo queda registrada en el seguimiento. «Alerta por barreras» sigue abriendo «¿Cuál es su perspectiva profesional frente a la barrera?»
 
 «Motivo del cierre» pasa a llamarse «¿Se realiza conclusión del seguimiento de la barrera?». Se quita «La barrera fue superada de manera efectiva» y se agregan «Barrera identificada que no requiere acciones adicionales inmediatas» y «Barrera institucional identificada y gestionada por el equipo Salvia». Sigue apareciendo solo si el cierre es Sí. Después va el texto opcional «Descripción», con la misma condición. Al completar, ese texto queda en la respuesta y en las actuaciones del seguimiento de la barrera.
 
 En las barreras nuevas de las dos secciones, «Barreras en salud», «Barreras en justicia» y «Barreras en protección» son obligatorias e incluyen «Otra». «Otra barrera en sector Salud», «Otra barrera en sector Justicia» y «Otra barrera en el marco del sector Protección» solo se ven al marcar «Otra». «Fecha en la que se presentó la barrera (aproximada)» no acepta un día posterior a hoy: el campo lo impide y, si igual llega una fecha futura, la sección no se guarda.
 
-«¿Salvia debe activar rutas en el marco de la debida diligencia?» se ve siempre en Seguimiento a entidades y en Identificación de entidades, también si el acuerdo es No. Sigue siendo obligatoria. Los canales y las gestiones siguen apareciendo solo si el acuerdo y la debida diligencia son Sí. En esas dos secciones, «Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención» ya no incluye «Ninguna».
+«¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?» se ve en Seguimiento a entidades y en cada entidad de «Entidades a las que ya acudió», también si el acuerdo es No. Sigue siendo obligatoria. Los canales y las gestiones aparecen solo si la debida diligencia es Sí: el acuerdo no los oculta. En Seguimiento, el acuerdo, la debida diligencia, los canales y las gestiones quedan ocultos si la entidad ya tiene barreras. En esas dos secciones, «Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención» no incluye «Ninguna». Al completar, la ruta se activa cuando la debida diligencia es Sí, aunque el acuerdo sea No. Si la entidad de seguimiento ya tiene barreras, no se activa.
 
-En Valoración del riesgo, si «Indique quién brindó la información durante este seguimiento» es contacto indirecto, aparece el texto obligatorio «Con quién».
+Al final de Identificación de entidades, siempre visible, va el recuadro «Activación de ruta realizada por Salvia» con el acuerdo y la misma pregunta de debida diligencia. Si esa debida diligencia es Sí, se abre «Entidades a las que se realiza activación de ruta y/o articulación interinstitucional.» También si la persona respondió No a si ya puso los hechos en conocimiento de alguna entidad. Esa ficha pide sector, territorio, entidad, radicado, fecha, pendientes (con Ninguna exclusiva), información de la ruta, canales y gestiones. No pide acciones completadas, barrera, acuerdo ni debida diligencia. Al completar, cada ficha crea o reutiliza la entidad, guarda pendientes y procesa canales. No crea obligaciones completadas ni barreras, y no depende del acuerdo del recuadro.
 
-En Seguimiento al plan de acción hay un solo «Motivo de remisión», opcional. Se ve si hay remisión, sea cual sea el equipo, y solo queda en la respuesta.
+En Valoración del riesgo, si «Indique quién brindó la información durante este seguimiento» es contacto indirecto o contacto con institución, aparece el texto obligatorio «Con quién». El contacto directo con la víctima lo oculta.
+
+En Seguimiento al plan de acción, «Describa las acciones realizadas en el seguimiento» es la primera pregunta. Hay un solo «Motivo de remisión», obligatorio. Se ve si hay remisión, sea cual sea el equipo, y solo queda en la respuesta.
 
 En Conclusión del ciclo de atención ya no están la entidad, «Otra ¿cuál?» ni los canales. La acción institucional, su descripción y el aviso de oficio siguen. Al completar no se crea entidad ni tarea de canal desde esa sección.
 
-En una base que ya tiene el formulario, el arranque aplica estos cambios sin borrar envíos. `seed.EnsureSeguimientoV4EntidadesDic` no escribe si el formulario todavía no existe.
+En una base que ya tiene el formulario, el arranque aplica estos cambios sin borrar envíos. `seed.EnsureSeguimientoV4EntidadesDic` y `seed.EnsureSeguimientoV4Aprobacion` no escriben si el formulario todavía no existe.
 
 **Un seguimiento nuevo abre este formulario.** Desde el detalle del caso y desde Mis seguimientos, Iniciar abre `/salvia/hacer-seguimiento-v4/:id`. Si el seguimiento ya tiene un envío del formulario vigente, sigue en `/salvia/hacer-seguimiento/:id`.
 
@@ -39,15 +41,15 @@ En una base que ya tiene el formulario, el arranque aplica estos cambios sin bor
 
 **Sector Otra.** En Identificación de entidades, si el sector es Otra, Entidad lista las alcaldías del municipio junto con las sedes ya escritas de la entidad genérica Otra, y al final la opción Otra. Elegir una alcaldía es una sede del catálogo. Elegir Otra y escribir el nombre sigue creando o reutilizando la sede genérica del sector.
 
-**Aptitud de la remisión a psicosocial.** Al elegir Atención psicosocial, después de los criterios aparece el aviso «Remisión:». Sin criterios queda así. Con criterios pasa a «Remisión: SI cumple» o «Remisión: NO cumple». Cumple si está «Mujeres en todas sus diversidades…» y el resto suma al menos 3. Conducta suicida vale 3, interseccionalidad 2, y temor, territorio, sin acceso y naturalización valen 1. Al completar se usa la misma cuenta. Si también está Medidas de Emergencia, se crean las medidas y la remisión psicosocial no se crea, aunque el aviso diga que cumple.
+**Aptitud de la remisión a psicosocial.** Al elegir Atención psicosocial, después de los criterios aparece el mismo aviso del formulario vigente: «Para que la remisión sea válida se debe marcar el criterio obligatorio y sumar mínimo 3 puntos con los otros criterios. Estado de la Remisión:». Con criterios, el final pasa a «Estado de la Remisión: SI cumple» o «Estado de la Remisión: NO cumple». Cumple si está «Mujeres en todas sus diversidades…» y el resto suma al menos 3. Conducta suicida vale 3, interseccionalidad 2, y temor, territorio, sin acceso y naturalización valen 1. Al completar se usa la misma cuenta. Si también está Medidas de Emergencia, se crean las medidas y la remisión psicosocial no se crea, aunque el aviso diga que cumple.
 
-**Motivo de remisión.** En Seguimiento al plan de acción, «Motivo de remisión» es un texto opcional. Se ve si hay remisión, sin importar el equipo, y solo queda en la respuesta.
+**Motivo de remisión.** En Seguimiento al plan de acción, «Motivo de remisión» es un texto obligatorio. Se ve si hay remisión, sin importar el equipo, y solo queda en la respuesta.
 
-**Aviso de factor extremo.** En Valoración del riesgo, justo después de los factores extremos, aparece «Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.» Solo se ve si hay al menos un extremo distinto de Ninguna. El aviso no crea la remisión: el agente la marca en Seguimiento al plan de acción.
+**Aviso de factor extremo.** En Valoración del riesgo, justo después de los factores extremos, aparece «Se identificó un factor de riesgo extremo. Considere remitir a medidas de emergencia.» Solo se ve si hay al menos un extremo distinto de Ninguna. El aviso no crea la remisión: el agente la marca en Seguimiento al plan de acción.
 
 **Ubicación de la barrera nueva.** En Identificación de entidades y en Seguimiento a entidades, la tarjeta de la barrera nueva no pregunta Departamento, Municipio ni Vereda o zona. Al completar, la barrera guarda la ubicación de su entidad. Nacional deja el territorio vacío. Departamental guarda solo el departamento. Si hay municipio y vereda, guarda departamento, municipio y el DIVIPOLA de la vereda o zona. En Seguimiento copia departamento, municipio y vereda de la entidad que el caso ya tiene.
 
-**Gestión administrativa - Llamada.** En esas mismas tarjetas, Gestión de la barrera incluye «Gestión administrativa - Llamada» junto a activación y alerta. Al completar crea una tarea de Barreras, tipo `gestion_llamada`, asignada al agente que completa el seguimiento, con la descripción «Gestión administrativa - Llamada». No crea oficio. Desde el 4 de diciembre, el seguimiento de una barrera que la entidad ya trae usa esas tres opciones y crea el mismo oficio, la misma alerta o la misma tarea de llamada. También ofrece «Orientación y enrutamiento - Llamada», que no crea tarea ni oficio.
+**Gestión administrativa - Llamada.** En esas mismas tarjetas, Gestión de la barrera incluye «Gestión administrativa - Llamada» junto a orientación, activación y alerta, en ese orden. Al completar crea una tarea de Barreras, tipo `gestion_llamada`, asignada al agente que completa el seguimiento, con la descripción «Gestión administrativa - Llamada». No crea oficio. El seguimiento de una barrera que la entidad ya trae usa las mismas cuatro opciones y crea el mismo oficio, la misma alerta o la misma tarea de llamada. «Orientación y enrutamiento - Llamada» no crea tarea ni oficio.
 
 **Institución de la barrera nueva.** En Identificación de entidades y en Seguimiento a entidades, la tarjeta ya no pregunta «¿A qué institución acudió?». La barrera queda ligada a la sede elegida o a la que se crea con «Otra». En Seguimiento, a la sede de la entidad del caso.
 
@@ -67,7 +69,7 @@ Reemplazan la definición sembrada el 21 de octubre. El id sigue siendo `c4a8e2b
 
 **Registro de la barrera nueva**, en Identificación y en Seguimiento. La fecha aproximada es un campo de fecha. Se quita la pregunta de otra institución interna o externa. La opción de gestión queda «Activación de ruta interinstitucional (Generar oficio)».
 
-**Activación de ruta**, en Seguimiento a entidades y en Identificación de entidades. Siempre se ven el acuerdo y la debida diligencia. Canales y gestiones aparecen solo si las dos son Sí. En esas dos secciones los canales no incluyen «Ninguna»; la conclusión sí. En Identificación la barrera nueva va antes y no depende del acuerdo. Las gestiones de Identificación siguen obligatorias y las de Seguimiento, opcionales.
+**Activación de ruta**, en Seguimiento a entidades y en Identificación de entidades. El acuerdo y la debida diligencia se ven siempre, salvo en Seguimiento cuando la entidad ya tiene barreras. Canales y gestiones aparecen solo si la debida diligencia es Sí. En esas dos secciones los canales no incluyen «Ninguna». En Identificación la barrera nueva va antes y no depende del acuerdo. Las gestiones de Identificación siguen obligatorias y las de Seguimiento, opcionales.
 
 **Seguimiento al plan de acción.** «Equipo al que reasigna el caso» es la última pregunta de la sección. Es un desplegable obligatorio: Seguimiento de Riesgo, Seguimiento General, Abordaje Integral del Feminicidio, Ninguno.
 
@@ -112,11 +114,11 @@ Registrada el 20 de octubre de 2026. Sustituye lo de la segunda revisión en est
 
 **Debida diligencia**
 
-En cada entidad de Identificación de entidades y de Seguimiento a entidades, justo debajo del acuerdo, va «¿Salvia debe activar rutas en el marco de la debida diligencia?» (Sí / No, obligatoria). Siempre se ve: la respuesta del acuerdo no la oculta.
+En cada entidad de Identificación de entidades y de Seguimiento a entidades, justo debajo del acuerdo, va «¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?» (Sí / No, obligatoria). La respuesta del acuerdo no la oculta. En Seguimiento queda oculta si la entidad ya tiene barreras.
 
 **Gestiones**
 
-En Identificación de entidades, después de la debida diligencia van los canales y luego «¿Qué gestiones se realizaron desde Salvia para la activación de ruta?», que sigue obligatoria y va antes de la barrera nueva.
+En Identificación de entidades, si la debida diligencia es Sí van los canales y luego «¿Qué gestiones se realizaron desde Salvia para la activación de ruta?», que sigue obligatoria. El acuerdo no decide si se ven.
 
 En Seguimiento a entidades se quita «Describa la gestión de las rutas y barreras». La pregunta de gestiones pasa al final de la entidad, después de los canales, y queda opcional con el texto «Describa las gestiones realizadas para la activación de rutas y gestión de barreras en esta entidad».
 
@@ -544,7 +546,7 @@ La hoja Orden dice que, si en la conclusión se marca que sí se realizó una ac
 | ¿La remisión a medidas de emergencia es de riesgo inminente? | Booleana | Sí | Si hay remisión a equipos y Equipos incluye Medidas de Emergencia | Sí / No. Id `10164e84-0e54-4ebc-80f2-8143c90820e1` (`q:plan.riesgoInminente`) |
 | Motivo de remisión a medidas de emergencia | Texto | No | Si hay remisión y Equipos incluye Medidas de Emergencia | Solo queda en la respuesta |
 | Criterios de remisión a psicosocial | Múltiple | | Si eligió Atención psicosocial | Ver lista y puntajes |
-| Remisión: | Info | No | La misma condición de los criterios | Pasa a «Remisión: SI cumple» o «Remisión: NO cumple» según los criterios marcados. Sin criterios se queda en «Remisión:» |
+| Para que la remisión sea válida se debe marcar el criterio obligatorio y sumar mínimo 3 puntos con los otros criterios. Estado de la Remisión: | Info | No | La misma condición de los criterios | El final pasa a «Estado de la Remisión: SI cumple» o «Estado de la Remisión: NO cumple». Sin criterios se queda en «Estado de la Remisión:» |
 | Motivo de remisión a psicosocial | Texto | No | Si hay remisión y Equipos incluye Atención psicosocial | Solo queda en la respuesta |
 | Criterios OSIGNH | | | Si eligió Psicosocial Personas OSIGNH | Dos ítems, abajo |
 | Atención Hombres | | | Si eligió ese equipo | Hombres diversos victimarios o posibles victimarios |
