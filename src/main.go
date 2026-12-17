@@ -261,6 +261,10 @@ func main() {
 		log.Printf("[INFO] %d entidad(es) genérica(s) por sector creada(s)", creadas)
 	}
 
+	if err := salvia_ctrl.AplicarSedesDirectorioAlArrancar(gormDB); err != nil {
+		log.Printf("[WARN] sedes del Directorio: %v", err)
+	}
+
 	if escritas, err := seed.EnsureMapeoActores(gormDB); err != nil {
 		log.Printf("[WARN] carga del mapeo de actores: %v", err)
 	} else if escritas > 0 {

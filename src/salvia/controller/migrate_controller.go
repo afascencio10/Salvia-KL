@@ -56,6 +56,7 @@ func (c *MigrateController) RegisterRoutes(rg *gin.RouterGroup) {
 		admin.POST("/sedes-usuarios", c.MigrateSedesUsuarios)
 		admin.POST("/entidades-acciones", c.MigrateEntidadesAcciones)
 		admin.POST("/sedes-directorio", c.MigrateSedesDirectorio)
+		admin.POST("/borrar-directorio-prueba", c.BorrarDirectorioPrueba)
 		admin.POST("/sedes-genericas", c.MigrateSedesGenericas)
 	}
 }
