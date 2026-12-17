@@ -31,13 +31,6 @@ var GS_ETIQUETAS_FINALIZAR_V3 = {
     // Respaldo: el mensaje que sigue al botón «Guardar sección» (también en la cola del bloque GS, que es de WP-4 y
     // aquí no se edita) sale en rojo cuando la bandera está activa. Se puede quitar cuando WP-4 vincule la clase.
     '.v3-con-error button.btn-primary + .ms-2 { color: #b02a37; font-weight: 600; }',
-    // REG-01: menú de módulos a la izquierda y contenido a la derecha, sin envolver ni reindentar bloques existentes.
-    '.v3-form { display: grid; grid-template-columns: 260px 1fr; column-gap: 1rem; align-items: start; }',
-    '.v3-form > * { grid-column: 2; }',
-    '.v3-form > .v3-menu { grid-column: 1; grid-row: 1 / span 40; margin-bottom: 1rem; }',
-    '.v3-menu .nav-link { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }',
-    '.v3-menu .nav-link.v3-bloqueado { color: #6c757d; }',
-    '@media (max-width: 767px) { .v3-form { display: block; } }',
     // AJU-8: selección múltiple con muchas opciones -- dropdown "+ Agregar opción..." + chips removibles,
     // en vez de la lista larga de checkboxes (mismo patrón visual que el dropdown+chips de Seguimiento v4).
     '.v3-multi-select { display: flex; flex-direction: column; gap: 8px; }',
@@ -87,16 +80,19 @@ var RegistroV3App = Vue.createApp({
       triadaCompleta: false,
 
       moduloActivo: 'CI',
+      // desc (16-dic): texto corto debajo del título de cada módulo, mismo patrón que la
+      // descripción de sección del formulario de Seguimiento v4 -- solo presentación, no afecta
+      // ninguna regla de negocio (bloqueo, avance, guardado siguen igual).
       modulos: [
-        { id: 'CI', label: 'Contacto e identificación', campos: CAMPOS_CI_V3 },
-        { id: 'DP', label: 'Datos personales', campos: CAMPOS_DP_V3 },
-        { id: 'CA', label: 'Contacto de apoyo', campos: CAMPOS_CA_V3 },
-        { id: 'HV', label: 'Hechos de violencia', campos: CAMPOS_HV_V3 },
-        { id: 'AG', label: 'Características del agresor', campos: CAMPOS_AG_V3 },
-        { id: 'TZ', label: 'Tamizaje de riesgo', campos: [] },
+        { id: 'CI', label: 'Contacto e identificación', desc: 'Datos de contacto y cómo prefiere que nos refiramos a la persona.', campos: CAMPOS_CI_V3 },
+        { id: 'DP', label: 'Datos personales', desc: 'Información personal, sociodemográfica y de ubicación.', campos: CAMPOS_DP_V3 },
+        { id: 'CA', label: 'Contacto de apoyo', desc: 'Persona de confianza para contacto de apoyo o emergencia.', campos: CAMPOS_CA_V3 },
+        { id: 'HV', label: 'Hechos de violencia', desc: 'Hechos de violencia reportados y su contexto.', campos: CAMPOS_HV_V3 },
+        { id: 'AG', label: 'Características del agresor', desc: 'Características e información del presunto agresor.', campos: CAMPOS_AG_V3 },
+        { id: 'TZ', label: 'Tamizaje de riesgo', desc: 'Preguntas de tamizaje para valorar el nivel de riesgo.', campos: [] },
         // REG-17: módulo nuevo, nunca bloqueado (moduloBloqueado solo bloquea TZ mientras la tríada esté incompleta).
-        { id: 'RA', label: 'Ruta de atención integral', campos: CAMPOS_RA_V3 },
-        { id: 'GS', label: 'Plan de acción Salvia', campos: CAMPOS_GS_A_V3 },
+        { id: 'RA', label: 'Ruta de atención integral', desc: 'Entidades y rutas de atención integral activadas para el caso.', campos: CAMPOS_RA_V3 },
+        { id: 'GS', label: 'Plan de acción Salvia', desc: 'Plan de acción, remisiones y entidades para el seguimiento.', campos: CAMPOS_GS_A_V3 },
       ],
       guardando: false,
       mensajeGuardado: '',

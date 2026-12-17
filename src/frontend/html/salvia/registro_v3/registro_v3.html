@@ -1,4 +1,7 @@
-<main class="salvia-main">
+<!-- rv3-main: clase propia (además de la genérica salvia-main) para que el CSS de esta pantalla
+     (src/frontend/css/styles.css, sección "REGISTRO V3") solo afecte aquí, sin tocar las demás
+     pantallas que también usan salvia-main. -->
+<main class="salvia-main rv3-main">
 <div class="container">
 
   <div class="welcome-section">
@@ -92,13 +95,34 @@
          no cuelga ninguna llamada, solo guarda el borrador y sale. -->
     <button class="btn btn-sm btn-outline-dark float-end" :disabled="guardando" @click="guardarYSalir">Guardar borrador y salir</button>
 
-    <ul class="nav nav-pills flex-column v3-menu" aria-label="Módulos del formulario">
-      <li class="nav-item" v-for="m in modulos" :key="m.id">
-        <a class="nav-link" href="#" :class="{active: moduloActivo===m.id, 'v3-bloqueado': moduloBloqueado(m.id)}"
-          :title="moduloBloqueado(m.id) ? 'Completa primero CI/DP/CA/HV/AG' : ''"
-          @click.prevent="irAModulo(m.id)"><span>${m.label}<span v-if="moduloBloqueado(m.id)"> 🔒</span></span><small class="v3-avance">${etiquetaPorcentaje(m.id)}</small></a>
-      </li>
-    </ul>
+    <!-- rv3-wrapper: panel de dos columnas igual al de Seguimiento v4 (sidebar con círculos
+         numerados + panel principal con encabezado de sección). Estructural únicamente -- cada
+         v-if/v-for/método de adentro es el mismo de siempre, sin cambios de lógica. -->
+    <div class="rv3-wrapper">
+      <aside class="rv3-sidebar">
+        <div class="rv3-sidebar-header"><p class="rv3-sidebar-title">Módulos del formulario</p></div>
+        <ul class="nav nav-pills flex-column v3-menu rv3-sidebar-nav" aria-label="Módulos del formulario">
+          <li class="nav-item" v-for="(m, idx) in modulos" :key="m.id">
+            <a class="nav-link" href="#" :class="{active: moduloActivo===m.id, 'v3-bloqueado': moduloBloqueado(m.id)}"
+              :title="moduloBloqueado(m.id) ? 'Completa primero CI/DP/CA/HV/AG' : ''"
+              @click.prevent="irAModulo(m.id)">
+              <span class="rv3-badge" :class="moduloActivo===m.id ? 'rv3-badge-active' : (moduloBloqueado(m.id) ? 'rv3-badge-pending' : (porcentajeModulo(m.id) && porcentajeModulo(m.id).pct===100 ? 'rv3-badge-completed' : 'rv3-badge-enabled'))">${moduloBloqueado(m.id) ? '🔒' : (idx+1)}</span>
+              <span class="rv3-item-text">${m.label}<small class="v3-avance d-block">${etiquetaPorcentaje(m.id)}</small></span>
+            </a>
+          </li>
+        </ul>
+      </aside>
+
+      <div class="rv3-main-panel">
+        <div class="rv3-section-header">
+          <div class="rv3-section-header-row">
+            <span class="rv3-section-number">${posicionModulo()}</span>
+            <h3 class="rv3-section-title">${moduloActualObj.label}</h3>
+          </div>
+          <p class="rv3-section-desc" v-if="moduloActualObj.desc">${moduloActualObj.desc}</p>
+        </div>
+
+        <div class="rv3-section-body">
     <div v-if="mensajeModuloBloqueado" class="alert alert-warning py-2">${mensajeModuloBloqueado}</div>
     <!-- AJU-7: Anterior/Siguiente se separan a los extremos para que no se pulsen sin querer. -->
     <div class="d-flex align-items-center justify-content-between mb-2 v3-nav">
@@ -561,6 +585,9 @@
       <div v-if="errorFinalizar" class="alert alert-danger">${errorFinalizar}</div>
       <button class="btn btn-success" @click="finalizarRegistro">Finalizar registro y enrutar a Seguimiento</button>
     </div>
+        </div><!-- /rv3-section-body -->
+      </div><!-- /rv3-main-panel -->
+    </div><!-- /rv3-wrapper -->
   </div>
 
   <!-- ───────────────────── Cierre (D15, 2026-10-15) ─────────────────────
