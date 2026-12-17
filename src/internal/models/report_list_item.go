@@ -23,6 +23,8 @@ type ReportListItem struct {
 	AssignedAgentICode string    `json:"assignedAgentICode"`
 	AssignedAgentName  string    `json:"assignedAgentName"`
 	Team               string    `json:"team"`
+	// ReportOrigin (REQ-1) «Origen del reporte»: "Externo" o "Rol - [Sede -] Persona".
+	ReportOrigin string `json:"reportOrigin"`
 }
 
 // ReportAttemptItem representa un intento de contacto en el detalle de un reporte.

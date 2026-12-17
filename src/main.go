@@ -295,6 +295,12 @@ func main() {
 		log.Printf("[INFO] seguimiento V.4: ajustes de entidades y barreras")
 	}
 
+	if aplicado, err := seed.EnsureSeguimientoV4Aprobacion(gormDB); err != nil {
+		log.Printf("[WARN] formulario aprobado del seguimiento V.4: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] seguimiento V.4: textos, visibilidad y escenario B del prototipo aprobado")
+	}
+
 	if creadas, err := seed.EnsureValidationTasks(gormDB); err != nil {
 		log.Printf("[WARN] reparación de tareas de validación de remisiones: %v", err)
 	} else if creadas > 0 {

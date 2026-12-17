@@ -55,7 +55,7 @@ BEGIN
       description, required, state_options_path, "order"
     )
     SELECT aviso_id, frm_id, sec_id, NULL, 'info',
-           'Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.',
+           'Se identificó un factor de riesgo extremo. Considere remitir a medidas de emergencia.',
            false, NULL, next_order
      WHERE NOT EXISTS (SELECT 1 FROM salvia.question WHERE id = aviso_id);
 
@@ -65,7 +65,7 @@ BEGIN
            form_section_id = sec_id,
            repeater_group_id = NULL,
            question_type = 'info',
-           description = 'Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.',
+           description = 'Se identificó un factor de riesgo extremo. Considere remitir a medidas de emergencia.',
            required = false,
            state_options_path = NULL,
            "order" = next_order

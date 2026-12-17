@@ -113,8 +113,8 @@ PASO 5 — Agregar cláusula WHERE
 
 PASO 6 — Respuesta
 
-  `riskStatus` en cada ítem: slug bajo/moderado/alto/extremo; sin form2 → `desconocido`.
-  Badge UI: etiqueta "Desconocido".
+  `riskStatus` en cada ítem: slug bajo/moderado/alto/extremo; sin form2 o sin nivel → `desconocido`.
+  Badge UI: etiqueta "Sin calcular". El nivel todavía no se ha calculado.
 
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -125,4 +125,4 @@ PASO 6 — Respuesta
 |----------|------------|
 | Opciones del dropdown | Fijas en el padre (bajo/moderado/alto/extremo, escala 1-4) |
 | Combinación con otros filtros | `dropdown_filter_key/value` aditivo con agentId, chip, search |
-| Casos sin form2 | `riskStatus = 'desconocido'`, badge "Desconocido" en tabla |
+| Casos sin form2 o sin nivel | `riskStatus = 'desconocido'`, badge "Sin calcular" en tabla |

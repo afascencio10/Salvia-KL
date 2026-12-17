@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"gorm.io/datatypes"
 )
 
 func TestSeguimientoV4ID(t *testing.T) {
@@ -702,6 +703,67 @@ func TestCompleteFollowUpV4AlertaDeBarreraActiva(t *testing.T) {
 	assert.Equal(t, []string{"comite_caso"}, taskTypes(w.tasks.rows))
 	assert.Empty(t, w.tasks.rows[0].AssignedUserID)
 	assert.Equal(t, "b-active", *w.tasks.rows[0].BarrierID)
+	assert.Empty(t, w.tasks.rows[0].FormData)
+}
+
+func TestCompleteFollowUpV4PerspectivaEnAlerta(t *testing.T) {
+	ident := newV4World(1)
+	ident.direct("q:ident.conocimiento", "true")
+	ident.entry("repeater:identEntidades", "ident-1", 1, "",
+		"q:ident.entidad", "42",
+		"q:ident.nuevaBarrera", "true",
+		"q:ident.acuerdo", "false",
+	)
+	ident.entry("repeater:identBarreras", "ident-b", 1, "ident-1",
+		"q:ident.barrera.sector", "salud",
+		"q:ident.barrera.gestion", "alerta",
+		"q:ident.barrera.perspectiva", "  La entidad no aplica el protocolo.  ",
+	)
+	ident.run(t)
+	assert.Equal(t, []string{"comite_caso"}, taskTypes(ident.tasks.rows))
+	assert.Equal(t, "Alerta por barreras", ident.tasks.rows[0].Description)
+	assert.Equal(t, "La entidad no aplica el protocolo.", perspectivaDe(t, ident.tasks.rows[0]))
+
+	seg := newV4World(1)
+	seg.direct("q:seg.entidadesSel", "ec-1")
+	seg.entry("repeater:segEntidades", "seg-1", 1, "",
+		"q:seg.actualizacion", "sin cambios",
+		"q:seg.acuerdo", "false",
+		"q:seg.nuevaBarrera", "true",
+	)
+	seg.entry("repeater:segBarreras", "seg-b", 1, "seg-1",
+		"q:seg.barrera.sector", "justicia",
+		"q:seg.barrera.gestion", "alerta",
+		"q:seg.barrera.perspectiva", "Falta articulación con fiscalía.",
+	)
+	seg.run(t)
+	assert.Equal(t, []string{"comite_caso"}, taskTypes(seg.tasks.rows))
+	assert.Equal(t, "Alerta por barreras", seg.tasks.rows[0].Description)
+	assert.Equal(t, "Falta articulación con fiscalía.", perspectivaDe(t, seg.tasks.rows[0]))
+}
+
+func TestPreservePerspectivaProfesional(t *testing.T) {
+	existing := datatypes.JSON(`{"perspectivaProfesional":"  la barrera es sistemática  "}`)
+	incoming := datatypes.JSON(`{"analisisMesaTecnica":"revisado"}`)
+	out := preservePerspectivaProfesional(existing, incoming)
+	var got map[string]interface{}
+	assert.NoError(t, json.Unmarshal(out, &got))
+	assert.Equal(t, "la barrera es sistemática", got["perspectivaProfesional"])
+	assert.Equal(t, "revisado", got["analisisMesaTecnica"])
+
+	kept := preservePerspectivaProfesional(existing, datatypes.JSON(`{"perspectivaProfesional":"otra"}`))
+	assert.JSONEq(t, `{"perspectivaProfesional":"otra"}`, string(kept))
+	assert.JSONEq(t, string(incoming), string(preservePerspectivaProfesional(nil, incoming)))
+	assert.JSONEq(t, string(incoming), string(preservePerspectivaProfesional(datatypes.JSON(`{"perspectivaProfesional":"   "}`), incoming)))
+}
+
+func perspectivaDe(t *testing.T, task models.CaseTask) string {
+	t.Helper()
+	var payload struct {
+		Perspectiva string `json:"perspectivaProfesional"`
+	}
+	assert.NoError(t, json.Unmarshal(task.FormData, &payload))
+	return payload.Perspectiva
 }
 
 func solicitudTask(t *testing.T, tasks []models.CaseTask) models.CaseTask {
@@ -775,6 +837,9 @@ func TestCompleteFollowUpV4MiSalviaDifierePendientes(t *testing.T) {
 	}
 
 	seguimiento := newV4World(1)
+	vacio := ""
+	seguimiento.fu.ActiveBarrierIDs = &vacio
+	seguimiento.barriers.active = nil
 	seguimiento.direct("q:seg.entidadesSel", "ec-1")
 	seguimiento.entry("repeater:segEntidades", "seg-1", 1, "",
 		"q:seg.acuerdo", "true",
@@ -1014,6 +1079,61 @@ func TestCompleteFollowUpV4SinSeleccionNoProcesa(t *testing.T) {
 	desconocida.run(t)
 	assert.Empty(t, desconocida.entFollows.rows)
 	assert.Empty(t, desconocida.entities.actions)
+}
+
+func TestCompleteFollowUpV4CanalesConAcuerdoNo(t *testing.T) {
+	w := newV4World(1)
+	w.direct("q:ident.conocimiento", "true")
+	w.entry("repeater:identEntidades", "ident-1", 1, "",
+		"q:ident.entidad", "42",
+		"q:ident.acuerdo", "false",
+		"q:ident.debida", "true",
+		"q:ident.canales", "notificacion",
+	)
+	w.run(t)
+	assert.Len(t, w.entities.created, 1)
+	assert.Len(t, w.letters.rows, 1)
+	assert.Contains(t, taskTypes(w.tasks.rows), "proyectar_oficio")
+}
+
+func TestCompleteFollowUpV4SugeridasConConocimientoNo(t *testing.T) {
+	w := newV4World(1)
+	w.direct("q:ident.conocimiento", "false", "q:ident.debidaRuta", "true", "q:ident.acuerdoRuta", "false")
+	w.entry("repeater:identSugeridas", "sug-1", 1, "",
+		"q:identSug.entidad", "42",
+		"q:identSug.canales", "notificacion",
+		"q:identSug.pendientes", "pend-1",
+		"q:identSug.radicado", "NUNC-B",
+	)
+	w.run(t)
+	if assert.Len(t, w.entities.created, 1) {
+		assert.Equal(t, int64(42), w.entities.created[0].EntityBranchID)
+		assert.Equal(t, "NUNC-B", *w.entities.created[0].Radicado)
+	}
+	assert.Len(t, w.letters.rows, 1)
+	assert.Empty(t, w.barriers.rows)
+	if assert.Len(t, w.obligations.created, 1) {
+		assert.Equal(t, models.EntityCaseObligationStatusPendiente, w.obligations.created[0].Status)
+		assert.Equal(t, "pend-1", *w.obligations.created[0].EntityObligationID)
+	}
+}
+
+func TestCompleteFollowUpV4SeguimientoConBarrerasNoActiva(t *testing.T) {
+	w := newV4World(1)
+	w.direct("q:seg.entidadesSel", "ec-1")
+	w.entry("repeater:segEntidades", "seg-1", 1, "",
+		"q:seg.acuerdo", "true",
+		"q:seg.debida", "true",
+		"q:seg.canales", "notificacion",
+		"q:seg.actualizacion", "con barreras",
+	)
+	w.run(t)
+	assert.Empty(t, w.letters.rows)
+	assert.NotContains(t, taskTypes(w.tasks.rows), "proyectar_oficio")
+	if assert.Len(t, w.entFollows.rows, 1) {
+		assert.False(t, w.entFollows.rows[0].RequiereNuevaActivacion)
+		assert.True(t, w.entFollows.rows[0].RutaActualizada)
+	}
 }
 
 func TestRemisionManualRiesgoInminente(t *testing.T) {

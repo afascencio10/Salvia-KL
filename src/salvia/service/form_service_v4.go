@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -41,11 +43,11 @@ type v4Loaded struct {
 }
 
 type v4BarrierQ struct {
-	sector, tiposSalud, otraSalud            string
-	tiposJusticia, otraJusticia              string
-	tiposProteccion, otraProteccion          string
-	talento, eco, terr, diferencial          string
-	fecha, funcionario, descripcion, gestion string
+	sector, tiposSalud, otraSalud                         string
+	tiposJusticia, otraJusticia                           string
+	tiposProteccion, otraProteccion                       string
+	talento, eco, terr, diferencial                       string
+	fecha, funcionario, descripcion, gestion, perspectiva string
 }
 
 func v4BarrierQuestions(prefix string) v4BarrierQ {
@@ -56,7 +58,7 @@ func v4BarrierQuestions(prefix string) v4BarrierQ {
 		tiposProteccion: k("tiposProteccion"), otraProteccion: k("otraTipoProteccion"),
 		talento: k("talento"), eco: k("eco"), terr: k("terr"), diferencial: k("diferencial"),
 		fecha: k("fecha"), funcionario: k("funcionario"),
-		descripcion: k("descripcion"), gestion: k("gestion"),
+		descripcion: k("descripcion"), gestion: k("gestion"), perspectiva: k("perspectiva"),
 	}
 }
 
@@ -95,6 +97,7 @@ func (s *formService) loadV4Submission(ctx context.Context, submissionID string)
 
 	groups := []string{
 		v4Key("repeater:identEntidades"),
+		v4Key("repeater:identSugeridas"),
 		v4Key("repeater:identBarreras"),
 		v4Key("repeater:segEntidades"),
 		v4Key("repeater:segBarreras"),
@@ -175,8 +178,14 @@ func v4ParseBranch(raw string) (int64, bool) {
 	return id, true
 }
 
-func v4BothYes(answers map[string]string, acuerdoKey, debidaKey string) bool {
-	return answers[acuerdoKey] == "true" && answers[debidaKey] == "true"
+func (s *formService) v4ResolverOtra(ctx context.Context, answers map[string]string) (int64, bool) {
+	return s.v4ResolverOtraDesde(ctx,
+		answers[v4Key("q:ident.sector")],
+		answers[v4Key("q:ident.otraEntidad")],
+		answers[v4Key("q:ident.depto")],
+		answers[v4Key("q:ident.municipio")],
+		answers[v4Key("q:ident.ciudad")],
+	)
 }
 
 // v4ReasignacionDestino decide el nivel de destino.
@@ -260,6 +269,7 @@ func (s *formService) processFollowUpV4(ctx context.Context, fu *models.FollowUp
 	if loaded.direct[v4Key("q:ident.conocimiento")] == "true" {
 		barriers += s.v4ProcessIdent(ctx, fu, actorID, loaded)
 	}
+	s.v4ProcessSugeridas(ctx, fu, actorID, loaded)
 	b, err := s.v4ProcessSeg(ctx, fu, actorID, loaded)
 	if err != nil {
 		v4Warn("seguimiento a entidades: %v", err)
@@ -300,7 +310,6 @@ func (s *formService) v4Hechos(ctx context.Context, fu *models.FollowUpV2, actor
 func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2, actorID string, loaded *v4Loaded) int {
 	roots := v4Roots(loaded.byGroup[v4Key("repeater:identEntidades")])
 	kids := loaded.byGroup[v4Key("repeater:identBarreras")]
-	acuerdo := v4Key("q:ident.acuerdo")
 	debida := v4Key("q:ident.debida")
 	count := 0
 	for _, entry := range roots {
@@ -326,12 +335,13 @@ func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2,
 			entityCaseID = s.v4EnsureEntityCase(ctx, fu.CaseID, branch, objetivo, radicado, actorID)
 			if entityCaseID != "" {
 				canales := s.v4CanalesEfectivos(ctx, branch, entry.answers[v4Key("q:ident.canales")])
-				deferirPendientes := v4BothYes(entry.answers, acuerdo, debida) && canalIncluye(canales, "misalvia")
+				activaRuta := entry.answers[debida] == "true"
+				deferirPendientes := activaRuta && canalIncluye(canales, "misalvia")
 				s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.completadas")], models.EntityCaseObligationStatusCompletada, entry.answers[v4Key("q:ident.otraCompletada")])
 				if !deferirPendientes {
 					s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, entry.answers[v4Key("q:ident.pendientes")], models.EntityCaseObligationStatusPendiente, entry.answers[v4Key("q:ident.otraPendiente")])
 				}
-				if v4BothYes(entry.answers, acuerdo, debida) {
+				if activaRuta {
 					var checklist []solicitudChecklistItem
 					if deferirPendientes {
 						checklist = s.solicitudChecklist(ctx, branch, entry.answers[v4Key("q:ident.pendientes")], entry.answers[v4Key("q:ident.otraPendiente")])
@@ -352,6 +362,53 @@ func (s *formService) v4ProcessIdent(ctx context.Context, fu *models.FollowUpV2,
 	return count
 }
 
+func (s *formService) v4ProcessSugeridas(ctx context.Context, fu *models.FollowUpV2, actorID string, loaded *v4Loaded) {
+	if loaded.direct[v4Key("q:ident.debidaRuta")] != "true" {
+		return
+	}
+	for _, entry := range v4Roots(loaded.byGroup[v4Key("repeater:identSugeridas")]) {
+		answers := entry.answers
+		branch, hasBranch := v4ParseBranch(answers[v4Key("q:identSug.entidad")])
+		if !hasBranch && strings.TrimSpace(answers[v4Key("q:identSug.entidad")]) == "otra" {
+			id, ok := s.v4ResolverOtraDesde(ctx,
+				answers[v4Key("q:identSug.sector")],
+				answers[v4Key("q:identSug.otraEntidad")],
+				answers[v4Key("q:identSug.depto")],
+				answers[v4Key("q:identSug.municipio")],
+				answers[v4Key("q:identSug.ciudad")],
+			)
+			if ok {
+				branch = id
+				hasBranch = true
+			}
+		}
+		if !hasBranch {
+			continue
+		}
+		var objetivo, radicado *string
+		if v := strings.TrimSpace(answers[v4Key("q:identSug.otraRuta")]); v != "" {
+			objetivo = &v
+		}
+		if v := strings.TrimSpace(answers[v4Key("q:identSug.radicado")]); v != "" {
+			radicado = &v
+		}
+		entityCaseID := s.v4EnsureEntityCase(ctx, fu.CaseID, branch, objetivo, radicado, actorID)
+		if entityCaseID == "" {
+			continue
+		}
+		canales := s.v4CanalesEfectivos(ctx, branch, answers[v4Key("q:identSug.canales")])
+		deferirPendientes := canalIncluye(canales, "misalvia")
+		if !deferirPendientes {
+			s.v4AddCatalogObligations(ctx, entityCaseID, fu.ID, actorID, answers[v4Key("q:identSug.pendientes")], models.EntityCaseObligationStatusPendiente, answers[v4Key("q:identSug.otraPendiente")])
+		}
+		var checklist []solicitudChecklistItem
+		if deferirPendientes {
+			checklist = s.solicitudChecklist(ctx, branch, answers[v4Key("q:identSug.pendientes")], answers[v4Key("q:identSug.otraPendiente")])
+		}
+		s.v4ProcesarCanales(ctx, fu.CaseID, &fu.ID, actorID, entityCaseID, branch, canales, checklist)
+	}
+}
+
 func (s *formService) v4ProcessSeg(ctx context.Context, fu *models.FollowUpV2, actorID string, loaded *v4Loaded) (int, error) {
 	roots := v4Roots(loaded.byGroup[v4Key("repeater:segEntidades")])
 	if len(roots) == 0 {
@@ -368,7 +425,6 @@ func (s *formService) v4ProcessSeg(ctx context.Context, fu *models.FollowUpV2, a
 	active := s.v4OrderedActiveBarriers(ctx, fu)
 	newKids := loaded.byGroup[v4Key("repeater:segBarreras")]
 	activeKids := loaded.byGroup[v4Key("repeater:segBarrerasActivas")]
-	acuerdo := v4Key("q:seg.acuerdo")
 	debida := v4Key("q:seg.debida")
 	selected := splitCSVValues(loaded.direct[v4Key("q:seg.entidadesSel")])
 	byID := make(map[string]models.EntityCaseWithRelations, len(entidades))
@@ -387,7 +443,7 @@ func (s *formService) v4ProcessSeg(ctx context.Context, fu *models.FollowUpV2, a
 			continue
 		}
 		branch := ec.EntityBranchID
-		s.v4SeguimientoEntidad(ctx, fu, actorID, ec.RelID, branch, entry.answers, acuerdo, debida)
+		s.v4SeguimientoEntidad(ctx, fu, actorID, ec.RelID, branch, entry.answers, debida, len(v4BarriersForBranch(active, branch)) > 0)
 		if entry.answers[v4Key("q:seg.nuevaBarrera")] == "true" {
 			lugar := v4Ubicacion{DepartmentID: strings.TrimSpace(ec.DepartmentID), CityID: strings.TrimSpace(ec.CityID), TownID: strings.TrimSpace(ec.TownCode)}
 			count += s.v4NewBarriers(ctx, fu, actorID, &branch, v4Kids(newKids, entry.entry.ID), v4SegBarrier, lugar)
@@ -397,9 +453,9 @@ func (s *formService) v4ProcessSeg(ctx context.Context, fu *models.FollowUpV2, a
 	return count, nil
 }
 
-func (s *formService) v4SeguimientoEntidad(ctx context.Context, fu *models.FollowUpV2, actorID, entityCaseID string, branch int64, answers map[string]string, acuerdoKey, debidaKey string) {
+func (s *formService) v4SeguimientoEntidad(ctx context.Context, fu *models.FollowUpV2, actorID, entityCaseID string, branch int64, answers map[string]string, debidaKey string, hasBarriers bool) {
 	texto := strings.TrimSpace(answers[v4Key("q:seg.actualizacion")])
-	activa := v4BothYes(answers, acuerdoKey, debidaKey)
+	activa := !hasBarriers && answers[debidaKey] == "true"
 	canales := ""
 	if activa {
 		canales = s.v4CanalesEfectivos(ctx, branch, answers[v4Key("q:seg.canales")])
@@ -497,17 +553,13 @@ func v4OtraLabel(raw string) string {
 	return label
 }
 
-func (s *formService) v4ResolverOtra(ctx context.Context, answers map[string]string) (int64, bool) {
+func (s *formService) v4ResolverOtraDesde(ctx context.Context, sector, nombre, depto, municipio, ciudad string) (int64, bool) {
 	if s.otraSede == nil {
 		v4Warn("otraSede es nil — no se crea la sede de «Otra ¿cuál?»")
 		return 0, false
 	}
 	id, err := s.otraSede.FindOrCreate(ctx, OtraSedeInput{
-		Sector:       answers[v4Key("q:ident.sector")],
-		Nombre:       answers[v4Key("q:ident.otraEntidad")],
-		Departamento: answers[v4Key("q:ident.depto")],
-		Municipio:    answers[v4Key("q:ident.municipio")],
-		Ciudad:       answers[v4Key("q:ident.ciudad")],
+		Sector: sector, Nombre: nombre, Departamento: depto, Municipio: municipio, Ciudad: ciudad,
 	})
 	if err != nil {
 		v4Warn("no se pudo crear la sede de «Otra ¿cuál?»: %v", err)
@@ -740,12 +792,12 @@ func (s *formService) v4NewBarriers(ctx context.Context, fu *models.FollowUpV2, 
 			continue
 		}
 		count++
-		s.v4GestionBarreraNueva(ctx, fu, actorID, b.ID, branch, m[q.gestion])
+		s.v4GestionBarreraNueva(ctx, fu, actorID, b.ID, branch, m[q.gestion], m[q.perspectiva])
 	}
 	return count
 }
 
-func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.FollowUpV2, actorID, barrierID string, branch *int64, gestionCSV string) {
+func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.FollowUpV2, actorID, barrierID string, branch *int64, gestionCSV, perspectiva string) {
 	for _, g := range splitCSVValues(gestionCSV) {
 		switch g {
 		case "activacion":
@@ -771,7 +823,7 @@ func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.Foll
 				BarrierID: &id, EntityLetterID: letterID,
 			})
 		case "alerta":
-			s.v4AlertaComite(ctx, fu, barrierID)
+			s.v4AlertaComite(ctx, fu, barrierID, perspectiva)
 		case "gestion_llamada":
 			id := barrierID
 			s.v4Task(ctx, &models.CaseTask{
@@ -787,14 +839,23 @@ func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.Foll
 	}
 }
 
-func (s *formService) v4AlertaComite(ctx context.Context, fu *models.FollowUpV2, barrierID string) {
+func (s *formService) v4AlertaComite(ctx context.Context, fu *models.FollowUpV2, barrierID, perspectiva string) {
 	id := barrierID
-	s.v4Task(ctx, &models.CaseTask{
+	task := &models.CaseTask{
 		Category: "Barreras", Type: "comite_caso",
 		Description: "Alerta por barreras", AssignedUserID: "",
 		Status: models.CaseTaskStatusToDo, CaseID: fu.CaseID, FollowUpID: &fu.ID,
 		BarrierID: &id,
-	})
+	}
+	if text := strings.TrimSpace(perspectiva); text != "" {
+		raw, err := json.Marshal(map[string]string{"perspectivaProfesional": text})
+		if err != nil {
+			v4Warn("no se pudo guardar la perspectiva de la barrera %s: %v", barrierID, err)
+		} else {
+			task.FormData = datatypes.JSON(raw)
+		}
+	}
+	s.v4Task(ctx, task)
 }
 
 func (s *formService) v4OrderedActiveBarriers(ctx context.Context, fu *models.FollowUpV2) []models.BarrierV2 {
@@ -859,7 +920,7 @@ func (s *formService) v4ActiveBarriers(ctx context.Context, fu *models.FollowUpV
 		}
 		gestion := strings.TrimSpace(m[qGestion])
 		if gestion != "" {
-			s.v4GestionBarreraNueva(ctx, fu, actorID, barrierID, barriers[i].EntityBranchID, gestion)
+			s.v4GestionBarreraNueva(ctx, fu, actorID, barrierID, barriers[i].EntityBranchID, gestion, "")
 		}
 		if s.caseTimelineRepo != nil {
 			persiste := "No persiste"

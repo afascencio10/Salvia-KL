@@ -204,7 +204,7 @@ El mismo nombre, sector y territorio devuelve la sede que ya está. Seguimiento 
 |---|---|
 | ¿Se registraron nuevos hechos de violencia desde el último seguimiento? = Sí | Timeline «Hechos del caso», con el texto y la fecha |
 | Respondiente, factores protectores, factores de riesgo, descripción de la situación | Solo `answer`. Protectores y extremos se vuelven a contar en la reasignación del plan |
-| Aviso «Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.» | Solo `answer`. Se ve si hay al menos un extremo distinto de `ninguna`. No crea la remisión a medidas |
+| Aviso «Se identificó un factor de riesgo extremo. Considere remitir a medidas de emergencia.» | Solo `answer`. Se ve si hay al menos un extremo distinto de `ninguna`. No crea la remisión a medidas |
 | Aviso y «¿Confirmar reasignación del caso a riesgo bajo?» | Solo `answer`. Se ven con el caso en nivel 3 o más, 3 o más protectores distintos de `ninguna` y ningún extremo. El efecto está en la reasignación del plan |
 
 ### Seguimiento a medidas de emergencia
@@ -234,10 +234,10 @@ Gestión de una barrera **nueva**, en esta sección y en Identificación:
 | Gestión | Qué crea además de `barrier_v2` |
 |---|---|
 | `activacion` Activación de ruta interinstitucional (Generar oficio) | `entity_letter` `por_proyectar` ligado a la barrera y `case_task` Barreras · `proyectar_oficio` · «Activación de ruta interinstitucional (Generar oficio)» |
-| `alerta` Alerta por barreras | `case_task` Barreras · `comite_caso` · «Alerta por barreras», sin agente |
+| `alerta` Alerta por barreras | `case_task` Barreras · `comite_caso` · «Alerta por barreras», sin agente. Si escribió la perspectiva profesional, queda en `form_data.perspectivaProfesional` y el modal de la tarea la muestra |
 | `gestion_llamada` Gestión administrativa - Llamada | `case_task` Barreras · `gestion_llamada` · «Gestión administrativa - Llamada», asignada al agente que completa el seguimiento. No crea oficio |
 
-Sector, tipos, otra barrera, estructurales, fecha, funcionario y descripción se guardan en la barrera. «¿A qué institución acudió?» ya no se pregunta: la sede queda en `entity_branch_id`. El departamento, el municipio y la vereda salen de la entidad, no de la tarjeta. Perspectiva profesional y «Descripción de la gestión realizada» solo quedan en `answer`.
+Sector, tipos, otra barrera, estructurales, fecha, funcionario y descripción se guardan en la barrera. «¿A qué institución acudió?» ya no se pregunta: la sede queda en `entity_branch_id`. El departamento, el municipio y la vereda salen de la entidad, no de la tarjeta. La perspectiva profesional sigue en `answer` y, si la gestión incluye alerta, también en `form_data.perspectivaProfesional` de la tarea de comité. «Descripción de la gestión realizada» solo queda en `answer`.
 
 ### Identificación de entidades
 
@@ -258,7 +258,7 @@ Sector, tipos, otra barrera, estructurales, fecha, funcionario y descripción se
 |---|---|
 | Durante la atención se han generado necesidades de remisión = No | No hay remisiones de equipo ni de medidas |
 | Equipos incluye `medidas` y hay tipos marcados | La misma cabecera, medidas, tarea y timeline del formulario vigente. El Sí o No de «¿La remisión a medidas de emergencia es de riesgo inminente?» decide la fila de riesgo inminente de esa tabla |
-| Motivo de remisión, aviso «Remisión:» | El motivo es un texto opcional si hay remisión, sea cual sea el equipo, y solo queda en `answer`. El aviso muestra «SI cumple» o «NO cumple» con la misma cuenta de la fila de `psico`. No cambia lo que se crea |
+| Motivo de remisión, aviso de aptitud | El motivo es un texto obligatorio si hay remisión, sea cual sea el equipo, y solo queda en `answer`. El aviso explica la regla y cierra en «Estado de la Remisión: SI cumple» o «NO cumple» con la misma cuenta de la fila de `psico`. No cambia lo que se crea |
 | Equipos incluye `psico`, no incluye `medidas`, está «Mujeres en todas sus diversidades…» (`poblacion`) y el resto suma al menos 3 | `psychosocial_support` tipo `derivacion`, estado `abierto`, más `case_task` `validar_remision` · «Validar que remision a psicosocial es valida». Puntos: conducta suicida 3, interseccionalidad 2, temor / territorio / sin acceso / naturalización 1. `poblacion` vale 0 y es obligatorio |
 | Equipos incluye `psico` y también `medidas` | Se crean las medidas y se omite psicosocial |
 | Equipos incluye `osignh` y no incluye `medidas` | `psychosocial_support` tipo `osignh` y `case_task` `validar_remision` · «Validar que remision a psicosocial OSIGNH es valida». No exige puntaje. El aviso de EPS no bloquea la creación |

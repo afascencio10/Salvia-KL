@@ -250,9 +250,9 @@ casos-component  (.cc-wrapper)
             │           ├── [col.key === 'case_status']
             │           │   <td>  (.cc-cell)
             │           │   └── caseStatusLabel(case.status)
-            │           │   // victim_case_status: ra→Activo, is→Con novedad, cd→Cerrado,
-            │           │   // ex→Vencido, r→Por aprobar, fc→Recontacto,
-            │           │   // bo, in y te se muestran como Activo; c→Completado, iv→Inválido
+            │           │   // victim_case_status: bo→Borrador, in→Iniciado, te→Activo,
+            │           │   // ra→Activo, cd→Cerrado. is, ex, r, fc, c e iv
+            │           │   // conservan etiqueta si una fila vieja los trae.
             │           │
             │           ├── [col.key === 'barriers']
             │           │   <td>  (.cc-cell-barriers)
@@ -339,7 +339,7 @@ Props de la extensión de reportes (`listEndpoint`, `sortOptions`, `itemLabelPlu
 | `riesgo` | `dropdown` | `"Nivel de riesgo"` | Fijas: `{ value:'alto', label:'Alto' }`, `medio`, `bajo` |
 | `equipo` | `dropdown` | `"Por equipo"` | Dinámicas — cargadas en E-01 |
 | `seguimientos_ejecutados` | `dropdown` | `"Seguimientos ejecutados"` | Fijas: `{ value:'0', label:'0' }` … `{ value:'10', label:'10' }` (→ E-12) |
-| `estado_caso` | `dropdown` | `"Estado del caso"` | Fijas: `ra` Activo (incluye vacío, `bo`, `in` y `te`), `is` Con novedad, `cd` Cerrado, `ex` Vencido, `r` Por aprobar, `fc` Recontacto, `c` Completado, `iv` Inválido (→ E-13) |
+| `estado_caso` | `dropdown` | `"Estado del caso"` | Fijas: `bo` Borrador, `in` Iniciado, `ra` Activo (incluye vacío y `te`), `cd` Cerrado (→ E-13) |
 | `barreras_activas` | `dropdown` | `"Barreras activas"` | Fija: `{ value:'OPEN', label:'Abierta' }` (→ E-16) |
 | `persona_asignada` | `autocomplete` | `"Persona asignada"` | — (se buscan on-demand al escribir → E-07) |
 | `busqueda` | `search` | `"Buscar por ID o teléfono"` | — |
@@ -403,7 +403,7 @@ Ejemplo: caso con dos barreras OPEN (salud + proteccion) → `Abierta → Sector
 | `last_executed_follow_up` | `follow_up_v2.completed_at` del `REALIZADO` más reciente (`deleted_at` nulo). `CaseListItem.lastExecutedFollowUpDateCO` es `YYYY-MM-DD` en America/Bogota | Día en que se ejecutó el último seguimiento. `—` si no hay `completed_at`. La declara solo Lista de casos. El filtro `fecha_ultimo_seguimiento` acota ese mismo día con desde/hasta (→ E-17) |
 | `completed_follow_ups` | `COUNT(follow_up_v2)` donde `status = 'REALIZADO'` y `case_id = victim_case_i_code` | Número de seguimientos ya realizados del caso |
 | `contact_attempts_3x3` | `follow_up_v2.attempts` del seguimiento en curso (`PENDIENTE` o `REPROGRAMADO` más antiguo, incluidas fechas vencidas). `null` si no hay seguimiento abierto | Progreso 3x3: `{attempts}/9`. Gris si es menor a 3, naranja si es 3 o más, rojo si es 9 o más. `—` si no hay seguimiento abierto |
-| `case_status` | `victim_case.victim_case_status` (código) → etiqueta vía `caseStatusLabel` | Estado del caso (Activo, Cerrado, etc.) |
+| `case_status` | `victim_case.victim_case_status` (código) → etiqueta vía `caseStatusLabel` | Estado del caso (Borrador, Iniciado, Activo, Cerrado). `te` se muestra como Activo. |
 | `barriers` | `salvia.barrier_v2` (`status = 'OPEN'`, `case_id = victim_case_i_code`) → sectores únicos vía `formatOpenBarriers` | Barreras abiertas del caso y sector de cada una. Celda vacía si no hay barreras OPEN. |
 
 ---

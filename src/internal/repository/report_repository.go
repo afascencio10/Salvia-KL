@@ -252,6 +252,17 @@ type ContactReportDTO struct {
 	Form2VictimAware         string `gorm:"column:f2_victim_aware"`
 	Form2ReportType     string `gorm:"column:f2_report_type"`
 	Form2AdjustmentsGBV string `gorm:"column:f2_adjustments_gbv"`
+
+	// Origen del reporte (REQ-1): ver report_origin.go. ReportOrigin() arma la etiqueta.
+	ReporterRole     string `gorm:"column:reporter_role"`
+	ReporterRoleName string `gorm:"column:reporter_role_name"`
+	ReporterName     string `gorm:"column:reporter_name"`
+	ReporterEntity   string `gorm:"column:reporter_entity"`
+}
+
+// ReportOrigin etiqueta «Origen del reporte» de la fila (Externo o Rol - [Sede -] Persona).
+func (c ContactReportDTO) ReportOrigin() string {
+	return ReportOriginLabel(c.ReporterRole, c.ReporterRoleName, c.ReporterName, c.ReporterEntity)
 }
 
 type ReportRepository interface {
@@ -751,8 +762,8 @@ func (r *reportRepository) FindContactsInDateRange(ctx context.Context, start, e
 			COALESCE(hcr.victim_case_form2_enums_name, '') AS f2_has_care_role,
 			COALESCE(vaw.victim_case_form2_enums_name, '') AS f2_victim_aware,
 			COALESCE(rt.victim_case_form2_enums_name, '') AS f2_report_type,
-			COALESCE(rel_enums.adjustments_gbv, '') AS f2_adjustments_gbv
-
+			COALESCE(rel_enums.adjustments_gbv, '') AS f2_adjustments_gbv,
+` + reportOriginSelectCols + `
 		FROM salvia.victim_contact vc
 		LEFT JOIN (
 			SELECT DISTINCT ON (victim_contact_form1_victim_contact) *

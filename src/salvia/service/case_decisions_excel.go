@@ -147,13 +147,7 @@ var decisionCaseHeaders = []string{
 
 var decisionEditableLabels = []string{
 	"Activo",
-	"Con novedad",
 	"Cerrado",
-	"Vencido",
-	"Por aprobar",
-	"Recontacto",
-	"Completado",
-	"Inválido",
 }
 
 var decisionStatusByKey = map[string]string{
@@ -199,7 +193,11 @@ func DecisionStatusLabel(code string) string {
 		return "Completado"
 	case "iv":
 		return "Inválido"
-	case "bo", "in", "te":
+	case "bo":
+		return "Borrador"
+	case "in":
+		return "Iniciado"
+	case "te":
 		return "Activo"
 	default:
 		code = strings.TrimSpace(code)

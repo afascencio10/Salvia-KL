@@ -188,6 +188,44 @@
             padding-bottom: 14px;
             margin-bottom: 20px;
         }
+        .df-questions > .df-amber-start,
+        .df-questions > .df-amber-mid,
+        .df-questions > .df-amber-end {
+            background: #fffbeb;
+            border-left: 1px solid #fde68a;
+            border-right: 1px solid #fde68a;
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+        .df-questions > .df-info-banner.df-amber-start {
+            margin-top: 12px;
+            border: 1px solid #fde68a;
+            border-bottom: none;
+            border-radius: 12px 12px 0 0;
+            background: #fffbeb;
+            color: #92400e;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            padding: 14px 16px 4px;
+        }
+        .df-amber-start .df-info-banner-icon { display: none; }
+        .df-questions > .df-amber-mid,
+        .df-questions > .df-amber-end { margin-top: -16px; }
+        .df-questions > .df-question.df-amber-mid {
+            padding-top: 8px;
+            padding-bottom: 0;
+        }
+        .df-questions > .df-question.df-amber-end {
+            border-bottom: 1px solid #fde68a;
+            border-radius: 0 0 12px 12px;
+            padding-top: 8px;
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+        }
 
         /* Divisor y separación entre preguntas dentro del repeater */
         .df-repeater-item .df-question {
@@ -779,10 +817,21 @@ function applyRenderModifications(text, modifications, fieldName, formState, ent
 const Q_PENDIENTES_NINGUNA = {
     'ef11ca49-d15b-452d-933f-53a0ee0b4851': true,
     'eae97d87-952f-4bff-a78f-cb7aac2a18eb': true,
+    '943a10ae-226b-48d9-8d69-dcaad661c658': true,
 };
+const AMBER_BOX = {
+    '708b7eb1-25a4-48ee-bfa4-49265c57e0ec': 'df-amber-start',
+    'fd4f9b2d-e16e-4406-903d-ffaf70770672': 'df-amber-mid',
+    '99a67d90-437b-4da8-a2e3-33c0be52fa95': 'df-amber-end',
+};
+function valueInList(value, list) {
+    return String(list || '').split(',').map(function (part) { return part.trim(); }).indexOf(value) !== -1;
+}
 const Q_FECHA_BARRERA = {
     'd066b40a-aeb3-44f7-887f-e48ef61ccf88': true,
     'f1e77e10-76bd-44ac-b461-9df37a53a284': true,
+    'a38734a8-b101-4103-80ec-dbe663dd658f': true,
+    'a6722569-8c14-496e-aa7c-b2f4d108868f': true,
 };
 const FECHA_BARRERA_FUTURA = 'La fecha no puede ser posterior a hoy';
 
@@ -900,6 +949,7 @@ function checkVisibility(fs, submission, entryAnswers, item, formState) {
                 case 'contains':           condFailed = !stateVal.includes(trigVal); break;
                 case 'not_contains':       condFailed = stateVal.includes(trigVal); break;
                 case 'not_equals':         condFailed = stateVal === trigVal; break;
+                case 'in':                 condFailed = !valueInList(stateVal, trigVal); break;
                 default:                   condFailed = false;
             }
             if (condFailed) failedConditions.push({ ...cond });
@@ -915,6 +965,7 @@ function checkVisibility(fs, submission, entryAnswers, item, formState) {
                     case 'contains':           condFailed = !answer.value.includes(trigVal); break;
                     case 'not_contains':       condFailed = answer.value.includes(trigVal); break;
                     case 'not_equals':         condFailed = answer.value === trigVal; break;
+                    case 'in':                 condFailed = !valueInList(answer.value, trigVal); break;
                     default:                   condFailed = false;
                 }
             }
@@ -1568,6 +1619,9 @@ app.component('dinamic-form', {
         usesMultiSelect(repeaterId) {
             if (this.formId === 'c4a8e2b1-6d3f-4a70-8e15-9f0b2c3d4e5f') return true;
             return repeaterId === BARRERAS_REPEATER_ID;
+        },
+        amberBoxClass(questionId) {
+            return AMBER_BOX[questionId] || '';
         },
         toggleMultipleAnswer(questionId, optionValue, entryId = null) {
             const current = this.getLocalAnswer(questionId, entryId);
@@ -2664,13 +2718,13 @@ app.component('dinamic-form', {
             <template v-for="item in currentSectionRender.formItems" :key="item.type === 'question' ? item.question.id : item.repeater.id">
 
                 <!-- ── Info banner ── -->
-                <div v-if="item.type === 'question' && item.isVisible && item.question.questionTypeId === 'info'" class="df-info-banner">
+                <div v-if="item.type === 'question' && item.isVisible && item.question.questionTypeId === 'info'" class="df-info-banner" :class="amberBoxClass(item.question.id)">
                     <span class="df-info-banner-icon">ℹ️</span>
                     <span>\${ applyRenderModifications(item.question.description, item.question.modifications, 'description', formState) }</span>
                 </div>
 
                 <!-- ── Pregunta directa ── -->
-                <div v-else-if="item.type === 'question' && item.isVisible" class="df-question">
+                <div v-else-if="item.type === 'question' && item.isVisible" class="df-question" :class="amberBoxClass(item.question.id)">
                     <label>
                         \${ applyRenderModifications(item.question.description, item.question.modifications, 'description', formState) }
                         <span v-if="item.question.required" class="df-required">*</span>

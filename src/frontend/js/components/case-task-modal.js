@@ -701,6 +701,8 @@ app.component('case-task-modal', {
             barrerasCaso: [],          // barreras activas del caso (selector opcional, tarea sin barrera)
             enlacesDepartamento: [],   // enlaces 'en' del departamento del caso
             cargandoEnlaces: false,
+            enlacesCargados: false,    // true cuando /enlaces respondió (para no avisar mientras carga)
+            mensajeSinEnlace: '',      // BUG-2: aviso con departamento/municipio cuando no hay enlace
             oeCiudades: [],            // cascada "otra entidad"
             oeMunicipios: [],
             oeEntidades: [],
@@ -745,6 +747,13 @@ app.component('case-task-modal', {
             if (this.tarea && this.tarea.barreraContexto) return 'Barrera que generó la alerta';
             const n = this.barrerasCtxLista.length;
             return n === 1 ? 'Barrera activa del caso' : 'Barreras activas del caso (' + n + ')';
+        },
+        // Comentario de «¿Cuál es su perspectiva profesional frente a la barrera?».
+        // Solo lo traen las alertas nacidas de una barrera nueva del seguimiento v4.
+        perspectivaProfesional() {
+            const fd = this.tarea && this.tarea.formData;
+            const text = fd && typeof fd.perspectivaProfesional === 'string' ? fd.perspectivaProfesional.trim() : '';
+            return text;
         },
         entidadesFiltradas() {
             if (!this.entidadBusqueda) return this.entidades;
@@ -1142,6 +1151,8 @@ app.component('case-task-modal', {
                         if (!f.solicitudEnlace || !f.solicitudEnlace.trim()) return false;
                         if (!f.entidadDestino) return false;
                         if (f.entidadDestino === 'otra' && !f.oeEntidadId) return false;
+                        // BUG-2: sin enlace en el departamento no se puede activar (aviso en el bloque)
+                        if (this.enlacesDepartamento.length === 0) return false;
                         // Si hay varios enlaces, debe elegir uno
                         if (this.enlacesDepartamento.length > 1 && !f.enlaceSeleccionado) return false;
                     }
@@ -2248,6 +2259,8 @@ app.component('case-task-modal', {
         // Si hay más de uno, el modal muestra un dropdown para elegir a cuál se dirige.
         async _cargarEnlacesDepartamento() {
             this.enlacesDepartamento = [];
+            this.enlacesCargados = false;
+            this.mensajeSinEnlace = '';
             const caseId = this.tarea && this.tarea.caseId;
             if (!caseId) return;
             this.cargandoEnlaces = true;
@@ -2255,7 +2268,15 @@ app.component('case-task-modal', {
                 const res = await fetch('/api/v1/casos/' + encodeURIComponent(caseId) + '/enlaces');
                 if (res.ok) {
                     const data = await res.json();
-                    this.enlacesDepartamento = Array.isArray(data) ? data : [];
+                    // Respuesta { enlaces, departamento, municipio, mensajeSinEnlace } (BUG-2);
+                    // se acepta también la lista plana anterior.
+                    const lista = Array.isArray(data) ? data : (data && Array.isArray(data.enlaces) ? data.enlaces : []);
+                    this.enlacesDepartamento = lista;
+                    this.enlacesCargados = true;
+                    if (lista.length === 0) {
+                        this.mensajeSinEnlace = (data && data.mensajeSinEnlace) ||
+                            'No hay un Enlace Territorial activo en el departamento del caso. Para activar el enlace, primero cree o active un usuario con rol Enlace Territorial cuyo municipio de perfil sea de ese departamento.';
+                    }
                     // Si hay exactamente uno, preseleccionarlo
                     if (this.enlacesDepartamento.length === 1) {
                         this.form.enlaceSeleccionado = this.enlacesDepartamento[0].icode;
@@ -3246,6 +3267,13 @@ app.component('case-task-modal', {
                 </div>
             </div>
 
+            <div v-if="perspectivaProfesional" style="margin-bottom:16px">
+                <p class="ctm-section-title" style="color:#5106A7">
+                    <i class="fas fa-comment-dots"></i> Perspectiva profesional
+                </p>
+                <div style="padding:12px 14px;background:#f5f3ff;border:1.5px solid #e9d5ff;border-radius:8px;color:#374151;font-size:13px;line-height:1.5;white-space:pre-wrap">\${ perspectivaProfesional }</div>
+            </div>
+
             <!-- Contexto de barreras: la que generó la alerta, o (mesa abierta a mano) las
                  barreras activas del caso. Sin barreras no se muestra nada. -->
             <div v-if="barrerasCtxLista.length > 0" class="ctm-barreras-ctx">
@@ -3393,6 +3421,13 @@ app.component('case-task-modal', {
                         <label class="ctm-label">Enlace</label>
                         <div style="font-size:13px;color:#374151;padding:6px 0">\${ enlacesDepartamento[0].fullName }</div>
                     </div>
+                    <!-- BUG-2: sin enlace en el departamento, decir dónde falta crearlo -->
+                    <div v-else-if="cargandoEnlaces" class="ctm-field" style="font-size:13px;color:#6b7280">Buscando enlaces del departamento…</div>
+                    <div v-else-if="enlacesCargados" class="ctm-field" role="alert"
+                         style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;font-size:13px;color:#991b1b">
+                        <strong>⚠ No se puede activar el enlace.</strong> \${ mensajeSinEnlace }
+                    </div>
+                    <div v-else class="ctm-field" style="font-size:13px;color:#991b1b">No se pudieron cargar los enlaces del departamento. Cierre y vuelva a abrir la tarea.</div>
 
                     <!-- Barrera opcional: solo si la tarea no tiene barrera y el caso tiene barreras -->
                     <div class="ctm-field" v-if="!tarea.barrierId && barrerasCaso.length > 0">

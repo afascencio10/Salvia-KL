@@ -113,7 +113,7 @@
           <h4 class="text-primary">Datos de quien reporta</h4>
 
           <div class="form-group" v-if="form.tipoReporte.code === 'r'">
-            <label>El reporte se hace de forma: *</label>
+            <label>El reporte se hace: *</label>
             <select class="form-control" v-model="form.anonimato" data-entity="form" data-field="anonimato" data-label="Forma del reporte">
               <option :value="null" disabled>Seleccione</option>
               <option v-for="o in enums.anonimato" :key="o.icode" :value="o">${ o.name }</option>
@@ -122,21 +122,21 @@
 
           <div class="row" v-if="mostrarNombreReportante">
             <div class="form-group col-md-6">
-              <label>Nombres *</label>
+              <label>Nombre de quien reporta *</label>
               <input type="text" class="form-control" v-model="form.nombreReportante" placeholder="Sus nombres" data-entity="form" data-field="nombreReportante" data-label="Nombres de quien reporta">
             </div>
             <div class="form-group col-md-6">
-              <label>Apellidos *</label>
+              <label>Apellido de quien reporta *</label>
               <input type="text" class="form-control" v-model="form.apellidoReportante" placeholder="Sus apellidos" data-entity="form" data-field="apellidoReportante" data-label="Apellidos de quien reporta">
             </div>
             <div class="form-group col-md-12">
-              <label>Correo electrónico</label>
+              <label>Correo de quien reporta</label>
               <input type="email" class="form-control" v-model="form.correoReportante" placeholder="ejemplo@correo.com" data-entity="form" data-field="correoReportante" data-label="Correo de quien reporta">
             </div>
           </div>
 
           <div class="form-group" v-if="form.tipoReporte.code === 'fm'">
-            <label>Parentesco o vínculo con la víctima *</label>
+            <label>Parentesco o vínculo con la persona *</label>
             <select class="form-control" v-model="form.parentesco" data-entity="form" data-field="parentesco" data-label="Parentesco">
               <option :value="null" disabled>Seleccione</option>
               <option v-for="o in enums.parentesco" :key="o.icode" :value="o">${ o.name }</option>
@@ -149,7 +149,7 @@
           </div>
 
           <div class="form-group" v-if="form.tipoReporte.code === 'r' || form.tipoReporte.code === 'fm'">
-            <label>¿Tiene algún rol de cuidado, representación o acompañamiento de la víctima? *</label>
+            <label>¿Usted tiene algún rol de cuidado, representación o acompañamiento de la víctima? *</label>
             <select class="form-control" v-model="form.rolCuidado" data-entity="form" data-field="rolCuidado" data-label="Rol de cuidado">
               <option :value="null" disabled>Seleccione</option>
               <option v-for="o in enums.yes_no" :key="o.icode" :value="o">${ o.name }</option>
@@ -185,11 +185,11 @@
 
           <div class="row">
             <div class="form-group col-md-6">
-              <label>Nombres *</label>
+              <label>Nombres de la víctima *</label>
               <input type="text" class="form-control" v-model="form.nombreVictima" data-entity="form" data-field="nombreVictima" data-label="Nombres de la víctima">
             </div>
             <div class="form-group col-md-6">
-              <label>Apellidos *</label>
+              <label>Apellidos de la víctima *</label>
               <input type="text" class="form-control" v-model="form.apellidoVictima" data-entity="form" data-field="apellidoVictima" data-label="Apellidos de la víctima">
             </div>
           </div>
@@ -209,7 +209,7 @@
               </div>
             </div>
             <div class="form-group" v-if="form.disposicionLlamada && form.disposicionLlamada.code === 'y'">
-              <label>Mejor hora de contacto para devolver la llamada</label>
+              <label>Mejor hora de contacto para devolver la llamada a la víctima</label>
               <input type="time" class="form-control" v-model="form.horaContacto" data-entity="form" data-field="horaContacto" data-label="Hora de contacto de la víctima">
             </div>
           </template>
@@ -222,7 +222,7 @@
         <!-- Descripción de los hechos -->
         <h4 class="text-primary mt-4">Descripción</h4>
         <div class="form-group">
-          <label>Descripción detallada de los hechos *</label>
+          <label>Descripción de los hechos *</label>
           <textarea class="form-control" rows="4" v-model="form.descripcionHechos" placeholder="Describa la situación de violencia..." data-entity="form" data-field="descripcionHechos" data-label="Descripción de los hechos"></textarea>
         </div>
 

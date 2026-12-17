@@ -366,7 +366,7 @@
             var df = Object.assign({}, this.defaultFilter);
             if (!df.key || df.key === 'casos_nuevos' || df.key === 'riesgo' || df.key === 'equipo' ||
                 df.key === 'seguimientos_ejecutados' || df.key === 'estado_caso' || df.key === 'barreras_activas' ||
-                df.key === 'estado_reporte') {
+                df.key === 'estado_reporte' || df.key === 'origen_reporte') {
                 return { key: '' };
             }
             if (df.key === 'persona_asignada' && !df.value) {
@@ -640,7 +640,8 @@
                        self.activeFilter.key !== 'seguimientos_ejecutados' &&
                        self.activeFilter.key !== 'estado_caso' &&
                        self.activeFilter.key !== 'barreras_activas' &&
-                       self.activeFilter.key !== 'estado_reporte') {
+                       self.activeFilter.key !== 'estado_reporte' &&
+                       self.activeFilter.key !== 'origen_reporte') {
                 // 'asignacion' (Gestión de reportes) pasa por aquí igual que
                 // 'persona_asignada' — mismo mecanismo genérico filter_key/filter_value.
                 params.set('filter_key', self.activeFilter.key);
@@ -653,7 +654,7 @@
                 params.set('chip_filter', 'casos_nuevos');
             }
 
-            var dropdownParamKeys = ['riesgo', 'equipo', 'seguimientos_ejecutados', 'estado_caso', 'barreras_activas', 'estado_reporte', 'sin_asignar', 'agente_inactivo'];
+            var dropdownParamKeys = ['riesgo', 'equipo', 'seguimientos_ejecutados', 'estado_caso', 'barreras_activas', 'estado_reporte', 'origen_reporte', 'sin_asignar', 'agente_inactivo'];
             dropdownParamKeys.forEach(function(dk) {
                 var val = self.activeDropdowns[dk];
                 if (!val) {
@@ -792,9 +793,9 @@
                 'moderado':    'Moderado',
                 'medio':       'Moderado',
                 'bajo':        'Bajo',
-                'desconocido': 'Desconocido',
+                'desconocido': 'Sin calcular',
             };
-            return map[riskStatus] || 'Desconocido';
+            return map[riskStatus] || 'Sin calcular';
         },
 
         dropdownSelectValue: function(filterKey) {
@@ -878,9 +879,9 @@
                 ex: 'Vencido',
                 r:  'Por aprobar',
                 fc: 'Recontacto',
-                // bo, in y te los escribe Registro V3. En esta tabla se ven como Activo.
-                bo: 'Activo',
-                in: 'Activo',
+                // bo e in se ven con su nombre. te sigue como Activo hasta que el registro lo pase a ra.
+                bo: 'Borrador',
+                in: 'Iniciado',
                 te: 'Activo',
                 c:  'Completado',
                 iv: 'Inválido',
@@ -891,7 +892,7 @@
         caseStatusBadgeClass: function(code) {
             var known = { ra: true, is: true, cd: true, ex: true, r: true, fc: true, bo: true, in: true, te: true, c: true, iv: true };
             var slug = known[code] ? code : 'desconocido';
-            if (code === 'bo' || code === 'in' || code === 'te') {
+            if (code === 'te') {
                 slug = 'ra';
             }
             return 'cc-case-status-badge cc-case-status-' + slug;

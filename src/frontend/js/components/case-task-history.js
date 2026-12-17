@@ -502,6 +502,10 @@ app.component('case-task-history', {
 
             <!-- Detalle formData: comite_caso -->
             <template v-else-if="tarea.type === 'comite_caso'">
+                <div class="cth-field" v-if="tarea.formData && tarea.formData.perspectivaProfesional">
+                    <label class="cth-field-label">Perspectiva profesional</label>
+                    <div class="cth-field-value" style="white-space:pre-wrap">\${ tarea.formData.perspectivaProfesional }</div>
+                </div>
                 <div class="cth-field" v-if="tarea.formData.analisisMesaTecnica">
                     <label class="cth-field-label">Análisis de la mesa técnica</label>
                     <div class="cth-field-value">\${ tarea.formData.analisisMesaTecnica }</div>

@@ -111,16 +111,18 @@ function renderSet(targetKey, statePath) {
         id: id('rm:' + targetKey + ':' + statePath),
         targetId: target.id,
         statePath: statePath,
+        type: targetKey === 'plan.psicoApto' ? 'REPLACE' : 'SET',
+        searchString: targetKey === 'plan.psicoApto' ? 'Remisión:' : null,
     });
 }
-function whenState(targetKey, targetType, path, value, triggerKey) {
+function whenState(targetKey, targetType, path, value, triggerKey, op) {
     conditions.push({
         id: id('vcstate:' + targetKey + ':' + path + ':' + value),
         targetType: targetType,
         targetKey: targetKey,
         triggerKey: triggerKey || 'risk.respondiente',
         value: value,
-        op: 'EQUALS',
+        op: op || 'EQUALS',
         statePath: path,
     });
 }
@@ -132,13 +134,12 @@ const SECTOR_BARRERA = [
     ['salud', 'Salud'], ['justicia', 'Justicia'], ['proteccion', 'Protección'], ['transversales', 'Transversales'],
 ];
 const GESTION_BARRERA = [
+    ['orientacion_llamada', 'Orientación y enrutamiento - Llamada'],
+    ['gestion_llamada', 'Gestión administrativa - Llamada'],
     ['activacion', 'Activación de ruta interinstitucional (Generar oficio)'],
     ['alerta', 'Alerta por barreras'],
-    ['gestion_llamada', 'Gestión administrativa - Llamada'],
 ];
-const GESTION_SEG = GESTION_BARRERA.concat([
-    ['orientacion_llamada', 'Orientación y enrutamiento - Llamada'],
-]);
+const GESTION_SEG = GESTION_BARRERA;
 const CIERRE_BARRERA = [
     ['no_desea', 'La persona no desea que Salvia gestione la barrera'],
     ['no_gestionable', 'Barrera no gestionable desde la competencia institucional'],
@@ -198,7 +199,7 @@ function barrierQuestions(rep, prefix) {
 const riesgo = section('riesgo', 'Valoración del riesgo', 'Seguimiento al riesgo de feminicidio, homicidio abyecto o fútil');
 question(riesgo, { key: 'risk.respondiente', type: 'single', label: 'Indique quién brindó la información durante este seguimiento', required: true, options: RESPONDIENTE });
 question(riesgo, { key: 'risk.conQuien', type: 'text', label: 'Con quién', required: true });
-when('risk.conQuien', 'risk.respondiente', 'indirecto');
+when('risk.conQuien', 'risk.respondiente', 'indirecto,institucion', 'IN');
 question(riesgo, { key: 'risk.info', type: 'info', label: 'Los factores son indicadores técnicos de riesgo de feminicidio, homicidio abyecto o fútil y otras violencias graves. No son preguntas directas a la víctima. Registre solo hechos desde el último contacto hasta hoy.' });
 question(riesgo, { key: 'risk.hechos', type: 'boolean', label: '¿Se registraron nuevos hechos de violencia desde el último seguimiento?', required: true });
 question(riesgo, { key: 'risk.hechosTexto', type: 'text', label: 'Registre los nuevos hechos: tiempo, modo, lugar y relación de la víctima con la persona agresora', required: true });
@@ -208,7 +209,7 @@ when('risk.hechosFecha', 'risk.hechos', 'true');
 question(riesgo, { key: 'risk.protectores', type: 'multiple', label: 'Indique los factores protectores que se presentan en el caso', required: true, options: ctx.PROTECTORES });
 question(riesgo, { key: 'risk.riesgos', type: 'multiple', label: 'Indique si estos factores de riesgo se presentan en el caso', required: true, options: ctx.RIESGOS });
 question(riesgo, { key: 'risk.extremos', type: 'multiple', label: 'Si identifica algún factor de riesgo extremo, remita al equipo de riesgo. Verifique si ya hay articulación interinstitucional y priorice la protección inmediata', required: true, options: ctx.EXTREMOS });
-question(riesgo, { key: 'risk.sugerirMedidas', type: 'info', label: 'Se identificó un factor de riesgo extremo. Remita a medidas de emergencia.' });
+question(riesgo, { key: 'risk.sugerirMedidas', type: 'info', label: 'Se identificó un factor de riesgo extremo. Considere remitir a medidas de emergencia.' });
 whenState('risk.sugerirMedidas', 'QUESTION', 'sugerirMedidas', 'true');
 question(riesgo, { key: 'risk.confirmarBajoAviso', type: 'info', label: 'El caso califica para reasignación al equipo de Riesgo Bajo. Confirma para continuar.' });
 whenState('risk.confirmarBajoAviso', 'QUESTION', 'canReassignLow', 'true');
@@ -262,13 +263,15 @@ const segBarreras = repeater(seg, 'segBarreras', 'Barreras nuevas de esta entida
 when('segBarreras', 'seg.nuevaBarrera', 'true');
 barrierQuestions(segBarreras, 'seg.barrera');
 question(segRep, { key: 'seg.acuerdo', type: 'boolean', label: '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', required: true });
-question(segRep, { key: 'seg.debida', type: 'boolean', label: '¿Salvia debe activar rutas en el marco de la debida diligencia?', required: true });
+question(segRep, { key: 'seg.debida', type: 'boolean', label: '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', required: true });
+whenState('seg.acuerdo', 'QUESTION', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true', 'seg.acuerdo', 'NOT_EQUALS');
+whenState('seg.debida', 'QUESTION', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true', 'seg.debida', 'NOT_EQUALS');
 question(segRep, { key: 'seg.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES.filter(function (pair) { return pair[0] !== 'ninguna'; }) });
-when('seg.canales', 'seg.acuerdo', 'true');
 when('seg.canales', 'seg.debida', 'true');
+whenState('seg.canales', 'QUESTION', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true', 'seg.canales', 'NOT_EQUALS');
 question(segRep, { key: 'seg.gestiones', type: 'text', label: 'Describa las gestiones realizadas para la activación de rutas y gestión de barreras en esta entidad' });
-when('seg.gestiones', 'seg.acuerdo', 'true');
 when('seg.gestiones', 'seg.debida', 'true');
+whenState('seg.gestiones', 'QUESTION', 'entidadesEnSeguimiento.{_entryIndex}.hasBarriers', 'true', 'seg.gestiones', 'NOT_EQUALS');
 
 const ident = section('idEntidades', 'Identificación de entidades', 'Entidades a las que la persona ya acudió, o a las que otras activaron ruta');
 question(ident, { key: 'ident.conocimiento', type: 'boolean', label: '¿Ha puesto en conocimiento de alguna entidad o institución los hechos de violencia reportados?', required: true });
@@ -284,7 +287,7 @@ when('ident.ciudad', 'ident.municipio', '__departamental__', 'NOT_EQUALS');
 question(identRep, { key: 'ident.entidad', type: 'dropdown', label: 'Entidad', required: true, statePath: 'identEntidades.{_entryIndex}.entidades' });
 question(identRep, { key: 'ident.otraEntidad', type: 'text', label: 'Otra ¿cuál?', required: true });
 when('ident.otraEntidad', 'ident.entidad', 'otra');
-question(identRep, { key: 'ident.radicado', type: 'text', label: 'Número de radicado (NUNC, medida de protección). Escriba tipo y número', required: true });
+question(identRep, { key: 'ident.radicado', type: 'text', label: 'Número de radicado, NUNC o medida de protección. Escriba tipo y número', required: true });
 question(identRep, { key: 'ident.fecha', type: 'date', label: 'Fecha en la que reportó a la entidad', required: true });
 question(identRep, { key: 'ident.completadas', type: 'multiple', label: 'Acciones institucionales completadas', required: true, statePath: 'identEntidades.{_entryIndex}.obligaciones' });
 question(identRep, { key: 'ident.otraCompletada', type: 'text', label: 'Cuál acción completada', required: true });
@@ -292,21 +295,44 @@ when('ident.otraCompletada', 'ident.completadas', 'otra', 'INCLUDES');
 question(identRep, { key: 'ident.pendientes', type: 'multiple', label: 'Acciones institucionales pendientes', required: true, statePath: 'identEntidades.{_entryIndex}.obligaciones' });
 question(identRep, { key: 'ident.otraPendiente', type: 'text', label: 'Cuál acción pendiente', required: true });
 when('ident.otraPendiente', 'ident.pendientes', 'otra', 'INCLUDES');
-question(identRep, { key: 'ident.otraRuta', type: 'text', label: 'Otra información asociada a la Ruta', required: true });
+question(identRep, { key: 'ident.otraRuta', type: 'text', label: 'Información asociada a la ruta.', required: true });
 question(identRep, { key: 'ident.nuevaBarrera', type: 'boolean', label: '¿Se identifica alguna nueva barrera con relación a esta entidad?', required: true });
 const identBarreras = repeater(ident, 'identBarreras', 'Barreras nuevas de esta entidad', 'Barrera', { parentKey: 'identEntidades' });
 when('identBarreras', 'ident.nuevaBarrera', 'true');
 barrierQuestions(identBarreras, 'ident.barrera');
 question(identRep, { key: 'ident.acuerdo', type: 'boolean', label: '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', required: true });
-question(identRep, { key: 'ident.debida', type: 'boolean', label: '¿Salvia debe activar rutas en el marco de la debida diligencia?', required: true });
+question(identRep, { key: 'ident.debida', type: 'boolean', label: '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', required: true });
 question(identRep, { key: 'ident.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES.filter(function (pair) { return pair[0] !== 'ninguna'; }) });
-when('ident.canales', 'ident.acuerdo', 'true');
 when('ident.canales', 'ident.debida', 'true');
 question(identRep, { key: 'ident.gestiones', type: 'text', label: '¿Qué gestiones se realizaron desde Salvia para la activación de ruta?', required: true });
-when('ident.gestiones', 'ident.acuerdo', 'true');
 when('ident.gestiones', 'ident.debida', 'true');
 
+question(ident, { key: 'ident.activarInfo', type: 'info', label: 'Activación de ruta realizada por Salvia' });
+question(ident, { key: 'ident.acuerdoRuta', type: 'boolean', label: '¿La persona está de acuerdo con que SALVIA active la Ruta de Atención y las gestiones institucionales correspondientes?', required: true });
+question(ident, { key: 'ident.debidaRuta', type: 'boolean', label: '¿Salvia debe realizar nuevas gestiones institucionales en el marco de la debida diligencia?', required: true });
+const identSug = repeater(ident, 'identSugeridas', 'Entidades a las que se realiza activación de ruta y/o articulación interinstitucional.', 'Entidad');
+when('identSugeridas', 'ident.debidaRuta', 'true');
+question(identSug, { key: 'identSug.sector', type: 'dropdown', label: 'Sector de la entidad', required: true, options: ctx.SECTORES });
+question(identSug, { key: 'identSug.depto', type: 'dropdown', label: 'Departamento', required: true, statePath: 'identDepartamentos' });
+question(identSug, { key: 'identSug.municipio', type: 'dropdown', label: 'Municipio', required: true, statePath: 'identSugeridas.{_entryIndex}.municipios' });
+when('identSug.municipio', 'identSug.depto', '__nacional__', 'NOT_EQUALS');
+question(identSug, { key: 'identSug.ciudad', type: 'dropdown', label: 'Vereda o zona', required: true, statePath: 'identSugeridas.{_entryIndex}.ciudades' });
+when('identSug.ciudad', 'identSug.depto', '__nacional__', 'NOT_EQUALS');
+when('identSug.ciudad', 'identSug.municipio', '__departamental__', 'NOT_EQUALS');
+question(identSug, { key: 'identSug.entidad', type: 'dropdown', label: 'Entidad', required: true, statePath: 'identSugeridas.{_entryIndex}.entidades' });
+question(identSug, { key: 'identSug.otraEntidad', type: 'text', label: 'Otra ¿cuál?', required: true });
+when('identSug.otraEntidad', 'identSug.entidad', 'otra');
+question(identSug, { key: 'identSug.radicado', type: 'text', label: 'Número de radicado, NUNC o medida de protección. Escriba tipo y número', required: true });
+question(identSug, { key: 'identSug.fecha', type: 'date', label: 'Fecha en la que reportó a la entidad', required: true });
+question(identSug, { key: 'identSug.pendientes', type: 'multiple', label: 'Acciones institucionales pendientes', required: true, statePath: 'identSugeridas.{_entryIndex}.obligaciones' });
+question(identSug, { key: 'identSug.otraPendiente', type: 'text', label: 'Cuál acción pendiente', required: true });
+when('identSug.otraPendiente', 'identSug.pendientes', 'otra', 'INCLUDES');
+question(identSug, { key: 'identSug.otraRuta', type: 'text', label: 'Información asociada a la ruta.', required: true });
+question(identSug, { key: 'identSug.canales', type: 'multiple', label: 'Seleccione los canales utilizados para la activación o gestión de la Ruta de Atención', required: true, options: ctx.CANALES.filter(function (pair) { return pair[0] !== 'ninguna'; }) });
+question(identSug, { key: 'identSug.gestiones', type: 'text', label: '¿Qué gestiones se realizaron desde Salvia para la activación de ruta?', required: true });
+
 const plan = section('plan', 'Seguimiento al plan de acción', 'Remisiones, acompañamiento psicosocial y descripción');
+question(plan, { key: 'plan.acciones', type: 'text', label: 'Describa las acciones realizadas en el seguimiento', required: true });
 question(plan, { key: 'plan.remision', type: 'boolean', label: 'Durante la atención se han generado necesidades que requieran remisión a los equipos SALVIA', required: true });
 question(plan, { key: 'plan.equipos', type: 'multiple', label: 'Equipos', required: true, options: ctx.EQUIPOS });
 when('plan.equipos', 'plan.remision', 'true');
@@ -316,12 +342,12 @@ when('plan.medidasTipos', 'plan.equipos', 'medidas', 'INCLUDES');
 question(plan, { key: 'plan.riesgoInminente', type: 'boolean', label: '¿La remisión a medidas de emergencia es de riesgo inminente?', required: true });
 when('plan.riesgoInminente', 'plan.remision', 'true');
 when('plan.riesgoInminente', 'plan.equipos', 'medidas', 'INCLUDES');
-question(plan, { key: 'plan.motivoMedidas', type: 'text', label: 'Motivo de remisión' });
+question(plan, { key: 'plan.motivoMedidas', type: 'text', label: 'Motivo de remisión', required: true });
 when('plan.motivoMedidas', 'plan.remision', 'true');
 question(plan, { key: 'plan.psico', type: 'multiple', label: 'Criterios de remisión a psicosocial', required: true, options: ctx.PSICO_CRIT });
 when('plan.psico', 'plan.remision', 'true');
 when('plan.psico', 'plan.equipos', 'psico', 'INCLUDES');
-question(plan, { key: 'plan.psicoApto', type: 'info', label: 'Remisión:' });
+question(plan, { key: 'plan.psicoApto', type: 'info', label: 'Para que la remisión sea válida se debe marcar el criterio obligatorio y sumar mínimo 3 puntos con los otros criterios. Estado de la Remisión: ' });
 when('plan.psicoApto', 'plan.remision', 'true');
 when('plan.psicoApto', 'plan.equipos', 'psico', 'INCLUDES');
 renderSet('plan.psicoApto', 'psicoRemisionState');
@@ -352,7 +378,6 @@ question(plan, { key: 'plan.estabilizacion', type: 'multiple', label: 'Estabiliz
 when('plan.estabilizacion', 'plan.remision', 'true');
 when('plan.estabilizacion', 'plan.equipos', 'estabilizacion', 'INCLUDES');
 question(plan, { key: 'plan.elementos', type: 'multiple', label: 'Seleccione los elementos psicosociales aplicados en este seguimiento', required: true, options: ctx.ELEMENTOS });
-question(plan, { key: 'plan.acciones', type: 'text', label: 'Describa las acciones realizadas en el seguimiento', required: true });
 question(plan, { key: 'plan.ajustes', type: 'text', label: 'Describa los ajustes que realiza al plan de acción de Salvia', required: true });
 question(plan, { key: 'plan.equipoReasigna', type: 'dropdown', label: 'Equipo al que reasigna el caso', required: true, options: [
     ['riesgo', 'Seguimiento de Riesgo'],
@@ -470,9 +495,9 @@ lines.push(conditions.map(function (c) {
 }).join(',\n') + '\nON CONFLICT (id) DO NOTHING;');
 lines.push('');
 if (modifications.length) {
-    lines.push('INSERT INTO salvia.render_modification (id, target_type, target_id, target_field, modification_type, state_path) VALUES');
+    lines.push('INSERT INTO salvia.render_modification (id, target_type, target_id, target_field, modification_type, state_path, search_string) VALUES');
     lines.push(modifications.map(function (m) {
-        return '  (' + [sql(m.id), sql('QUESTION'), sql(m.targetId), sql('description'), sql('SET'), sql(m.statePath)].join(', ') + ')';
+        return '  (' + [sql(m.id), sql('QUESTION'), sql(m.targetId), sql('description'), sql(m.type || 'SET'), sql(m.statePath), sql(m.searchString)].join(', ') + ')';
     }).join(',\n') + '\nON CONFLICT (id) DO NOTHING;');
     lines.push('');
 }

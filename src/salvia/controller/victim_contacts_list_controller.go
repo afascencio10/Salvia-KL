@@ -56,6 +56,7 @@ func (c *VictimContactsListController) List(ctx *gin.Context) {
 		FilterKey:           ctx.Query("filter_key"),
 		FilterValue:         ctx.Query("filter_value"),
 		FilterEstadoReporte: ctx.Query("filter_estado_reporte"),
+		FilterOrigenReporte: ctx.Query("filter_origen_reporte"),
 		Search:              ctx.Query("search"),
 		Sort:                ctx.DefaultQuery("sort", "registration_date"),
 		Order:               ctx.DefaultQuery("order", "desc"),

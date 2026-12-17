@@ -1,4 +1,7 @@
-<main class="salvia-main">
+<!-- rv3-main: clase propia (además de la genérica salvia-main) para que el CSS de esta pantalla
+     (src/frontend/css/styles.css, sección "REGISTRO V3") solo afecte aquí, sin tocar las demás
+     pantallas que también usan salvia-main. -->
+<main class="salvia-main rv3-main">
 <div class="container">
 
   <div class="welcome-section">
@@ -92,13 +95,34 @@
          no cuelga ninguna llamada, solo guarda el borrador y sale. -->
     <button class="btn btn-sm btn-outline-dark float-end" :disabled="guardando" @click="guardarYSalir">Guardar borrador y salir</button>
 
-    <ul class="nav nav-pills flex-column v3-menu" aria-label="Módulos del formulario">
-      <li class="nav-item" v-for="m in modulos" :key="m.id">
-        <a class="nav-link" href="#" :class="{active: moduloActivo===m.id, 'v3-bloqueado': moduloBloqueado(m.id)}"
-          :title="moduloBloqueado(m.id) ? 'Completa primero CI/DP/CA/HV/AG' : ''"
-          @click.prevent="irAModulo(m.id)"><span>${m.label}<span v-if="moduloBloqueado(m.id)"> 🔒</span></span><small class="v3-avance">${etiquetaPorcentaje(m.id)}</small></a>
-      </li>
-    </ul>
+    <!-- rv3-wrapper: panel de dos columnas igual al de Seguimiento v4 (sidebar con círculos
+         numerados + panel principal con encabezado de sección). Estructural únicamente -- cada
+         v-if/v-for/método de adentro es el mismo de siempre, sin cambios de lógica. -->
+    <div class="rv3-wrapper">
+      <aside class="rv3-sidebar">
+        <div class="rv3-sidebar-header"><p class="rv3-sidebar-title">Módulos del formulario</p></div>
+        <ul class="nav nav-pills flex-column v3-menu rv3-sidebar-nav" aria-label="Módulos del formulario">
+          <li class="nav-item" v-for="(m, idx) in modulos" :key="m.id">
+            <a class="nav-link" href="#" :class="{active: moduloActivo===m.id, 'v3-bloqueado': moduloBloqueado(m.id)}"
+              :title="moduloBloqueado(m.id) ? 'Completa primero CI/DP/CA/HV/AG' : ''"
+              @click.prevent="irAModulo(m.id)">
+              <span class="rv3-badge" :class="moduloActivo===m.id ? 'rv3-badge-active' : (moduloBloqueado(m.id) ? 'rv3-badge-pending' : (porcentajeModulo(m.id) && porcentajeModulo(m.id).pct===100 ? 'rv3-badge-completed' : 'rv3-badge-enabled'))">${moduloBloqueado(m.id) ? '🔒' : (idx+1)}</span>
+              <span class="rv3-item-text">${m.label}<small class="v3-avance d-block">${etiquetaPorcentaje(m.id)}</small></span>
+            </a>
+          </li>
+        </ul>
+      </aside>
+
+      <div class="rv3-main-panel">
+        <div class="rv3-section-header">
+          <div class="rv3-section-header-row">
+            <span class="rv3-section-number">${posicionModulo()}</span>
+            <h3 class="rv3-section-title">${moduloActualObj.label}</h3>
+          </div>
+          <p class="rv3-section-desc" v-if="moduloActualObj.desc">${moduloActualObj.desc}</p>
+        </div>
+
+        <div class="rv3-section-body">
     <div v-if="mensajeModuloBloqueado" class="alert alert-warning py-2">${mensajeModuloBloqueado}</div>
     <!-- AJU-7: Anterior/Siguiente se separan a los extremos para que no se pulsen sin querer. -->
     <div class="d-flex align-items-center justify-content-between mb-2 v3-nav">
@@ -334,9 +358,14 @@
               </div>
               <div v-if="activacionAplica()" class="mt-2">
                 <label class="form-label">${ENTIDAD_V4_V3.canales.label} <span class="text-danger">*</span></label>
-                <div class="form-check" v-for="c in CANAL_ACTIVACION_V3" :key="c.value">
-                  <input class="form-check-input" type="checkbox" :checked="nuevaEntidad.ActivationChannels.indexOf(c.value)>=0" @change="toggleCanal(c.value)">
-                  <label class="form-check-label small">${c.label}</label>
+                <div class="v3-multi-select">
+                  <select class="form-control" value="" @change="onAgregarCanal($event)">
+                    <option value="">+ Agregar opción...</option>
+                    <option v-for="c in canalesDisponibles()" :key="c.value" :value="c.value">${c.label}</option>
+                  </select>
+                  <div class="v3-chip-list" v-if="nuevaEntidad.ActivationChannels.length">
+                    <button type="button" class="v3-chip" v-for="v in nuevaEntidad.ActivationChannels" :key="v" @click="toggleCanal(v)">${etiquetaCanal(v)} <span class="v3-chip-remove">✕</span></button>
+                  </div>
                 </div>
                 <label class="form-label mt-2">${ENTIDAD_V4_V3.gestiones.label} <span class="text-danger">*</span></label>
                 <textarea class="form-control" rows="2" v-model="nuevaEntidad.ManagementNotes"></textarea>
@@ -443,9 +472,14 @@
         <div class="mt-2" v-if="nuevaEntidad.EntityBranchID">
           <div v-if="activacionAplica()">
             <label class="form-label">${ENTIDAD_V4_V3.canales.label} <span class="text-danger">*</span></label>
-            <div class="form-check" v-for="c in CANAL_ACTIVACION_V3" :key="c.value">
-              <input class="form-check-input" type="checkbox" :checked="nuevaEntidad.ActivationChannels.indexOf(c.value)>=0" @change="toggleCanal(c.value)">
-              <label class="form-check-label small">${c.label}</label>
+            <div class="v3-multi-select">
+              <select class="form-control" value="" @change="onAgregarCanal($event)">
+                <option value="">+ Agregar opción...</option>
+                <option v-for="c in canalesDisponibles()" :key="c.value" :value="c.value">${c.label}</option>
+              </select>
+              <div class="v3-chip-list" v-if="nuevaEntidad.ActivationChannels.length">
+                <button type="button" class="v3-chip" v-for="v in nuevaEntidad.ActivationChannels" :key="v" @click="toggleCanal(v)">${etiquetaCanal(v)} <span class="v3-chip-remove">✕</span></button>
+              </div>
             </div>
             <label class="form-label mt-2">${ENTIDAD_V4_V3.gestiones.label} <span class="text-danger">*</span></label>
             <textarea class="form-control" rows="2" v-model="nuevaEntidad.ManagementNotes"></textarea>
@@ -551,6 +585,9 @@
       <div v-if="errorFinalizar" class="alert alert-danger">${errorFinalizar}</div>
       <button class="btn btn-success" @click="finalizarRegistro">Finalizar registro y enrutar a Seguimiento</button>
     </div>
+        </div><!-- /rv3-section-body -->
+      </div><!-- /rv3-main-panel -->
+    </div><!-- /rv3-wrapper -->
   </div>
 
   <!-- ───────────────────── Cierre (D15, 2026-10-15) ─────────────────────
@@ -595,6 +632,25 @@
 
 </div>
 </main>
+
+<!-- Estilo del dropdown "+ Agregar opción..." + chips (AJU-8 y pedido directo del 16-dic de Acciones
+     institucionales): mismas clases que usan GS_6, los criterios por equipo, GS_7 y HV_10, pero hasta
+     ahora sin CSS propio (se veían como botones sin estilo). Paleta igual a la del campo "multiple" real
+     de Seguimiento v4 (dinamic-form.js, clases df-*), para que ambas pantallas luzcan igual. -->
+<style>
+  .v3-multi-select { display: flex; flex-direction: column; gap: 8px; }
+  .v3-chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .v3-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 10px; border-radius: 8px;
+    font-size: 14px; font-weight: 500;
+    border: 1px solid #7c3aed; background: #7c3aed; color: #fff;
+    cursor: pointer; transition: background 0.15s, border-color 0.15s;
+  }
+  .v3-chip:hover { background: #6d28d9; border-color: #6d28d9; }
+  .v3-chip:disabled { cursor: default; opacity: 0.85; }
+  .v3-chip-remove { font-size: 12px; opacity: 0.85; }
+</style>
 
 {{ template "standard_scripts.html" . }}
 {{ template "overlay.html" . }}
@@ -701,18 +757,31 @@
   <label class="form-label">Acciones institucionales</label>
   <div v-if="obligacionesCargando" class="small text-muted">Cargando tareas...</div>
   <div v-else-if="obligacionesEntidad.length===0" class="small text-muted">Esta entidad no tiene tareas configuradas en el catálogo.</div>
+  <!-- Pedido directo (16-dic): mismo estilo de lista desplegable que el tipo "multi" del formulario real
+       de Seguimiento v4 (prototipo-seguimiento-v4.js FieldView, select "+ Agregar opción..." + chips),
+       en vez de mostrar siempre TODAS las opciones como botones sueltos. Una acción ya marcada
+       (completada o pendiente) desaparece de ambos desplegables hasta que se quite con su chip --
+       toggleAccion sigue siendo quien garantiza que no esté en las dos listas a la vez. -->
   <template v-else>
-    <div v-if="nuevaEntidad.Kind==='acudida'" class="mb-2">
+    <div v-if="nuevaEntidad.Kind==='acudida'" class="mb-2 v3-multi-select">
       <label class="form-label small mb-1">Completadas</label>
-      <div class="d-flex flex-wrap gap-2">
-        <button type="button" v-for="o in obligacionesEntidad" :key="'c-'+o.value" :style="estiloChip(nuevaEntidad.CompletedActions.indexOf(o.value)>=0)"
-          @click="toggleAccion('CompletedActions', 'PendingActions', o.value)"><span v-if="nuevaEntidad.CompletedActions.indexOf(o.value)>=0">✓ </span>${o.label}</button>
+      <select class="form-control" value="" @change="onAgregarAccion('CompletedActions','PendingActions',$event)">
+        <option value="">+ Agregar opción...</option>
+        <option v-for="o in obligacionesDisponibles()" :key="o.value" :value="o.value">${o.label}</option>
+      </select>
+      <div class="v3-chip-list" v-if="nuevaEntidad.CompletedActions.length">
+        <button type="button" class="v3-chip" v-for="v in nuevaEntidad.CompletedActions" :key="v" @click="toggleAccion('CompletedActions','PendingActions',v)">${etiquetaObligacion(v)} <span class="v3-chip-remove">✕</span></button>
       </div>
     </div>
     <label class="form-label small mb-1" v-if="nuevaEntidad.Kind==='acudida'">Pendientes</label>
-    <div class="d-flex flex-wrap gap-2">
-      <button type="button" v-for="o in obligacionesEntidad" :key="'p-'+o.value" :style="estiloChip(nuevaEntidad.PendingActions.indexOf(o.value)>=0)"
-        @click="toggleAccion('PendingActions', 'CompletedActions', o.value)"><span v-if="nuevaEntidad.PendingActions.indexOf(o.value)>=0">✓ </span>${o.label}</button>
+    <div class="v3-multi-select">
+      <select class="form-control" value="" @change="onAgregarAccion('PendingActions','CompletedActions',$event)">
+        <option value="">+ Agregar opción...</option>
+        <option v-for="o in obligacionesDisponibles()" :key="o.value" :value="o.value">${o.label}</option>
+      </select>
+      <div class="v3-chip-list" v-if="nuevaEntidad.PendingActions.length">
+        <button type="button" class="v3-chip" v-for="v in nuevaEntidad.PendingActions" :key="v" @click="toggleAccion('PendingActions','CompletedActions',v)">${etiquetaObligacion(v)} <span class="v3-chip-remove">✕</span></button>
+      </div>
     </div>
   </template>
 </div>

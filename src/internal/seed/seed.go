@@ -73,6 +73,9 @@ var seguimientoV4SinInfoExclusionSQL string
 //go:embed seguimiento_v4_entidades_dic.sql
 var seguimientoV4EntidadesDicSQL string
 
+//go:embed seguimiento_v4_aprobacion.sql
+var seguimientoV4AprobacionSQL string
+
 //go:embed validation_tasks.sql
 var validationTasksSQL string
 
@@ -686,6 +689,48 @@ func EnsureSeguimientoV4EntidadesDic(db *gorm.DB) (bool, error) {
 		return false, fmt.Errorf("la pregunta de conclusión de la barrera no quedó con el texto nuevo")
 	}
 	return antes != "" && antes != nuevo, nil
+}
+
+// EnsureSeguimientoV4Aprobacion aplica los textos, la visibilidad y el
+// escenario B aprobados en el prototipo. Si el formulario no existe, no
+// escribe. Devuelve true cuando el repetidor del escenario B no estaba.
+func EnsureSeguimientoV4Aprobacion(db *gorm.DB) (bool, error) {
+	const repeaterID = "9986b564-d325-4e7c-bb92-7c3aa28af0fc"
+
+	var form int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.form WHERE id = ? AND deleted_at IS NULL`,
+		SeguimientoV4FormID,
+	).Scan(&form).Error; err != nil {
+		return false, fmt.Errorf("verificando el formulario de seguimiento V.4: %w", err)
+	}
+	if form == 0 {
+		return false, nil
+	}
+
+	var antes int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.repeater_group WHERE id = ? AND deleted_at IS NULL`,
+		repeaterID,
+	).Scan(&antes).Error; err != nil {
+		return false, fmt.Errorf("verificando el escenario B del seguimiento V.4: %w", err)
+	}
+
+	if err := db.Exec(seguimientoV4AprobacionSQL).Error; err != nil {
+		return false, fmt.Errorf("aplicando el formulario aprobado de seguimiento V.4: %w", err)
+	}
+
+	var despues int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.repeater_group WHERE id = ? AND deleted_at IS NULL`,
+		repeaterID,
+	).Scan(&despues).Error; err != nil {
+		return false, fmt.Errorf("verificando el escenario B del seguimiento V.4 tras aplicarlo: %w", err)
+	}
+	if despues == 0 {
+		return false, fmt.Errorf("el repetidor del escenario B no quedó en el seguimiento V.4")
+	}
+	return antes == 0, nil
 }
 
 func ensureQuestion(db *gorm.DB, questionID, sql, nombre string) (bool, error) {
