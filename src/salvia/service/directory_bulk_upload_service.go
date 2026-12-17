@@ -8,8 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"reflect"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Columnas de rutas_atencion_territorial.csv, del paquete "BD consolidada mapeo de
@@ -96,6 +100,14 @@ func (s *directoryService) UpsertFromCSV(ctx context.Context, r io.Reader) (*Dir
 	}
 
 	result := &DirectoryUpsertResult{Errors: []DirectoryUpsertRowError{}}
+	falla := func(row int, name, municipio string, err error) {
+		result.Failed++
+		result.Errors = append(result.Errors, DirectoryUpsertRowError{Row: row, Name: name, Municipality: municipio, Error: err.Error()})
+	}
+
+	// Primero se valida todo el archivo (sin escribir) y las escrituras se agrupan por municipio.
+	var municipios []string
+	porMunicipio := map[string][]filaPorGuardar{}
 	// row = número de fila al abrir el CSV en Excel (la 1 es el encabezado).
 	for row := 2; ; row++ {
 		rec, err := reader.Read()
@@ -108,8 +120,7 @@ func (s *directoryService) UpsertFromCSV(ctx context.Context, r io.Reader) (*Dir
 		}
 		result.Total++
 		if err != nil {
-			result.Failed++
-			result.Errors = append(result.Errors, DirectoryUpsertRowError{Row: row, Error: "fila mal formada: " + err.Error()})
+			falla(row, "", "", fmt.Errorf("fila mal formada: %w", err))
 			continue
 		}
 
@@ -119,24 +130,75 @@ func (s *directoryService) UpsertFromCSV(ctx context.Context, r io.Reader) (*Dir
 			}
 			return ""
 		}
-		created, name, err := u.upsertRow(ctx, row, get)
+		fila, err := u.upsertRow(ctx, row, get)
+		fila.row, fila.municipio = row, cleanDirectoryValue(get(colMunicipio))
 		if err != nil {
-			result.Failed++
-			result.Errors = append(result.Errors, DirectoryUpsertRowError{
-				Row:          row,
-				Name:         name,
-				Municipality: cleanDirectoryValue(get(colMunicipio)),
-				Error:        err.Error(),
-			})
+			falla(row, fila.name, fila.municipio, err)
 			continue
 		}
-		if created {
-			result.Created++
-		} else {
-			result.Updated++
+		if _, visto := porMunicipio[fila.cityICode]; !visto {
+			municipios = append(municipios, fila.cityICode)
 		}
+		porMunicipio[fila.cityICode] = append(porMunicipio[fila.cityICode], fila)
 	}
+
+	// Municipios en paralelo (cada viaje a la base tarda); dentro de uno, en orden, para que dos
+	// filas no reclamen la misma sede existente.
+	if p, ok := s.dirRepo.(interface{ AmpliarPool(int) func() }); ok {
+		defer p.AmpliarPool(cargasEnParalelo)()
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	turnos := make(chan struct{}, cargasEnParalelo)
+	hechas := 0
+	for _, municipio := range municipios {
+		turnos <- struct{}{}
+		wg.Add(1)
+		go func(filas []filaPorGuardar) {
+			defer func() { <-turnos; wg.Done() }()
+			for _, f := range filas {
+				err := guardarSinPanico(f.guardar)
+				mu.Lock()
+				switch {
+				case err != nil:
+					falla(f.row, f.name, f.municipio, err)
+				case f.nueva:
+					result.Created++
+				default:
+					result.Updated++
+				}
+				if hechas++; hechas%250 == 0 {
+					log.Printf("[INFO] carga masiva del Directorio: %d filas guardadas", hechas)
+				}
+				mu.Unlock()
+			}
+		}(porMunicipio[municipio])
+	}
+	wg.Wait()
+	sort.Slice(result.Errors, func(i, j int) bool { return result.Errors[i].Row < result.Errors[j].Row })
 	return result, nil
+}
+
+// cargasEnParalelo son los municipios que se guardan a la vez (y las conexiones que se usan).
+const cargasEnParalelo = 8
+
+type filaPorGuardar struct {
+	row       int
+	name      string
+	municipio string
+	cityICode string
+	nueva     bool
+	guardar   func() error
+}
+
+// guardarSinPanico: un panic en una goroutine tumbaría el servidor entero.
+func guardarSinPanico(guardar func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("error inesperado: %v", r)
+		}
+	}()
+	return guardar()
 }
 
 type directoryUpsert struct {
@@ -181,25 +243,27 @@ func (s *directoryService) newDirectoryUpsert(ctx context.Context) (*directoryUp
 	return u, nil
 }
 
-func (u *directoryUpsert) upsertRow(ctx context.Context, row int, get func(string) string) (created bool, name string, err error) {
-	name = effectiveDirectoryName(get(colTipoInstitucion), get(colOtraEntidad))
+// upsertRow valida la fila y devuelve cómo guardarla; no escribe.
+func (u *directoryUpsert) upsertRow(ctx context.Context, row int, get func(string) string) (fila filaPorGuardar, err error) {
+	name := effectiveDirectoryName(get(colTipoInstitucion), get(colOtraEntidad))
 	if name == "" {
-		return false, "", errors.New("la fila no tiene nombre de institución/entidad")
+		return fila, errors.New("la fila no tiene nombre de institución/entidad")
 	}
+	fila.name = name
 	municipio := cleanDirectoryValue(get(colMunicipio))
 	if municipio == "" {
-		return false, name, errors.New("la fila no tiene municipio")
+		return fila, errors.New("la fila no tiene municipio")
 	}
 
 	// La columna "Departamento" es la que diligenció cada equipo (distingue p. ej. Bogotá
 	// dentro de la carpeta de Cundinamarca); si no resuelve, se usa la carpeta de origen.
 	depID, ok := u.resolveDepartment(get(colDepartamento), get(colDepartamentoCarpeta))
 	if !ok {
-		return false, name, fmt.Errorf("departamento '%s' no encontrado", cleanDirectoryValue(get(colDepartamentoCarpeta)))
+		return fila, fmt.Errorf("departamento '%s' no encontrado", cleanDirectoryValue(get(colDepartamentoCarpeta)))
 	}
 	city, err := u.resolveCity(ctx, depID, municipio)
 	if err != nil {
-		return false, name, err
+		return fila, err
 	}
 
 	// La sede guarda nombre y dirección en 254 caracteres: se recortan acá para que la llave
@@ -211,7 +275,7 @@ func (u *directoryUpsert) upsertRow(ctx context.Context, row int, get func(strin
 	}
 	key := directoryKey(name, city.ICode, address)
 	if prev, dup := u.seenInFile[key]; dup {
-		return false, name, fmt.Errorf("duplicada de la fila %d (mismo nombre, municipio y dirección)", prev)
+		return fila, fmt.Errorf("duplicada de la fila %d (mismo nombre, municipio y dirección)", prev)
 	}
 	u.seenInFile[key] = row
 
@@ -224,7 +288,9 @@ func (u *directoryUpsert) upsertRow(ctx context.Context, row int, get func(strin
 	email := optionalDirectoryValue(get(colEmail))
 	hours := optionalDirectoryValue(get(colHorario))
 
+	fila.name, fila.cityICode = name, city.ICode
 	if d, found := u.byKey[key]; found {
+		antes := *d
 		// Un dato vacío en el archivo no borra lo ya registrado: parte de las entidades
 		// las cargó SOG antes con campos que este archivo no trae. Tampoco se toca
 		// Active: habilitar/deshabilitar sigue siendo manual desde la pantalla.
@@ -244,7 +310,13 @@ func (u *directoryUpsert) upsertRow(ctx context.Context, row int, get func(strin
 		if dirType != models.DirectoryTypeOtra || d.Type == "" {
 			d.Type = dirType
 		}
-		return false, name, u.s.dirRepo.Update(ctx, d)
+		fila.guardar = func() error {
+			if reflect.DeepEqual(antes, *d) {
+				return nil // ya está igual: no se gasta un viaje a la base
+			}
+			return u.s.dirRepo.Update(ctx, d)
+		}
+		return fila, nil
 	}
 
 	d := &models.Directory{
@@ -259,11 +331,9 @@ func (u *directoryUpsert) upsertRow(ctx context.Context, row int, get func(strin
 		Sector:       sector,
 		Active:       true,
 	}
-	if err := u.s.dirRepo.Create(ctx, d); err != nil {
-		return false, name, err
-	}
-	u.byKey[key] = d
-	return true, name, nil
+	fila.nueva = true
+	fila.guardar = func() error { return u.s.dirRepo.Create(ctx, d) }
+	return fila, nil
 }
 
 func (u *directoryUpsert) resolveDepartment(values ...string) (uint64, bool) {

@@ -140,7 +140,7 @@ func TestAltaSinSedeDeshaceSoloElRegistro(t *testing.T) {
 
 // Un tipo sin entidad detrás no debe llegar a crear el registro: se rechaza antes.
 func TestAltaTipoSinEntidadNoCreaNada(t *testing.T) {
-	for _, tipo := range []string{"HO", "RU", "LE", "PE", ""} {
+	for _, tipo := range []string{"CJ", "RU", "LE", "PE", ""} {
 		f := &altaFalsa{}
 		status, _ := altaUsuarioEntidad(context.Background(), f.deps(), "", directorioNuevo(tipo), usuarioValido())
 		if status != http.StatusBadRequest {

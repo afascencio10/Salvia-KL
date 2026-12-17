@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -32,16 +33,23 @@ type fakeUpsertDirRepo struct {
 	existing []models.Directory
 	created  []models.Directory
 	updated  []models.Directory
+	mu       sync.Mutex
 }
 
-func (f *fakeUpsertDirRepo) FindAll(context.Context) ([]models.Directory, error) { return f.existing, nil }
+func (f *fakeUpsertDirRepo) FindAll(context.Context) ([]models.Directory, error) {
+	return f.existing, nil
+}
 
 func (f *fakeUpsertDirRepo) Create(_ context.Context, d *models.Directory) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.created = append(f.created, *d)
 	return nil
 }
 
 func (f *fakeUpsertDirRepo) Update(_ context.Context, d *models.Directory) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.updated = append(f.updated, *d)
 	return nil
 }
@@ -160,15 +168,15 @@ func TestUpsertFromCSV_MissingColumn(t *testing.T) {
 
 func TestMatchDirectoryType(t *testing.T) {
 	cases := map[string]string{
-		"Inspección de Policia":                    models.DirectoryTypeInspeccionesPolicia,
-		"Centro zonal ICBF":                        models.DirectoryTypeCentroZonalICBF,
-		"IPS/EPS":                                  models.DirectoryTypeIPSEPS,
-		"Juez promiscuo":                           models.DirectoryTypeJuzgados,
-		"Juzgados promiscuos municipales":          models.DirectoryTypeJuzgados,
-		"Cabildos indigenas ":                      models.DirectoryTypeCabildoIndigena,
-		"Casa LGBTIQ+":                             models.DirectoryTypeCasaLGBTIQ,
-		"URI":                                      models.DirectoryTypeFiscalia,
-		"Alcaldía de Uribia":                       models.DirectoryTypeAlcaldia, // URIBIA no es la sigla URI
+		"Inspección de Policia":           models.DirectoryTypeInspeccionesPolicia,
+		"Centro zonal ICBF":               models.DirectoryTypeCentroZonalICBF,
+		"IPS/EPS":                         models.DirectoryTypeIPSEPS,
+		"Juez promiscuo":                  models.DirectoryTypeJuzgados,
+		"Juzgados promiscuos municipales": models.DirectoryTypeJuzgados,
+		"Cabildos indigenas ":             models.DirectoryTypeCabildoIndigena,
+		"Casa LGBTIQ+":                    models.DirectoryTypeCasaLGBTIQ,
+		"URI":                             models.DirectoryTypeFiscalia,
+		"Alcaldía de Uribia":              models.DirectoryTypeAlcaldia, // URIBIA no es la sigla URI
 		"Mesa Permanente de Concertación Indigena": models.DirectoryTypeOtra,
 	}
 	for raw, want := range cases {

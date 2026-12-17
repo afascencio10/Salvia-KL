@@ -31,7 +31,7 @@ func TestEntidadDeTipoDirectorioCoincideConLaMigracion(t *testing.T) {
 // Un tipo sin entidad detrás (hospitales, personerías) no tiene sede, y el
 // handler lo responde como 404 con motivo en vez de fallar al guardar.
 func TestEntidadDeTipoDirectorioSinEntidadDevuelveVacio(t *testing.T) {
-	for _, tipo := range []string{models.DirectoryTypeHospital, models.DirectoryTypePersoneria, "OT"} {
+	for _, tipo := range []string{models.DirectoryTypeCasaJusticia, models.DirectoryTypePersoneria, "OT"} {
 		if got := entidadDeTipoDirectorio(tipo); got != "" {
 			t.Errorf("el tipo %q no debería resolver a ninguna entidad y dio %q", tipo, got)
 		}

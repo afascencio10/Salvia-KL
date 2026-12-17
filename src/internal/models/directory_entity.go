@@ -3,12 +3,12 @@ package models
 import "strings"
 
 // EntidadPorTipoDirectorio relaciona los tipos del Directorio con el nombre de la
-// entidad en la hoja 4. Solo los que corresponden sin ambigüedad.
+// entidad en la hoja 4.
 //
-// Los demás tipos (hospitales, personerías, centros zonales, CAIVAS, líneas de
-// emergencia…) cuelgan de la entidad genérica de su sector hasta que el equipo
-// confirme su entidad. AL tampoco está: las alcaldías ya tienen sede en los 1121
-// municipios y el directorio solo les aporta el contacto.
+// Los tipos que no están (personerías, casas de justicia, cabildos, UARIV, líneas de
+// emergencia…) cuelgan de la entidad genérica de su sector: no tienen entidad propia
+// con acciones. AL tampoco está: las alcaldías ya tienen sede en los 1121 municipios
+// y el directorio solo les aporta el contacto.
 var EntidadPorTipoDirectorio = map[string]string{
 	"FI": "Fiscalía General de la Nación (FGN)",
 	"CF": "Comisarías de Familia",
@@ -20,6 +20,19 @@ var EntidadPorTipoDirectorio = map[string]string{
 	"SE": "Secretarías de Educación",
 	"SG": "Secretarias de la Mujer",
 	"GO": "Gobernaciones",
+
+	// La entidad IPS agrupa clínicas, hospitales y centros de salud (ver NombreEntidadEnBase).
+	"IE": "Instituciones Prestadoras de Servicios de Salud (IPS)",
+	"HO": "Instituciones Prestadoras de Servicios de Salud (IPS)",
+	"CS": "Instituciones Prestadoras de Servicios de Salud (IPS)",
+	"CP": "Instituciones Prestadoras de Servicios de Salud (IPS)",
+	"IN": "Establecimientos educativos públicos y privados",
+	"CT": "Centros Intégrate",
+	"UN": "Unidad Nacional de Protección",
+	// Los centros zonales son oficinas del ICBF; CAIVAS y CAVIF, de la Fiscalía.
+	"CZ": "Instituto Colombiano de Bienestar Familiar (ICBF)",
+	"CI": "Fiscalía General de la Nación (FGN)",
+	"CV": "Fiscalía General de la Nación (FGN)",
 }
 
 // NombreEntidadEnBase: el Excel renombró entidades que llevan años en la base. Sin
@@ -75,4 +88,51 @@ func SectorDeTipoDirectorio(tipo string, sector *string) *string {
 		return &mp
 	}
 	return sector
+}
+
+// palabrasVacias no distinguen una sede de otra: "ESE Hospital X" y "Empresa Social
+// del Estado Hospital X" son la misma.
+var palabrasVacias = map[string]bool{
+	"de": true, "del": true, "la": true, "las": true, "los": true, "el": true, "y": true, "en": true,
+	"ese": true, "empresa": true, "social": true, "estado": true, "sas": true, "sa": true, "ltda": true,
+}
+
+func palabrasDeNombre(nombre string) map[string]bool {
+	var b strings.Builder
+	for _, r := range sinTilde.Replace(strings.ToLower(nombre)) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte(' ')
+		}
+	}
+	out := map[string]bool{}
+	for _, w := range strings.Fields(b.String()) {
+		if len(w) > 1 && !palabrasVacias[w] {
+			out[w] = true
+		}
+	}
+	return out
+}
+
+// MismaSede dice si dos nombres de sede, ya en el mismo municipio y entidad, son la
+// misma: iguales, o uno trae todas las palabras del otro (mínimo dos, para que
+// "Comisaría de Familia" no se confunda con cualquier comisaría).
+func MismaSede(a, b string) bool {
+	if ClaveNombre(a) == ClaveNombre(b) {
+		return true
+	}
+	pa, pb := palabrasDeNombre(a), palabrasDeNombre(b)
+	if len(pa) > len(pb) {
+		pa, pb = pb, pa
+	}
+	if len(pa) < 2 {
+		return false
+	}
+	for w := range pa {
+		if !pb[w] {
+			return false
+		}
+	}
+	return true
 }

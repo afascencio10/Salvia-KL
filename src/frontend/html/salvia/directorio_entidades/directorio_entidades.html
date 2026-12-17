@@ -13,9 +13,15 @@
             <h1 class="de-header-title">Directorio de entidades</h1>
             <p class="de-header-sub">Fiscalías, comisarías de familia, red de urgencias y líneas de emergencia disponibles para derivación.</p>
         </div>
-        <button v-if="canCreate" class="de-btn-primary" @click="openCreate">
-            <i class="fas fa-plus"></i> Agregar entidad
-        </button>
+        <div style="display:flex; gap:8px;">
+            <button v-if="canEdit" class="de-btn-secondary" :disabled="subiendoCsv" @click="$refs.csvInput.click()">
+                <i class="fas fa-file-arrow-up"></i> ${ subiendoCsv ? 'Cargando…' : 'Cargar CSV' }
+            </button>
+            <input v-if="canEdit" ref="csvInput" type="file" accept=".csv" style="display:none" @change="subirCsv"/>
+            <button v-if="canCreate" class="de-btn-primary" @click="openCreate">
+                <i class="fas fa-plus"></i> Agregar entidad
+            </button>
+        </div>
     </div>
 
     <div v-if="error" class="de-error"><i class="fas fa-circle-exclamation"></i>${ error }</div>
@@ -368,6 +374,7 @@ var deApp = Vue.createApp({
             submitting: false,
             error: '',
             successMsg: '',
+            subiendoCsv: false,
             entities: [],
             total: 0,
             selectedId: '',
@@ -903,6 +910,28 @@ var deApp = Vue.createApp({
                 this.flash('Error al deshabilitar', true);
             } finally {
                 this.submitting = false;
+            }
+        },
+        // Carga masiva del "Mapeo de actores": crea las nuevas y actualiza las existentes.
+        async subirCsv(ev) {
+            const archivo = ev.target.files[0];
+            ev.target.value = '';
+            if (!archivo) return;
+            this.subiendoCsv = true;
+            try {
+                const fd = new FormData();
+                fd.append('file', archivo);
+                const r = await fetch('/api/v1/directories/bulk-upload', { method: 'POST', body: fd });
+                const body = await r.json().catch(() => ({}));
+                if (!r.ok) { this.flash(body.error || 'Error al cargar el archivo', true); return; }
+                console.log('Carga masiva', body);
+                this.flash('Carga lista: ' + body.created + ' creadas, ' + body.updated + ' actualizadas, ' + body.failed + ' con error');
+                await this.loadEntities();
+            } catch (err) {
+                console.error(err);
+                this.flash('Se cortó la espera, pero la carga sigue en el servidor. Actualiza la lista en unos minutos.', true);
+            } finally {
+                this.subiendoCsv = false;
             }
         },
         // Sin ventana de confirmación: habilitar se deshace con "Deshabilitar".

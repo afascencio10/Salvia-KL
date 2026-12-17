@@ -18,3 +18,24 @@ func TestSectorDeTipoDirectorio(t *testing.T) {
 		t.Error("un hospital conserva su sector")
 	}
 }
+
+func TestMismaSede(t *testing.T) {
+	casos := []struct {
+		a, b string
+		want bool
+	}{
+		{"Hospital San Rafael", "HOSPITAL SAN RAFAEL", true},
+		{"Hospital Cesar Uribe Piedrahita", "ESE HOSPITAL CESAR URIBE PIEDRAHITA", true},
+		{"HOSPITAL SAN ANTONIO", "EMPRESA SOCIAL DEL ESTADO HOSPITAL SAN ANTONIO", true},
+		{"Clinica Leticia", "FUNDACION CLINICA LETICIA", true},
+		// Con varias comisarías en el municipio, quien llama exige que haya una sola coincidencia.
+		{"Comisaría de Familia", "Comisaría de Familia de Usme", true},
+		{"Hospital San Juan", "Hospital San Pedro", false},
+		{"Mallamas", "MALLAMAS IPS SAS", false},
+	}
+	for _, c := range casos {
+		if got := MismaSede(c.a, c.b); got != c.want {
+			t.Errorf("MismaSede(%q, %q) = %v, esperaba %v", c.a, c.b, got, c.want)
+		}
+	}
+}

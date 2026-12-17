@@ -158,6 +158,21 @@ func (r *directoryRepository) FindByID(ctx context.Context, id string) (*models.
 	return &d, nil
 }
 
+// AmpliarPool sube el pool mientras dura una carga masiva; la función devuelta lo deja en 2,
+// el tamaño de internal/db.NewGormDB.
+func (r *directoryRepository) AmpliarPool(n int) func() {
+	sqlDB, err := r.db.DB()
+	if err != nil {
+		return func() {}
+	}
+	sqlDB.SetMaxOpenConns(n)
+	sqlDB.SetMaxIdleConns(n)
+	return func() {
+		sqlDB.SetMaxIdleConns(2)
+		sqlDB.SetMaxOpenConns(2)
+	}
+}
+
 func (r *directoryRepository) SetActive(ctx context.Context, id string, active bool) error {
 	return r.db.WithContext(ctx).Exec(`
 		UPDATE salvia.entity_branch_contact SET active = ?
@@ -241,6 +256,42 @@ func entidadDeRegistro(tx *gorm.DB, d *models.Directory) (int64, error) {
 	return 0, ErrDirectorioSinEntidad
 }
 
+// sedeReutilizable busca, entre las sedes de la entidad en el mismo municipio que aún no
+// están en el Directorio, la que tiene el mismo nombre. Solo vale si hay una sola: con
+// varias candidatas (11 comisarías en Cali) no se sabe cuál es y se crea la sede nueva.
+func sedeReutilizable(tx *gorm.DB, entityID int64, town, nombre string) (int64, string, error) {
+	if len(town) < 5 {
+		return 0, "", nil
+	}
+	var candidatas []struct {
+		ID    int64  `gorm:"column:id"`
+		ICode string `gorm:"column:icode"`
+		Name  string `gorm:"column:name"`
+	}
+	err := tx.Raw(`
+		SELECT eb.entity_branch_id AS id, eb.entity_branch_i_code AS icode, eb.entity_branch_name AS name
+		FROM salvia.entity_branch eb
+		LEFT JOIN salvia.entity_branch_contact c ON c.entity_branch_id = eb.entity_branch_id
+		WHERE eb.entity_id = ? AND LEFT(eb.entity_branch_town_code, 5) = ? AND c.entity_branch_id IS NULL`,
+		entityID, town[:5]).Scan(&candidatas).Error
+	if err != nil {
+		return 0, "", err
+	}
+	var id int64
+	var icode string
+	n := 0
+	for _, c := range candidatas {
+		if models.MismaSede(nombre, c.Name) {
+			id, icode = c.ID, c.ICode
+			n++
+		}
+	}
+	if n != 1 {
+		return 0, "", nil
+	}
+	return id, icode, nil
+}
+
 const upsertContacto = `
 	INSERT INTO salvia.entity_branch_contact (entity_branch_id, phone, email, opening_hours, type, sector, active)
 	VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -276,11 +327,16 @@ func (r *directoryRepository) Create(ctx context.Context, d *models.Directory) e
 			}
 			id, icode = row.ID, row.ICode
 		}
+		var entityID int64
 		if id == 0 {
-			entityID, err := entidadDeRegistro(tx, d)
-			if err != nil {
+			if entityID, err = entidadDeRegistro(tx, d); err != nil {
 				return err
 			}
+			if id, icode, err = sedeReutilizable(tx, entityID, town, d.Name); err != nil {
+				return err
+			}
+		}
+		if id == 0 {
 			direccion := recortaTexto(d.Address, maxTextoSede)
 			if direccion == "" {
 				direccion = direccionSinRegistrar
