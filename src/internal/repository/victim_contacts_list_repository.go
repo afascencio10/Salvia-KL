@@ -26,6 +26,8 @@ type VictimContactsListFilters struct {
 	FilterKey          string
 	FilterValue        string
 	FilterEstadoReporte string
+	// FilterOrigenReporte (REQ-1): "externo" o el código de rol de quien reportó.
+	FilterOrigenReporte string
 	Search             string
 	Sort               string
 	Order              string
@@ -73,6 +75,11 @@ type reportListRow struct {
 	LegacyStatus       string  `gorm:"column:legacy_status"`
 	// Estado del caso vinculado más reciente de Registro V3 (bo/in/te/cd) o nil — WP-1 T7.
 	LinkedStatus *string `gorm:"column:linked_status"`
+	// Origen del reporte (REQ-1): ver report_origin.go.
+	ReporterRole     *string `gorm:"column:reporter_role"`
+	ReporterRoleName *string `gorm:"column:reporter_role_name"`
+	ReporterName     *string `gorm:"column:reporter_name"`
+	ReporterEntity   *string `gorm:"column:reporter_entity"`
 }
 
 // reportTypeSelect devuelve el NOMBRE del enum del tipo de reporte (V1:
@@ -151,8 +158,8 @@ const victimContactsListSelectCols = `
     gup.general_user_profile_last_names AS assigned_agent_last_names,
     vc.victim_contact_team AS team,
     vc.victim_contact_status AS legacy_status,
-    ` + victimContactsListLinkedStatusSQL + ` AS linked_status
-`
+    ` + victimContactsListLinkedStatusSQL + ` AS linked_status,
+` + reportOriginSelectCols
 
 func (r *victimContactsListRepository) List(ctx context.Context, filters VictimContactsListFilters) (VictimContactsListResult, error) {
 	page := filters.Page
@@ -200,6 +207,7 @@ func (r *victimContactsListRepository) List(ctx context.Context, filters VictimC
 			AssignedAgentICode: derefStr(row.AgentID),
 			AssignedAgentName:  strings.TrimSpace(derefStr(row.AssignedAgentNames) + " " + derefStr(row.AssignedAgentLast)),
 			Team:               derefStr(row.Team),
+			ReportOrigin:       ReportOriginLabel(derefStr(row.ReporterRole), derefStr(row.ReporterRoleName), derefStr(row.ReporterName), derefStr(row.ReporterEntity)),
 		}
 	}
 
@@ -285,6 +293,12 @@ func buildVictimContactsListWhere(filters VictimContactsListFilters) (string, []
 			SELECT victim_case_form2_enums_id FROM salvia.victim_case_form2_enums
 			WHERE victim_case_form2_enums_category = 'victim_contact_close_reason' AND victim_case_form2_enums_code != 'ap'
 		) OR (vc.victim_contact_close_reason IS NULL AND vc.victim_contact_status = '`+victimContactLegacyInvalidated+`'))`)
+	}
+
+	// origen_reporte (REQ-1): filter_origen_reporte={externo|código de rol}
+	if clause, clauseArgs, ok := reportOriginFilterClause(filters.FilterOrigenReporte); ok {
+		clauses = append(clauses, clause)
+		args = append(args, clauseArgs...)
 	}
 
 	// asignacion (E-03): filter_key=asignacion&filter_value={icode|__unassigned__}

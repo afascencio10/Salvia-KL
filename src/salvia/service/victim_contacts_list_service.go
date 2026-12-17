@@ -12,6 +12,7 @@ type VictimContactsListInput struct {
 	FilterKey           string
 	FilterValue         string
 	FilterEstadoReporte string
+	FilterOrigenReporte string // REQ-1: externo | código de rol
 	Search              string
 	Sort                string
 	Order               string
@@ -54,6 +55,7 @@ func (s *victimContactsListService) List(ctx context.Context, input VictimContac
 		FilterKey:           input.FilterKey,
 		FilterValue:         input.FilterValue,
 		FilterEstadoReporte: input.FilterEstadoReporte,
+		FilterOrigenReporte: input.FilterOrigenReporte,
 		Search:              strings.TrimSpace(input.Search),
 		Sort:                input.Sort,
 		Order:               input.Order,

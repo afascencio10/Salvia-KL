@@ -13,8 +13,9 @@ import (
 
 const contactsSheetName = "Reportes"
 
-// contactsHeaders define las 34 columnas de la hoja única del reporte consolidado
-// de contactos, en el orden exigido por el spec del servicio.
+// contactsHeaders define las 35 columnas de la hoja única del reporte consolidado
+// de contactos, en el orden exigido por el spec del servicio. origen_reporte (REQ-1) va al
+// final para no mover las columnas que ya leen quienes usan el archivo.
 var contactsHeaders = []string{
 	"contacto_id",
 	"contacto_icode",
@@ -50,6 +51,7 @@ var contactsHeaders = []string{
 	"f2_victima_enterada",
 	"f2_tipo_reporte",
 	"f2_ajustes_gbv",
+	"origen_reporte",
 }
 
 // translateCode resuelve un código corto de formulario 1 (ej. "cc", "fe") a su
@@ -170,6 +172,7 @@ func BuildContactsExcel(contacts []repository.ContactReportDTO) (*excelize.File,
 			translateForm2Enum(c.Form2VictimAware),
 			translateForm2Enum(c.Form2ReportType),
 			translateForm2EnumList(c.Form2AdjustmentsGBV),
+			c.ReportOrigin(),
 		}
 
 		for col, val := range values {

@@ -102,6 +102,9 @@ func TestReportService_GenerateConsolidatedContactsReport_WithData(t *testing.T)
 					Form2VictimAware:     "yes_no_y",
 					Form2ReportType:      "victim_case_form2_report_type_v",
 					Form2AdjustmentsGBV:  "victim_case_form2_adjustments_gbv_nr, yes_no_y",
+					ReporterRole:         "et",
+					ReporterName:         "Ana Ruiz",
+					ReporterEntity:       "Comisaría de Familia Kennedy",
 				},
 			}, nil
 		},
@@ -127,11 +130,11 @@ func TestReportService_GenerateConsolidatedContactsReport_WithData(t *testing.T)
 		t.Fatalf("se esperaban 3 filas (1 encabezado + 2 reportes), se obtuvo: %d", len(rows))
 	}
 
-	// Las 34 cabeceras en el orden del spec
-	if len(rows[0]) != 34 {
-		t.Fatalf("se esperaban 34 cabeceras, se obtuvo: %d", len(rows[0]))
+	// Las 35 cabeceras en el orden del spec (origen_reporte, REQ-1, al final)
+	if len(rows[0]) != 35 {
+		t.Fatalf("se esperaban 35 cabeceras, se obtuvo: %d", len(rows[0]))
 	}
-	if rows[0][0] != "contacto_id" || rows[0][9] != "tipo_formulario_reporte" || rows[0][33] != "f2_ajustes_gbv" {
+	if rows[0][0] != "contacto_id" || rows[0][9] != "tipo_formulario_reporte" || rows[0][33] != "f2_ajustes_gbv" || rows[0][34] != "origen_reporte" {
 		t.Fatalf("cabeceras fuera de orden: %v", rows[0])
 	}
 
@@ -191,6 +194,13 @@ func TestReportService_GenerateConsolidatedContactsReport_WithData(t *testing.T)
 	}
 	if getCell(f2Row, 33) != "No requiere, Sí" {
 		t.Errorf("f2_ajustes_gbv sin traducir claves de la lista: %q", getCell(f2Row, 33))
+	}
+	// origen_reporte (REQ-1): sin rol = Externo; Entidad lleva sede y persona
+	if getCell(f1Row, 34) != "Externo" {
+		t.Errorf("origen_reporte sin sesión debe ser Externo: %q", getCell(f1Row, 34))
+	}
+	if getCell(f2Row, 34) != "Entidad - Comisaría de Familia Kennedy - Ana Ruiz" {
+		t.Errorf("origen_reporte de entidad incorrecto: %q", getCell(f2Row, 34))
 	}
 
 	// Fechas amigables dd/mm/yyyy hh:mm

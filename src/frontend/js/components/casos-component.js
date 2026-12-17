@@ -366,7 +366,7 @@
             var df = Object.assign({}, this.defaultFilter);
             if (!df.key || df.key === 'casos_nuevos' || df.key === 'riesgo' || df.key === 'equipo' ||
                 df.key === 'seguimientos_ejecutados' || df.key === 'estado_caso' || df.key === 'barreras_activas' ||
-                df.key === 'estado_reporte') {
+                df.key === 'estado_reporte' || df.key === 'origen_reporte') {
                 return { key: '' };
             }
             if (df.key === 'persona_asignada' && !df.value) {
@@ -640,7 +640,8 @@
                        self.activeFilter.key !== 'seguimientos_ejecutados' &&
                        self.activeFilter.key !== 'estado_caso' &&
                        self.activeFilter.key !== 'barreras_activas' &&
-                       self.activeFilter.key !== 'estado_reporte') {
+                       self.activeFilter.key !== 'estado_reporte' &&
+                       self.activeFilter.key !== 'origen_reporte') {
                 // 'asignacion' (Gestión de reportes) pasa por aquí igual que
                 // 'persona_asignada' — mismo mecanismo genérico filter_key/filter_value.
                 params.set('filter_key', self.activeFilter.key);
@@ -653,7 +654,7 @@
                 params.set('chip_filter', 'casos_nuevos');
             }
 
-            var dropdownParamKeys = ['riesgo', 'equipo', 'seguimientos_ejecutados', 'estado_caso', 'barreras_activas', 'estado_reporte', 'sin_asignar', 'agente_inactivo'];
+            var dropdownParamKeys = ['riesgo', 'equipo', 'seguimientos_ejecutados', 'estado_caso', 'barreras_activas', 'estado_reporte', 'origen_reporte', 'sin_asignar', 'agente_inactivo'];
             dropdownParamKeys.forEach(function(dk) {
                 var val = self.activeDropdowns[dk];
                 if (!val) {

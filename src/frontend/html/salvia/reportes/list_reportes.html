@@ -61,12 +61,21 @@
                         { value: 'cerrado_valido',   label: 'Cerrado — válido' },
                         { value: 'cerrado_invalido', label: 'Cerrado — inválido' },
                     ]},
+                    // REQ-1: Externo = formulario público sin sesión; el resto, rol de quien reportó.
+                    { key: 'origen_reporte', type: 'dropdown', label: 'Origen del reporte', options: [
+                        { value: 'externo', label: 'Externo' },
+                        { value: 'en',      label: 'Enlace territorial' },
+                        { value: 'et',      label: 'Entidad' },
+                        { value: 'op',      label: 'Agente integral' },
+                        { value: 'sv',      label: 'Supervisor' },
+                    ]},
                     { key: 'asignacion', type: 'autocomplete', label: 'Asignación' },
                     { key: 'busqueda', type: 'search', label: 'Buscar por nombres, apellidos, documento o teléfono' },
                 ],
                 reportesColumns: [
                     { key: 'victim_info',       label: 'Víctima / ID Reporte' },
                     { key: 'report_type',       label: 'Tipo' },
+                    { key: 'report_origin',     label: 'Origen del reporte' },
                     { key: 'contact_scheme',    label: 'Esquema 3x3' },
                     { key: 'report_status',     label: 'Estado' },
                     { key: 'assigned_agent',    label: 'Asignado a' },

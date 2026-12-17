@@ -401,6 +401,11 @@
                                     ${ caseObj.assignedAgentName || 'Sin asignar' }
                                 </td>
 
+                                <!-- report_origin — Origen del reporte (Gestión de reportes, REQ-1) -->
+                                <td v-else-if="col.key === 'report_origin'" class="cc-cell">
+                                    ${ caseObj.reportOrigin || 'Externo' }
+                                </td>
+
                                 <!-- columna desconocida -->
                                 <td v-else class="cc-cell">—</td>
 
