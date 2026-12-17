@@ -748,6 +748,13 @@ app.component('case-task-modal', {
             const n = this.barrerasCtxLista.length;
             return n === 1 ? 'Barrera activa del caso' : 'Barreras activas del caso (' + n + ')';
         },
+        // Comentario de «¿Cuál es su perspectiva profesional frente a la barrera?».
+        // Solo lo traen las alertas nacidas de una barrera nueva del seguimiento v4.
+        perspectivaProfesional() {
+            const fd = this.tarea && this.tarea.formData;
+            const text = fd && typeof fd.perspectivaProfesional === 'string' ? fd.perspectivaProfesional.trim() : '';
+            return text;
+        },
         entidadesFiltradas() {
             if (!this.entidadBusqueda) return this.entidades;
             var q = this.entidadBusqueda.toLowerCase();
@@ -3258,6 +3265,13 @@ app.component('case-task-modal', {
                 <div style="padding:12px 14px;background:#f5f3ff;border:1.5px solid #e9d5ff;border-radius:8px;color:#374151;font-size:13px;line-height:1.5;white-space:pre-wrap">
                     \${ tarea.description }
                 </div>
+            </div>
+
+            <div v-if="perspectivaProfesional" style="margin-bottom:16px">
+                <p class="ctm-section-title" style="color:#5106A7">
+                    <i class="fas fa-comment-dots"></i> Perspectiva profesional
+                </p>
+                <div style="padding:12px 14px;background:#f5f3ff;border:1.5px solid #e9d5ff;border-radius:8px;color:#374151;font-size:13px;line-height:1.5;white-space:pre-wrap">\${ perspectivaProfesional }</div>
             </div>
 
             <!-- Contexto de barreras: la que generó la alerta, o (mesa abierta a mano) las
