@@ -313,6 +313,7 @@
             <div class="cd-deriv-header" style="border-bottom-color:#93c5fd">
               🩷 Psicosocial
               <span class="cd-count" style="color:#1d4ed8">${ psychosocialSupports.length } registro${ psychosocialSupports.length !== 1 ? 's' : '' }</span>
+              <a class="btn-crear-remision-psico" :href="'/salvia/prototipo-psicosocial?caso=' + encodeURIComponent(caseICode)" target="_blank" rel="noopener">Formulario (prototipo)</a>
               <button v-if="puedeReasignar && userRole !== 'sv'" class="btn-crear-remision-psico" @click="abrirModalRemisionPsico">+ Crear remisión</button>
             </div>
             <div v-if="psychosocialSupports.length === 0" class="cd-deriv-empty">Sin registros</div>
