@@ -2879,6 +2879,9 @@ func (s *caseTaskService) CompleteWithFormData(ctx context.Context, id string, u
 		// vacío). Al completarla, el integrante 'te' que la gestionó la "reclama":
 		// se registra su icode en assigned_user_id para dejar constancia de quién la
 		// resolvió (se muestra luego como "Completado por").
+		// El modal del comité no reenvía la perspectiva. Sin esta copia, el
+		// reemplazo de form_data la borra y el detalle de la tarea la pierde.
+		formData = preservePerspectivaProfesional(task.FormData, formData)
 		comiteUpdates := map[string]interface{}{
 			"form_data":    formData,
 			"status":       models.CaseTaskStatusDone,
@@ -4141,6 +4144,43 @@ func (s *caseTaskService) activarEnlaceSinBarreraTarea(ctx context.Context, task
 		return fmt.Errorf("CompleteWithFormData: no se pudo crear la tarea del enlace: %w", err)
 	}
 	return nil
+}
+
+// preservePerspectivaProfesional deja en el form_data que guarda el comité el
+// comentario de «¿Cuál es su perspectiva profesional frente a la barrera?».
+// Ese texto se escribe al crear la alerta y el modal no lo vuelve a enviar.
+func preservePerspectivaProfesional(existing, incoming datatypes.JSON) datatypes.JSON {
+	text := perspectivaProfesionalDe(existing)
+	if text == "" {
+		return incoming
+	}
+	next := map[string]interface{}{}
+	if len(incoming) > 0 {
+		if err := json.Unmarshal(incoming, &next); err != nil || next == nil {
+			return incoming
+		}
+	}
+	if cur, _ := next["perspectivaProfesional"].(string); strings.TrimSpace(cur) != "" {
+		return incoming
+	}
+	next["perspectivaProfesional"] = text
+	raw, err := json.Marshal(next)
+	if err != nil {
+		return incoming
+	}
+	return datatypes.JSON(raw)
+}
+
+func perspectivaProfesionalDe(raw datatypes.JSON) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var prev map[string]interface{}
+	if err := json.Unmarshal(raw, &prev); err != nil {
+		return ""
+	}
+	text, _ := prev["perspectivaProfesional"].(string)
+	return strings.TrimSpace(text)
 }
 
 // mergeComiteDerivados guarda en case_task.form_data.derivados de la tarea

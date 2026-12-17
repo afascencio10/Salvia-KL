@@ -830,6 +830,8 @@ function valueInList(value, list) {
 const Q_FECHA_BARRERA = {
     'd066b40a-aeb3-44f7-887f-e48ef61ccf88': true,
     'f1e77e10-76bd-44ac-b461-9df37a53a284': true,
+    'a38734a8-b101-4103-80ec-dbe663dd658f': true,
+    'a6722569-8c14-496e-aa7c-b2f4d108868f': true,
 };
 const FECHA_BARRERA_FUTURA = 'La fecha no puede ser posterior a hoy';
 

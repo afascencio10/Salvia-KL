@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -41,11 +43,11 @@ type v4Loaded struct {
 }
 
 type v4BarrierQ struct {
-	sector, tiposSalud, otraSalud            string
-	tiposJusticia, otraJusticia              string
-	tiposProteccion, otraProteccion          string
-	talento, eco, terr, diferencial          string
-	fecha, funcionario, descripcion, gestion string
+	sector, tiposSalud, otraSalud                         string
+	tiposJusticia, otraJusticia                           string
+	tiposProteccion, otraProteccion                       string
+	talento, eco, terr, diferencial                       string
+	fecha, funcionario, descripcion, gestion, perspectiva string
 }
 
 func v4BarrierQuestions(prefix string) v4BarrierQ {
@@ -56,7 +58,7 @@ func v4BarrierQuestions(prefix string) v4BarrierQ {
 		tiposProteccion: k("tiposProteccion"), otraProteccion: k("otraTipoProteccion"),
 		talento: k("talento"), eco: k("eco"), terr: k("terr"), diferencial: k("diferencial"),
 		fecha: k("fecha"), funcionario: k("funcionario"),
-		descripcion: k("descripcion"), gestion: k("gestion"),
+		descripcion: k("descripcion"), gestion: k("gestion"), perspectiva: k("perspectiva"),
 	}
 }
 
@@ -790,12 +792,12 @@ func (s *formService) v4NewBarriers(ctx context.Context, fu *models.FollowUpV2, 
 			continue
 		}
 		count++
-		s.v4GestionBarreraNueva(ctx, fu, actorID, b.ID, branch, m[q.gestion])
+		s.v4GestionBarreraNueva(ctx, fu, actorID, b.ID, branch, m[q.gestion], m[q.perspectiva])
 	}
 	return count
 }
 
-func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.FollowUpV2, actorID, barrierID string, branch *int64, gestionCSV string) {
+func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.FollowUpV2, actorID, barrierID string, branch *int64, gestionCSV, perspectiva string) {
 	for _, g := range splitCSVValues(gestionCSV) {
 		switch g {
 		case "activacion":
@@ -821,7 +823,7 @@ func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.Foll
 				BarrierID: &id, EntityLetterID: letterID,
 			})
 		case "alerta":
-			s.v4AlertaComite(ctx, fu, barrierID)
+			s.v4AlertaComite(ctx, fu, barrierID, perspectiva)
 		case "gestion_llamada":
 			id := barrierID
 			s.v4Task(ctx, &models.CaseTask{
@@ -837,14 +839,23 @@ func (s *formService) v4GestionBarreraNueva(ctx context.Context, fu *models.Foll
 	}
 }
 
-func (s *formService) v4AlertaComite(ctx context.Context, fu *models.FollowUpV2, barrierID string) {
+func (s *formService) v4AlertaComite(ctx context.Context, fu *models.FollowUpV2, barrierID, perspectiva string) {
 	id := barrierID
-	s.v4Task(ctx, &models.CaseTask{
+	task := &models.CaseTask{
 		Category: "Barreras", Type: "comite_caso",
 		Description: "Alerta por barreras", AssignedUserID: "",
 		Status: models.CaseTaskStatusToDo, CaseID: fu.CaseID, FollowUpID: &fu.ID,
 		BarrierID: &id,
-	})
+	}
+	if text := strings.TrimSpace(perspectiva); text != "" {
+		raw, err := json.Marshal(map[string]string{"perspectivaProfesional": text})
+		if err != nil {
+			v4Warn("no se pudo guardar la perspectiva de la barrera %s: %v", barrierID, err)
+		} else {
+			task.FormData = datatypes.JSON(raw)
+		}
+	}
+	s.v4Task(ctx, task)
 }
 
 func (s *formService) v4OrderedActiveBarriers(ctx context.Context, fu *models.FollowUpV2) []models.BarrierV2 {
@@ -909,7 +920,7 @@ func (s *formService) v4ActiveBarriers(ctx context.Context, fu *models.FollowUpV
 		}
 		gestion := strings.TrimSpace(m[qGestion])
 		if gestion != "" {
-			s.v4GestionBarreraNueva(ctx, fu, actorID, barrierID, barriers[i].EntityBranchID, gestion)
+			s.v4GestionBarreraNueva(ctx, fu, actorID, barrierID, barriers[i].EntityBranchID, gestion, "")
 		}
 		if s.caseTimelineRepo != nil {
 			persiste := "No persiste"
