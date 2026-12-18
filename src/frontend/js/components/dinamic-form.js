@@ -839,6 +839,23 @@ function hoyBogota() {
     }).format(new Date());
 }
 
+// AJU-8: rango válido de las preguntas numéricas de edad (ej. integrantes del núcleo
+// familiar en la entrevista de caracterización). Aplica a toda pregunta 'number'
+// cuyo texto empieza por "Edad", en cualquier formulario dinámico.
+const EDAD_MIN = 0;
+const EDAD_MAX = 100;
+
+function edadError(question, value) {
+    if (!question || question.questionTypeId !== 'number') return '';
+    if (!/^\s*edad\b/i.test(question.description || '')) return '';
+    if (value === '' || value === null || value === undefined) return '';
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < EDAD_MIN || n > EDAD_MAX) {
+        return `La edad debe ser un número entero entre ${EDAD_MIN} y ${EDAD_MAX} años`;
+    }
+    return '';
+}
+
 function fechaBarreraError(questionId, value) {
     if (!Q_FECHA_BARRERA[questionId] || !value) return '';
     return value > hoyBogota() ? FECHA_BARRERA_FUTURA : '';
@@ -2407,7 +2424,7 @@ app.component('dinamic-form', {
             for (const item of this.currentSectionRender.formItems) {
                 if (item.type === 'question' && item.isVisible && item.question.questionTypeId !== 'info') {
                     const value = this.getLocalAnswer(item.question.id);
-                    const fecha = fechaBarreraError(item.question.id, value);
+                    const fecha = fechaBarreraError(item.question.id, value) || edadError(item.question, value);
                     if (item.question.required && value === '') {
                         errors[this.answerKey(item.question.id)] = 'Este campo es requerido';
                         valid = false;
@@ -2443,7 +2460,7 @@ app.component('dinamic-form', {
                         for (const qData of entryData.questions) {
                             if (qData.isVisible && qData.question.questionTypeId !== 'info') {
                                 const value = this.getLocalAnswer(qData.question.id, entryData.entry.id);
-                                const fecha = fechaBarreraError(qData.question.id, value);
+                                const fecha = fechaBarreraError(qData.question.id, value) || edadError(qData.question, value);
                                 if (qData.question.required && value === '') {
                                     errors[this.answerKey(qData.question.id, entryData.entry.id)] = 'Este campo es requerido';
                                     valid = false;
@@ -2465,7 +2482,7 @@ app.component('dinamic-form', {
                                 for (const qData of childEntry.questions) {
                                     if (qData.isVisible && qData.question.questionTypeId !== 'info') {
                                         const value = this.getLocalAnswer(qData.question.id, childEntry.entry.id);
-                                        const fecha = fechaBarreraError(qData.question.id, value);
+                                        const fecha = fechaBarreraError(qData.question.id, value) || edadError(qData.question, value);
                                         if (qData.question.required && value === '') {
                                             errors[this.answerKey(qData.question.id, childEntry.entry.id)] = 'Este campo es requerido';
                                             valid = false;

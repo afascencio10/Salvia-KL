@@ -34,6 +34,9 @@ var caracterizacionSinDatosCasoSQL string
 //go:embed caracterizacion_resultado_enlaces.sql
 var caracterizacionResultadoEnlacesSQL string
 
+//go:embed caracterizacion_sin_estado_caso.sql
+var caracterizacionSinEstadoCasoSQL string
+
 //go:embed seguimiento_v4_medidas.sql
 var seguimientoV4MedidasSQL string
 
@@ -300,6 +303,30 @@ func EnsureCaracterizacionResultadoEnlaces(db *gorm.DB) (bool, error) {
 	}
 	if activa == 0 {
 		return false, fmt.Errorf("los enlaces del resultado de la caracterización no quedaron creados")
+	}
+	return true, nil
+}
+
+// caracterizacionPreguntaEstadoCaso "Estado del caso: Caracterizado" de la sección
+// Resultado. Se quita: el estado lo da completar la entrevista (AJU-9).
+const caracterizacionPreguntaEstadoCaso = "c0000001-0000-4000-8000-000000000906"
+
+// EnsureCaracterizacionSinEstadoCaso quita (borrado lógico) la pregunta "Estado del
+// caso" de la entrevista de caracterización. Debe correr después de
+// EnsureCaracterizacionForm y EnsureCaracterizacionResultadoEnlaces. Si la pregunta
+// no está activa, no escribe nada. Devuelve true cuando la quitó.
+func EnsureCaracterizacionSinEstadoCaso(db *gorm.DB) (bool, error) {
+	var activa int64
+	if err := db.Raw(
+		`SELECT COUNT(*) FROM salvia.question WHERE id = ? AND deleted_at IS NULL`, caracterizacionPreguntaEstadoCaso,
+	).Scan(&activa).Error; err != nil {
+		return false, fmt.Errorf("verificando la pregunta de estado del caso de la caracterización: %w", err)
+	}
+	if activa == 0 {
+		return false, nil
+	}
+	if err := db.Exec(caracterizacionSinEstadoCasoSQL).Error; err != nil {
+		return false, fmt.Errorf("quitando la pregunta de estado del caso de la caracterización: %w", err)
 	}
 	return true, nil
 }

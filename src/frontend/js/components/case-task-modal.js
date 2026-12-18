@@ -828,7 +828,7 @@ app.component('case-task-modal', {
                 respuesta_entidad: 'fa-reply',
                 articulacion_territorial: 'fa-link',
                 gestion_mecanismo: 'fa-balance-scale',
-                decidir_via_riesgo_inminente: 'fa-fire',
+                decidir_via_riesgo_inminente: 'fa-exclamation-triangle', // AJU-7: sin llama
                 intentar_contacto_3x3: 'fa-phone',
                 entrevista_caracterizacion: 'fa-user-check',
                 revisar_caracterizacion: 'fa-clipboard-check',

@@ -26,6 +26,9 @@ type CaseDetailData struct {
 	AgentName           string `json:"agentName"`
 	TimelineEvents []models.CaseTimelineEvent `json:"timelineEvents"`
 	EmergencyMeasures      []models.EmergencyMeasure      `json:"emergencyMeasures"`
+	// EmergencyReferrals AJU-3: remisiones bajo las que se agrupan las medidas (ver
+	// case_detail_emergency_referrals.go).
+	EmergencyReferrals []EmergencyReferralView `json:"emergencyReferrals"`
 	PsychosocialSupports   []PsychosocialSupportView      `json:"psychosocialSupports"`
 	EconomicStabilizations []models.EconomicStabilization `json:"economicStabilizations"`
 	ComentariosEquipoTecnico []models.CaseTaskCommentItem  `json:"comentariosEquipoTecnico"`
@@ -388,6 +391,7 @@ func (r *caseDetailRepository) GetByICode(ctx context.Context, caseICode string)
 	var em []models.EmergencyMeasure
 	r.db.WithContext(ctx).Where("case_id = ?", vc.VictimCaseICode).Find(&em)
 	result.EmergencyMeasures = em
+	result.EmergencyReferrals = r.loadEmergencyReferrals(ctx, vc.VictimCaseICode, em)
 
 	var ps []models.PsychosocialSupport
 	r.db.WithContext(ctx).Where("case_id = ?", vc.VictimCaseICode).Find(&ps)

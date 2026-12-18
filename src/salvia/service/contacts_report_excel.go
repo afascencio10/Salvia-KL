@@ -110,11 +110,8 @@ func formatContactDateTime(t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	// SALVIA se usa solo en Colombia: formatear en hora Colombia (bogotaLoc definido
-	// en followups_report_excel.go, mismo paquete) para no imprimir en UTC.
-	if bogotaLoc != nil {
-		t = t.In(bogotaLoc)
-	}
+	// BUG-7: hora tal como viene de la BD, sin convertir (ver formatDateTimeBogota en
+	// followups_report_excel.go).
 	return t.Format("02/01/2006 15:04")
 }
 

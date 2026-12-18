@@ -372,13 +372,13 @@
                 var estado = item.estado;
                 var vista = this.vista;
                 if (vista === 'supervisor' && estado === 'Riesgo inminente: por decidir vía') {
-                    return { tipo: 'tareas', label: '🔥 Decidir vía de atención', clase: 'rme-action--decidir rme-action--pulse' };
+                    return { tipo: 'tareas', label: 'Decidir vía de atención', clase: 'rme-action--decidir rme-action--pulse' };
                 }
                 if (vista === 'supervision-convenio' && estado === 'Riesgo inminente: por escalar a Cruz Roja') {
-                    return { tipo: 'detalle', label: '🔥 Escalar a Cruz Roja', clase: 'rme-action--escalar' };
+                    return { tipo: 'detalle', label: 'Escalar a Cruz Roja', clase: 'rme-action--escalar' };
                 }
                 if (vista === 'cruz-roja' && estado === 'Riesgo inminente: por entregar medida') {
-                    return { tipo: 'detalle', label: '🔥 Entregar medida inmediata', clase: 'rme-action--entregar' };
+                    return { tipo: 'detalle', label: 'Entregar medida inmediata', clase: 'rme-action--entregar' };
                 }
                 if ((vista === 'supervisor' || vista === 'equipo-tecnico') && estado === 'Pendiente de Revisión') {
                     return { tipo: 'revisar', label: '⚖️ Revisar (Equipo Técnico)', clase: 'rme-action--revisar' };
@@ -399,7 +399,7 @@
                     return { tipo: 'detalle', label: '💰 Cargar cotizaciones', clase: 'rme-action--cotizar' };
                 }
                 if (vista === 'agente' && estado === 'Riesgo inminente: por confirmar seguridad') {
-                    return { tipo: 'detalle', label: '🔥 Confirmar seguridad', clase: 'rme-action--confirmar' };
+                    return { tipo: 'detalle', label: 'Confirmar seguridad', clase: 'rme-action--confirmar' };
                 }
                 return null;
             },

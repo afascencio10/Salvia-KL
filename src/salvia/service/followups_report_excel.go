@@ -20,12 +20,16 @@ var bogotaLoc, _ = time.LoadLocation("America/Bogota")
 // formatDateTimeBogota formatea un time.Time en hora Colombia (YYYY-MM-DD HH:MM:SS).
 // Centraliza el formato de fecha-hora del reporte para no depender de la zona del
 // proceso ni imprimir en UTC.
+//
+// BUG-7: se imprime la hora tal como viene de la BD, sin convertir. Las columnas
+// TIMESTAMP sin zona ya guardan la hora de Colombia (se escriben con time.Now() y
+// time.Local = America/Bogota), pero el driver las entrega marcadas como UTC; un
+// .In(bogotaLoc) les restaba otras 5 horas y corría registros al día anterior. Las
+// columnas timestamptz llegan ya en time.Local (Bogotá), así que tampoco necesitan
+// conversión. Mismo criterio que el listado y el detalle del caso.
 func formatDateTimeBogota(t time.Time) string {
 	if t.IsZero() {
 		return ""
-	}
-	if bogotaLoc != nil {
-		t = t.In(bogotaLoc)
 	}
 	return t.Format("2006-01-02 15:04:05")
 }

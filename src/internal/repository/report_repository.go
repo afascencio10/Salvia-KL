@@ -634,12 +634,13 @@ func (r *reportRepository) FindCasesInDateRange(ctx context.Context, start, end 
 		-- 'America/Bogota' antes de truncar a ::date, para evitar el corrimiento de
 		-- ±5h que hacía que el reporte incluyera el día anterior o excluyera la
 		-- madrugada del primer día del rango.
+		-- BUG-7: el día del rango viaja como texto 'YYYY-MM-DD' (reportRangeDay) y se
+		-- compara con el día guardado tal cual, sin conversiones de zona.
 		WHERE vc.victim_case_creation_date::date
-		      BETWEEN (?::timestamptz AT TIME ZONE 'America/Bogota')::date
-		          AND (?::timestamptz AT TIME ZONE 'America/Bogota')::date
+		      BETWEEN ?::date AND ?::date
 		ORDER BY vc.victim_case_creation_date ASC
 	`
-	err := r.db.WithContext(ctx).Raw(query, start, end).Scan(&cases).Error
+	err := r.db.WithContext(ctx).Raw(query, reportRangeDay(start), reportRangeDay(end)).Scan(&cases).Error
 	return cases, err
 }
 
@@ -719,6 +720,13 @@ func (r *reportRepository) FindTimelineEventsByCaseICodes(ctx context.Context, c
 	return events, err
 }
 
+// reportRangeDay día calendario del rango ("YYYY-MM-DD") tal como lo eligió el
+// usuario: el controller lo parsea en America/Bogota, así que basta con sus campos de
+// fecha. Se manda como texto para que Postgres no aplique ninguna zona horaria.
+func reportRangeDay(t time.Time) string {
+	return t.Format("2006-01-02")
+}
+
 func (r *reportRepository) FindContactsInDateRange(ctx context.Context, start, end time.Time) ([]ContactReportDTO, error) {
 	var contacts []ContactReportDTO
 	query := `
@@ -792,10 +800,9 @@ func (r *reportRepository) FindContactsInDateRange(ctx context.Context, start, e
 		-- FindCasesInDateRange): evita el corrimiento de zona horaria en los bordes
 		-- del rango.
 		WHERE vc.victim_contact_creation_date::date
-		      BETWEEN (?::timestamptz AT TIME ZONE 'America/Bogota')::date
-		          AND (?::timestamptz AT TIME ZONE 'America/Bogota')::date
+		      BETWEEN ?::date AND ?::date
 		ORDER BY vc.victim_contact_creation_date ASC
 	`
-	err := r.db.WithContext(ctx).Raw(query, start, end).Scan(&contacts).Error
+	err := r.db.WithContext(ctx).Raw(query, reportRangeDay(start), reportRangeDay(end)).Scan(&contacts).Error
 	return contacts, err
 }

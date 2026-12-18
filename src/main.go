@@ -207,6 +207,13 @@ func main() {
 		log.Printf("[INFO] caracterización: enlaces de Cruz Roja y declaración jurada separados en el resultado")
 	}
 
+	// AJU-9: el estado "caracterizado" lo da completar la entrevista, no una pregunta.
+	if aplicado, err := seed.EnsureCaracterizacionSinEstadoCaso(gormDB); err != nil {
+		log.Printf("[WARN] pregunta de estado del caso de la caracterización: %v", err)
+	} else if aplicado {
+		log.Printf("[INFO] caracterización: quitada la pregunta «Estado del caso» del resultado")
+	}
+
 	if aplicado, err := seed.EnsureSeguimientoRiesgoInminente(gormDB); err != nil {
 		log.Printf("[WARN] pregunta de riesgo inminente del seguimiento: %v", err)
 	} else if aplicado {
