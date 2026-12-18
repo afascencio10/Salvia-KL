@@ -2,7 +2,9 @@ package controller
 
 import (
 	"fmt"
+	"log"
 	"net/http"
+	"os"
 	"strings"
 
 	"bitsflow/internal/models"
@@ -55,6 +57,7 @@ type sedesDirectorioResult struct {
 	Aplicado             bool                    `json:"aplicado"`
 	Registros            int                     `json:"registros"`
 	SedesCreadas         int                     `json:"sedesCreadas"`
+	SedesReutilizadas    int                     `json:"sedesReutilizadas"`
 	SedesYaExistian      int                     `json:"sedesYaExistian"`
 	ContactosGuardados   int                     `json:"contactosGuardados"`
 	SedesOtraSinRegistro int                     `json:"sedesOtraSinRegistro"`
@@ -165,6 +168,46 @@ func migraSedesDirectorio(db *gorm.DB, aplicar bool, res *sedesDirectorioResult)
 	tieneContacto := make(map[int64]bool, len(conContacto))
 	for _, id := range conContacto {
 		tieneContacto[id] = true
+	}
+
+	// Sedes que ya existen por entidad y municipio: si un registro del directorio es una de
+	// ellas (mismo nombre) se le suma el contacto en vez de crear una sede repetida.
+	var existentes []struct {
+		ID       int64  `gorm:"column:id"`
+		EntityID int64  `gorm:"column:entity_id"`
+		Town     string `gorm:"column:town"`
+		Name     string `gorm:"column:name"`
+	}
+	if err := db.Raw(`SELECT entity_branch_id AS id, entity_id, LEFT(COALESCE(entity_branch_town_code, ''), 5) AS town,
+		entity_branch_name AS name FROM salvia.entity_branch`).Scan(&existentes).Error; err != nil {
+		return fmt.Errorf("listando sedes: %w", err)
+	}
+	type sedeConocida struct {
+		id   int64
+		name string
+	}
+	porEntidadMunicipio := map[string][]sedeConocida{}
+	for _, e := range existentes {
+		k := fmt.Sprintf("%d|%s", e.EntityID, e.Town)
+		porEntidadMunicipio[k] = append(porEntidadMunicipio[k], sedeConocida{e.ID, e.Name})
+	}
+	// sedeUnica devuelve la sede libre con ese nombre solo si hay una; con varias no se sabe cuál es.
+	sedeUnica := func(entityID int64, town, nombre string) int64 {
+		if len(town) < 5 {
+			return 0
+		}
+		var id int64
+		n := 0
+		for _, s := range porEntidadMunicipio[fmt.Sprintf("%d|%s", entityID, town[:5])] {
+			if !tieneContacto[s.id] && models.MismaSede(nombre, s.name) {
+				id = s.id
+				n++
+			}
+		}
+		if n != 1 {
+			return 0
+		}
+		return id
 	}
 
 	// Una sede de alcaldía por municipio: a ella va el contacto de los registros AL.
@@ -302,6 +345,14 @@ func migraSedesDirectorio(db *gorm.DB, aplicar bool, res *sedesDirectorioResult)
 			continue
 		}
 
+		if id := sedeUnica(entityID, town, f.Nombre); id != 0 {
+			res.SedesReutilizadas++
+			if err := yaExiste(id); err != nil {
+				return fmt.Errorf("%s: %w", f.Nombre, err)
+			}
+			continue
+		}
+
 		nombre := recortaTexto(f.Nombre, maxTextoSede)
 		direccion := recortaTexto(f.Direccion, maxTextoSede)
 		if len([]rune(strings.TrimSpace(f.Nombre))) > maxTextoSede || len([]rune(strings.TrimSpace(f.Direccion))) > maxTextoSede {
@@ -362,6 +413,52 @@ func migraSedesDirectorio(db *gorm.DB, aplicar bool, res *sedesDirectorioResult)
 			o.ID, models.DirectoryTypeOtra, sector).Error; err != nil {
 			return fmt.Errorf("sede Otra %d: %w", o.ID, err)
 		}
+	}
+	return nil
+}
+
+// lockSedesDirectorio evita que dos instancias que arrancan a la vez apliquen la migración.
+const lockSedesDirectorio = 7482012
+
+// AplicarSedesDirectorioAlArrancar crea la tabla de contactos y, solo con
+// SALVIA_MIGRAR_SEDES_DIRECTORIO=1, migra además las sedes del Directorio. Sin la variable no
+// vuelve a crear lo que se borró de entity_branch mientras salvia.directories siga con filas.
+// Es idempotente; la simulación y el detalle siguen en el endpoint.
+func AplicarSedesDirectorioAlArrancar(db *gorm.DB) error {
+	// La misma tabla de migrations/20261211_entity_branch_contacto.sql: EnsureMigraciones se
+	// detiene en la primera migración que falla, y sin esta tabla el Directorio no carga.
+	if err := db.Exec(`
+		CREATE TABLE IF NOT EXISTS salvia.entity_branch_contact (
+			entity_branch_id integer PRIMARY KEY REFERENCES salvia.entity_branch (entity_branch_id) ON DELETE CASCADE,
+			phone text, email text, opening_hours text,
+			type varchar(2), sector varchar(2),
+			active boolean NOT NULL DEFAULT true
+		)`).Error; err != nil {
+		return fmt.Errorf("creando salvia.entity_branch_contact: %w", err)
+	}
+	if os.Getenv("SALVIA_MIGRAR_SEDES_DIRECTORIO") != "1" {
+		return nil
+	}
+	res := sedesDirectorioResult{PorTipo: map[string]*resumenTipo{}, OmitidasPorMotivo: map[string]int{}}
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var libre bool
+		if err := tx.Raw(`SELECT pg_try_advisory_xact_lock(?)`, lockSedesDirectorio).Scan(&libre).Error; err != nil {
+			return err
+		}
+		if !libre {
+			return nil // otra instancia la está aplicando
+		}
+		return migraSedesDirectorio(tx, true, &res)
+	})
+	if err != nil {
+		return err
+	}
+	if res.SedesCreadas+res.ContactosGuardados+res.SedesOtraSinRegistro > 0 {
+		log.Printf("[INFO] sedes del Directorio: %d creada(s), %d reutilizada(s), %d contacto(s) guardado(s)",
+			res.SedesCreadas, res.SedesReutilizadas, res.ContactosGuardados)
+	}
+	if len(res.OmitidasPorMotivo) > 0 {
+		log.Printf("[INFO] sedes del Directorio omitidas: %v", res.OmitidasPorMotivo)
 	}
 	return nil
 }

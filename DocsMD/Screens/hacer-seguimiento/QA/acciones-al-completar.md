@@ -234,10 +234,10 @@ Gestión de una barrera **nueva**, en esta sección y en Identificación:
 | Gestión | Qué crea además de `barrier_v2` |
 |---|---|
 | `activacion` Activación de ruta interinstitucional (Generar oficio) | `entity_letter` `por_proyectar` ligado a la barrera y `case_task` Barreras · `proyectar_oficio` · «Activación de ruta interinstitucional (Generar oficio)» |
-| `alerta` Alerta por barreras | `case_task` Barreras · `comite_caso` · «Alerta por barreras», sin agente |
+| `alerta` Alerta por barreras | `case_task` Barreras · `comite_caso` · «Alerta por barreras», sin agente. Si escribió la perspectiva profesional, queda en `form_data.perspectivaProfesional` y el modal de la tarea la muestra |
 | `gestion_llamada` Gestión administrativa - Llamada | `case_task` Barreras · `gestion_llamada` · «Gestión administrativa - Llamada», asignada al agente que completa el seguimiento. No crea oficio |
 
-Sector, tipos, otra barrera, estructurales, fecha, funcionario y descripción se guardan en la barrera. «¿A qué institución acudió?» ya no se pregunta: la sede queda en `entity_branch_id`. El departamento, el municipio y la vereda salen de la entidad, no de la tarjeta. Perspectiva profesional y «Descripción de la gestión realizada» solo quedan en `answer`.
+Sector, tipos, otra barrera, estructurales, fecha, funcionario y descripción se guardan en la barrera. «¿A qué institución acudió?» ya no se pregunta: la sede queda en `entity_branch_id`. El departamento, el municipio y la vereda salen de la entidad, no de la tarjeta. La perspectiva profesional sigue en `answer` y, si la gestión incluye alerta, también en `form_data.perspectivaProfesional` de la tarea de comité. «Descripción de la gestión realizada» solo queda en `answer`.
 
 ### Identificación de entidades
 

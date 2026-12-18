@@ -4,7 +4,9 @@ import (
 	"bitsflow/internal/repository"
 	salvia_config "bitsflow/salvia/config"
 	"bitsflow/salvia/service"
+	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -127,11 +129,14 @@ func (c *DirectoryController) BulkUpload(ctx *gin.Context) {
 	}
 	defer file.Close()
 
-	result, err := c.svc.UpsertFromCSV(ctx.Request.Context(), file)
+	// La carga dura más que la paciencia del navegador: que termine aunque se corte la petición.
+	result, err := c.svc.UpsertFromCSV(context.WithoutCancel(ctx.Request.Context()), file)
 	if err != nil {
 		writeDirectoryError(ctx, err)
 		return
 	}
+	log.Printf("[INFO] carga masiva del Directorio: %d filas, %d creadas, %d actualizadas, %d con error",
+		result.Total, result.Created, result.Updated, result.Failed)
 	ctx.JSON(http.StatusOK, result)
 }
 

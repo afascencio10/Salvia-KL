@@ -1,5 +1,9 @@
 # Changelog — hacer seguimiento — diciembre 2026
 
+## 2026-12-17 — Perspectiva profesional en la tarea de alerta
+
+Al completar Identificación de entidades o Seguimiento a entidades con «Alerta por barreras» en una barrera nueva, la tarea de comité guarda el comentario de «¿Cuál es su perspectiva profesional frente a la barrera?» en `form_data.perspectivaProfesional`. La descripción sigue siendo «Alerta por barreras». El modal de la tarea y el detalle de la tarea completada muestran ese texto, solo lectura. Las alertas de una barrera que la entidad ya traía no piden el comentario y la tarea queda igual. Las tareas de alerta ya creadas no muestran el campo.
+
 ## 2026-12-04 — Entidades y barreras del seguimiento V.4
 
 En Seguimiento a entidades y en Identificación de entidades, «Acciones institucionales pendientes» gana «Ninguna», exclusiva. El seguimiento de las barreras que la entidad ya trae se dibuja después de la actualización de la ruta y el encabezado muestra el nombre de la barrera.
