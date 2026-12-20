@@ -2248,13 +2248,17 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 		return nil
 	}
 
-	// ── Rama APROBAR (camino feliz): avanza a aprobadas y crea gestionar_territorio. ──
-	destino := models.EmergencyReferralStatusAprobadas
-	role := models.CaseTaskRoleEnlaceTerritorial
+	// ── Rama APROBAR (camino feliz): pasa directo a seguimiento y crea el marcado de
+	// otorgadas de Cruz Roja. Ya no existe el paso "Gestionar territorio" del Enlace
+	// Territorial: el rol ot (Operador territorio medidas) solo comenta en la
+	// trazabilidad de cada medida. completeGestionarTerritorio se conserva para las
+	// tareas viejas que aún existan. ──
+	destino := models.EmergencyReferralStatusEnSeguimiento
+	role := models.CaseTaskRoleCruzRoja
 	next := &models.CaseTask{
 		Category:                   models.CaseTaskCategoryMedidas,
-		Type:                       models.CaseTaskTypeGestionarTerritorio,
-		Description:                models.CaseTaskDescGestionarTerritorio,
+		Type:                       models.CaseTaskTypeMarcarOtorgadas,
+		Description:                models.CaseTaskDescMarcarOtorgadas,
 		AssignedRole:               &role,
 		Status:                     models.CaseTaskStatusToDo,
 		CaseID:                     task.CaseID,
@@ -2295,7 +2299,7 @@ func (s *caseTaskService) completeAprobarCotizaciones(ctx context.Context, task 
 	}); err != nil {
 		return err
 	}
-	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAprobarCotizaciones", models.TimelineEventContactoVictima, models.TimelineTypeContactoVictima, "Se aprobaron las cotizaciones de todas las medidas. La remisión pasa a gestión de territorio.")
+	s.registrarTimelineMedidas(ctx, task, userID, now, "registrarTimelineAprobarCotizaciones", models.TimelineEventContactoVictima, models.TimelineTypeContactoVictima, "Se aprobaron las cotizaciones de todas las medidas. La remisión pasa a seguimiento y se creó el marcado de medidas otorgadas (Cruz Roja).")
 	return nil
 }
 

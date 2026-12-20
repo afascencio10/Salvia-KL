@@ -109,6 +109,7 @@ func main() {
 		{"sc", "Supervisión del Convenio", "Revisa trazabilidad, aprueba cotizaciones y escala a Cruz Roja"},
 		{"cr", "Cruz Roja", "Cotiza, entrega la medida inmediata y ve las aprobadas pendientes de otorgamiento"},
 		{"am", "Agente de Medidas", "Gestiona las remisiones asignadas a su perfil"},
+		{"ot", "Operador territorio medidas", "Consulta las remisiones de medidas y deja comentarios en la trazabilidad de cada medida"},
 	} {
 		gormDB.Exec(`INSERT INTO security.role (role_i_code, role_code, role_name, role_description, role_creation_date, role_update_date)
 			SELECT gen_random_uuid()::text, ?, ?, ?, NOW(), NOW()

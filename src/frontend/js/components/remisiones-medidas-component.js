@@ -369,6 +369,8 @@
                 });
             },
             accionDe: function(item) {
+                // ot (Operador territorio medidas): solo consulta; sin acciones de bandeja.
+                if (this.userRole === 'ot') return null;
                 var estado = item.estado;
                 var vista = this.vista;
                 if (vista === 'supervisor' && estado === 'Riesgo inminente: por decidir vía') {

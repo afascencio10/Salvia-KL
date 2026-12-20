@@ -308,6 +308,14 @@
                 <span class="cd-badge-deriv cd-bd-proceso">${ g.estado }</span>
               </div>
 
+              <!-- AJU-2: remisión descartada por el agente tras la devolución — estado final -->
+              <div v-if="g.descartada" style="margin-top:8px;background:#f3f4f6;border:1px solid #9ca3af;border-radius:8px;padding:8px 10px;font-size:.78rem;color:#374151">
+                ⛔ <strong>Remisión descartada: no aplica.</strong> No se otorgaron las medidas.
+                <div v-if="g.motivoDevolucion" style="margin-top:4px"><strong>Motivo del Equipo Técnico:</strong> ${ g.motivoDevolucion }</div>
+                <div v-else style="margin-top:4px;color:#6b7280">Sin texto del Equipo Técnico registrado.</div>
+                <div v-if="g.ref && g.ref.reviewDate" style="margin-top:2px;color:#6b7280">Revisión: ${ mostrarFecha(g.ref.reviewDate) }</div>
+              </div>
+
               <div v-if="g.devuelta" style="margin-top:8px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:.78rem;color:#92400e">
                 ↩ <strong>Remisión devuelta.</strong>
                 <span v-if="g.motivoDevolucion"> Motivo: ${ g.motivoDevolucion }</span>
@@ -2404,7 +2412,10 @@ var home = Vue.createApp({
         g.fecha = ref ? (ref.referredAt || ref.createdAt) : first.createdAt;
         g.urgente = (ref && ref.urgency === 'riesgo_inminente') || g.measures.some(function(m) { return m.riesgoInminente; });
         g.estado = ref && ref.statusLabel ? ref.statusLabel : self.labelDerivacionEstado(first.status);
-        g.devuelta = !!ref && (/^devuelta/.test(ref.status || '') || /^devuelto/.test(ref.reviewResult || ''));
+        // AJU-2: descartada = estado final (no aplica); ya no se muestra como "devuelta".
+        g.descartada = !!ref && ref.status === 'descartada';
+        g.devuelta = !g.descartada && !!ref && (/^devuelta/.test(ref.status || '') || /^devuelto/.test(ref.reviewResult || ''));
+        if (g.descartada) g.estado = 'Descartada · No aplica';
         g.motivoDevolucion = ref ? (ref.rejectionReason || ref.reviewConcept || '') : '';
         g.eventos = ref && ref.events ? ref.events : [];
         // AJU-4: resumen de entregas — promedio de avance y medidas ya entregadas.
@@ -2422,7 +2433,7 @@ var home = Vue.createApp({
     // AJU-4: mismos roles que pueden abrir /salvia/remision-medida/:id
     // (get_remision_medida_detalle en salvia/config/Menu.go).
     puedeVerRemisionMedida() {
-      return ['sm', 'em', 'te', 'sc', 'cr', 'sv', 'am', 'ro', 'en'].indexOf(this.userRole) !== -1;
+      return ['sm', 'em', 'te', 'sc', 'cr', 'sv', 'am', 'ro', 'ot'].indexOf(this.userRole) !== -1;
     },
     toggleEmergencyHistory(key) {
       var next = Object.assign({}, this.emergencyHistoryOpen);

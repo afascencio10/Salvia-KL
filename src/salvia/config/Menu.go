@@ -350,18 +350,19 @@ var PermissionsByRole map[string]map[string]bool = map[string]map[string]bool{
 	// te hace lo mismo que em (vista equipo-tecnico) y conserva el comité.
 	// sv entra a esa misma pantalla (vista supervisor), puede revisar y reasignar.
 	// am ve lo asignado. ro ve lo que él envió, en la misma pantalla.
-	"get_remisiones_medidas":     {"sm": true, "em": true, "te": true, "sc": true, "cr": true, "sv": true},
+	// ot (Operador territorio medidas) ve la bandeja completa en modo consulta.
+	"get_remisiones_medidas":     {"sm": true, "em": true, "te": true, "sc": true, "cr": true, "sv": true, "ot": true},
 	"get_mis_remisiones_medidas": {"am": true, "ro": true},
-	// en entra al detalle solo de las remisiones con tarea gestionar_territorio
-	// de su departamento (vista "enlace" del repositorio).
-	"get_remision_medida_detalle": {"sm": true, "em": true, "te": true, "sc": true, "cr": true, "sv": true, "am": true, "ro": true, "en": true},
+	// en (Enlace Territorial) ya no entra: se quitó su paso "Gestionar territorio".
+	// ot ve todo el detalle y solo comenta (comentar_medida_emergencia).
+	"get_remision_medida_detalle": {"sm": true, "em": true, "te": true, "sc": true, "cr": true, "sv": true, "am": true, "ro": true, "ot": true},
 	"reassign_remisiones_medidas": {"sm": true, "sv": true},
 	"review_remisiones_medidas":   {"sm": true, "em": true, "te": true, "sv": true},
 	// Pestaña "Medidas de emergencia" del detalle de la remisión. Ver la pestaña
 	// usa get_remision_medida_detalle; estas tres son las acciones.
-	"edit_avance_medida_emergencia": {"am": true, "cr": true, "en": true, "sv": true},
+	"edit_avance_medida_emergencia": {"am": true, "cr": true, "sv": true},
 	"otorgar_medida_emergencia":     {"cr": true, "sv": true},
-	"comentar_medida_emergencia":    {"am": true, "cr": true, "en": true},
+	"comentar_medida_emergencia":    {"am": true, "cr": true, "ot": true},
 	// Cotizar cada medida y enviar las cotizaciones a aprobación (pestaña Medidas de emergencia).
 	"cotizar_medida_emergencia": {"cr": true, "sv": true},
 

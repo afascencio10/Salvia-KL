@@ -30,6 +30,10 @@ func VistaRemisionesMedidas(role string) (vista string, puedeReasignar bool, ok 
 		return VistaMedidasAgente, false, true
 	case "ro":
 		return VistaMedidasRemitente, false, true
+	case "ot":
+		// Operador territorio medidas: ve todas las remisiones (bandeja de supervisor)
+		// pero no reasigna; en el detalle solo comenta en la trazabilidad de las medidas.
+		return VistaMedidasSupervisor, false, true
 	case "en":
 		return VistaMedidasEnlace, false, true
 	default:
