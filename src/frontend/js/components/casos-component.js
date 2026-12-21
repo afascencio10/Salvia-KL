@@ -654,7 +654,7 @@
                 params.set('chip_filter', 'casos_nuevos');
             }
 
-            var dropdownParamKeys = ['riesgo', 'equipo', 'seguimientos_ejecutados', 'estado_caso', 'barreras_activas', 'estado_reporte', 'origen_reporte', 'sin_asignar', 'agente_inactivo'];
+            var dropdownParamKeys = ['riesgo', 'equipo', 'seguimientos_ejecutados', 'estado_caso', 'barreras_activas', 'estado_reporte', 'origen_reporte', 'sin_asignar', 'agente_inactivo', 'cantidad_alertas'];
             dropdownParamKeys.forEach(function(dk) {
                 var val = self.activeDropdowns[dk];
                 if (!val) {
@@ -666,7 +666,7 @@
                 params.set('filter_' + dk, val);
             });
 
-            var dateParamKeys = ['fecha_registro', 'fecha_ultimo_seguimiento'];
+            var dateParamKeys = ['fecha_registro', 'fecha_ultimo_seguimiento', 'fecha_alerta'];
             dateParamKeys.forEach(function(dk) {
                 var range = self.activeDates[dk];
                 if (!range) {

@@ -117,6 +117,14 @@
                     ]},
                     { key: 'fecha_registro', type: 'date', label: 'Fecha de registro' },
                     { key: 'fecha_ultimo_seguimiento', type: 'date', label: 'Fecha último seguimiento' },
+                    { key: 'fecha_alerta', type: 'date', label: 'Fecha última alerta inminente' },
+                    { key: 'cantidad_alertas', type: 'dropdown', label: 'Alertas inminentes', options: [
+                        { value: '0', label: 'Sin alertas' },
+                        { value: '1', label: '1' },
+                        { value: '2', label: '2' },
+                        { value: '3', label: '3' },
+                        { value: '4_mas', label: '4 o más' },
+                    ]},
                 ],
                 casosColumns: [
                     { key: 'victim_info',          label: 'Víctima'               },
@@ -130,6 +138,8 @@
                     { key: 'last_executed_follow_up', label: 'Último seguimiento ejecutado' },
                     { key: 'completed_follow_ups', label: 'Seguimientos ejecutados' },
                     { key: 'contact_attempts_3x3', label: 'Intentos de contacto (3x3)' },
+                    { key: 'last_urgent_alert',    label: 'Última alerta inminente' },
+                    { key: 'urgent_alerts_count',  label: 'Alertas inminentes'    },
                 ],
             };
         },

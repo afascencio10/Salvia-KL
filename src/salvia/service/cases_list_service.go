@@ -25,6 +25,9 @@ type CasesListInput struct {
 	FilterFechaRegistroHasta          string // filter_fecha_registro_hasta (E-17)
 	FilterFechaUltimoSeguimientoDesde string // filter_fecha_ultimo_seguimiento_desde (E-17)
 	FilterFechaUltimoSeguimientoHasta string // filter_fecha_ultimo_seguimiento_hasta (E-17)
+	FilterFechaAlertaDesde            string // filter_fecha_alerta_desde: día de la alerta inminente más reciente
+	FilterFechaAlertaHasta            string // filter_fecha_alerta_hasta
+	FilterCantidadAlertas             string // filter_cantidad_alertas: 0, 1, 2, 3 o 4_mas
 	AssignedDepartmentID              string // Scope servidor rol en; vacío = sin acotar
 	Search                            string
 	Sort                              string
@@ -93,6 +96,9 @@ func (s *casesListService) List(ctx context.Context, input CasesListInput) (Case
 		FilterFechaRegistroHasta:          input.FilterFechaRegistroHasta,
 		FilterFechaUltimoSeguimientoDesde: input.FilterFechaUltimoSeguimientoDesde,
 		FilterFechaUltimoSeguimientoHasta: input.FilterFechaUltimoSeguimientoHasta,
+		FilterFechaAlertaDesde:            input.FilterFechaAlertaDesde,
+		FilterFechaAlertaHasta:            input.FilterFechaAlertaHasta,
+		FilterCantidadAlertas:             strings.TrimSpace(input.FilterCantidadAlertas),
 		AssignedDepartmentID:              strings.TrimSpace(input.AssignedDepartmentID),
 		Search:                            strings.TrimSpace(input.Search),
 		Sort:                              sort,

@@ -257,6 +257,58 @@
             </div>
           </div>
 
+          <!-- ─── SECCIÓN: ALERTAS INMINENTES (salvia.urgent_alert, la más reciente primero) ─── -->
+          <div class="ci-section">
+            <div :class="['ci-section-header', infoSeccion.alertas ? 'open' : '']" @click="infoSeccion.alertas = !infoSeccion.alertas">
+              <div class="ci-section-icon" style="background:#B42318"><i class="fa fa-exclamation-triangle"></i></div>
+              <span class="ci-section-label">Alertas inminentes <span style="color:#B42318">· ${ alertasInminentes.length }</span></span>
+              <i class="fa fa-chevron-down ci-section-chevron"></i>
+            </div>
+            <div v-if="infoSeccion.alertas" class="ci-section-body">
+              <p v-if="alertasCargando" style="font-size:.82rem;color:#6b7280;margin:0">Cargando alertas…</p>
+              <p v-else-if="alertasError" style="font-size:.82rem;color:#b91c1c;margin:0">${ alertasError }</p>
+              <p v-else-if="!alertasInminentes.length" style="font-size:.82rem;color:#6b7280;margin:0">Este caso no ha tenido alertas inminentes.</p>
+              <div v-else style="display:flex;flex-direction:column;gap:8px">
+                <button v-for="a in alertasInminentes" :key="a.id" type="button" @click="alertaAbierta = a"
+                        style="display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 14px;cursor:pointer;font:inherit">
+                  <span>
+                    <span style="display:block;font-size:.85rem;font-weight:600;color:#991b1b"><i class="fa fa-calendar-day" style="margin-right:6px"></i>${ formatFechaHora(a.createdAt) }</span>
+                    <span style="display:block;font-size:.75rem;color:#6b7280;margin-top:2px">${ a.code } · Registrada por ${ a.createdByName || '—' }</span>
+                  </span>
+                  <span style="font-size:.78rem;font-weight:600;color:#5106A7;white-space:nowrap">Ver formulario →</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Modal: formulario completo de una alerta inminente (solo lectura) -->
+          <div v-if="alertaAbierta" @click.self="alertaAbierta = null" role="dialog" aria-modal="true"
+               style="position:fixed;inset:0;background:rgba(17,24,39,.6);z-index:2050;display:flex;align-items:center;justify-content:center;padding:16px">
+            <div style="background:#fff;width:640px;max-width:100%;max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 18px 44px rgba(0,0,0,.32)">
+              <div style="background:#5106A7;color:#fff;padding:18px 20px 18px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px">
+                <div>
+                  <b style="display:block;font-size:17px">Alerta inminente ${ alertaAbierta.code }</b>
+                  <span style="display:block;font-size:12.5px;color:#E2D4F8;margin-top:3px">${ formatFechaHora(alertaAbierta.createdAt) } · Registrada por ${ alertaAbierta.createdByName || '—' }</span>
+                </div>
+                <button type="button" @click="alertaAbierta = null" aria-label="Cerrar"
+                        style="width:32px;height:32px;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px;cursor:pointer;padding:0;margin:0;min-height:unset">×</button>
+              </div>
+              <div style="overflow-y:auto;padding:18px 24px">
+                <div v-for="r in (alertaAbierta.respuestas || [])" :key="r.clave" style="padding:10px 0;border-bottom:1px solid #f1f2f4">
+                  <div style="font-size:.75rem;font-weight:600;color:#6b7280;margin-bottom:4px">${ r.pregunta }</div>
+                  <ul v-if="Array.isArray(r.respuesta) && r.respuesta.length" style="margin:0;padding-left:18px;font-size:.85rem;color:#111827">
+                    <li v-for="(x, i) in r.respuesta" :key="i">${ x }</li>
+                  </ul>
+                  <div v-else-if="!Array.isArray(r.respuesta) && r.respuesta" style="font-size:.85rem;color:#111827;white-space:pre-wrap;word-break:break-word">${ r.respuesta }</div>
+                  <div v-else style="font-size:.82rem;color:#9ca3af;font-style:italic">Sin respuesta</div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;padding:12px 24px;border-top:1px solid #e5e7eb;background:#f9fafb">
+                <button type="button" class="btn btn-outline-secondary" @click="alertaAbierta = null">Cerrar</button>
+              </div>
+            </div>
+          </div>
+
           <!-- ─── SECCIÓN 3: INFO COMPLETA DEL CASO (componente inline, collapsible) ─── -->
           <div class="ci-section">
             <div :class="['ci-section-header', infoSeccion.completa ? 'open' : '']" @click="infoSeccion.completa = !infoSeccion.completa">
@@ -1487,7 +1539,12 @@ var home = Vue.createApp({
       segExpandido: null,
       barrExpandido: null,
       mostrarInfoCaso: false,
-      infoSeccion: { resumen: true, planAtencion: true, hechos: false, completa: false },
+      infoSeccion: { resumen: true, planAtencion: true, hechos: false, alertas: false, completa: false },
+      // Alertas inminentes del caso (GET /api/v1/imminent-alerts/case/:caseId)
+      alertasInminentes: [],
+      alertasCargando: false,
+      alertasError: '',
+      alertaAbierta: null,
       modalEditarSeg: false,
       editarSegActual: null,
       editarSeg: { fecha: '', hora: '' },
@@ -1525,6 +1582,10 @@ var home = Vue.createApp({
     window.addEventListener('hashchange', this.aplicarTabDeUrl);
     this.cargarDatos();
     this.cargarTodosAgentes();
+    this.cargarAlertasInminentes();
+    // Una alerta registrada desde el botón flotante aparece sin recargar la página.
+    this._onAlertaCreada = this.cargarAlertasInminentes.bind(this);
+    window.addEventListener('alerta-inminente:creada', this._onAlertaCreada);
     // Seguimientos al día sin recargar la página (p. ej. la marca "En proceso" cuando
     // otro agente abre el formulario): al volver a la pestaña del navegador y cada
     // 60 s mientras la pestaña Seguimientos está visible.
@@ -1535,6 +1596,7 @@ var home = Vue.createApp({
 
   unmounted() {
     window.removeEventListener('hashchange', this.aplicarTabDeUrl);
+    window.removeEventListener('alerta-inminente:creada', this._onAlertaCreada);
     document.removeEventListener('visibilitychange', this._onVisibleSeg);
     clearInterval(this._segTimer);
   },
@@ -2224,6 +2286,22 @@ var home = Vue.createApp({
         return d.toISOString().substring(0, 10);
       }
       return this.formatFecha(f);
+    },
+    // cargarAlertasInminentes trae las alertas del caso (la más reciente primero).
+    async cargarAlertasInminentes() {
+      this.alertasCargando = true;
+      this.alertasError = '';
+      try {
+        var r = await fetch('/api/v1/imminent-alerts/case/' + encodeURIComponent(CASE_ICODE), { credentials: 'same-origin' });
+        if (r.status === 401 || r.status === 403) { this.alertasInminentes = []; return; }
+        if (!r.ok) throw new Error();
+        var d = await r.json();
+        this.alertasInminentes = Array.isArray(d.alertas) ? d.alertas : [];
+      } catch (e) {
+        this.alertasError = 'No se pudieron cargar las alertas inminentes.';
+      } finally {
+        this.alertasCargando = false;
+      }
     },
     // fechaDMY pasa "YYYY-MM-DD" a "DD/MM/YYYY", el mismo formato de la lista de casos.
     // Solo para mostrar: las comparaciones de fechas siguen usando YYYY-MM-DD.

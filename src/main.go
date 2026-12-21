@@ -160,6 +160,7 @@ func main() {
 		&models.MapeoActor{},
 		&models.DataLoad{},
 		&models.ImminentAlert{},
+		&models.UrgentAlert{},
 	} {
 		if err := gormDB.AutoMigrate(m); err != nil {
 			log.Printf("[WARN] AutoMigrate %T: %v", m, err)

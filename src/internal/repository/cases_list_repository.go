@@ -60,6 +60,9 @@ type CasesListFilters struct {
 	FilterFechaRegistroHasta          string // filter_fecha_registro_hasta (E-17)
 	FilterFechaUltimoSeguimientoDesde string // filter_fecha_ultimo_seguimiento_desde (E-17)
 	FilterFechaUltimoSeguimientoHasta string // filter_fecha_ultimo_seguimiento_hasta (E-17)
+	FilterFechaAlertaDesde            string // filter_fecha_alerta_desde: día de la alerta inminente más reciente
+	FilterFechaAlertaHasta            string // filter_fecha_alerta_hasta
+	FilterCantidadAlertas             string // filter_cantidad_alertas: 0, 1, 2, 3 o 4_mas
 	AssignedDepartmentID              string // Scope servidor rol en (city.department_id); vacío = sin acotar
 	Search                            string
 	Sort                              string
@@ -156,6 +159,8 @@ type caseListRow struct {
 	CompletedFollowUpsCount    int           `gorm:"column:completed_follow_ups_count"`
 	LastExecutedFollowUpDateCO string        `gorm:"column:last_executed_follow_up_date_co"`
 	CurrentContactAttempts     sql.NullInt64 `gorm:"column:current_contact_attempts"`
+	LastUrgentAlertDateCO      string        `gorm:"column:last_urgent_alert_date_co"`
+	UrgentAlertsCount          int           `gorm:"column:urgent_alerts_count"`
 }
 
 // contactAttemptsPtr distingue NULL (sin seguimiento abierto) de 0 intentos.
@@ -243,8 +248,30 @@ const casesListSelectCols = `
     ) AS next_follow_up_date_co,
     (` + completedFollowUpsCountSubquery + `) AS completed_follow_ups_count,
     (` + lastExecutedFollowUpDateCOSubquery + `) AS last_executed_follow_up_date_co,
-    (` + currentContactAttemptsSubquery + `) AS current_contact_attempts
+    (` + currentContactAttemptsSubquery + `) AS current_contact_attempts,
+    (` + lastUrgentAlertDateCOSubquery + `) AS last_urgent_alert_date_co,
+    (` + urgentAlertsCountSubquery + `) AS urgent_alerts_count
 `
+
+// lastUrgentAlertDateCOSubquery día en Colombia (YYYY-MM-DD) de la alerta inminente más
+// reciente del caso (salvia.urgent_alert). La columna y el filtro usan la misma expresión.
+const lastUrgentAlertDateCOSubquery = `(
+    SELECT TO_CHAR(ua.created_at AT TIME ZONE '` + casesListTimezone + `', 'YYYY-MM-DD')
+    FROM salvia.urgent_alert ua
+    WHERE ua.case_id = vc.victim_case_i_code
+    ORDER BY ua.created_at DESC
+    LIMIT 1
+)`
+
+// lastUrgentAlertDateExpr el mismo día como fecha, para el rango del filtro.
+const lastUrgentAlertDateExpr = `(` + lastUrgentAlertDateCOSubquery + `)::date`
+
+// urgentAlertsCountSubquery cantidad de alertas inminentes registradas en el caso.
+const urgentAlertsCountSubquery = `(
+    SELECT COUNT(*)::int
+    FROM salvia.urgent_alert ua
+    WHERE ua.case_id = vc.victim_case_i_code
+)`
 
 // completedFollowUpsCountSubquery conteo de follow_up_v2 REALIZADO por caso (E-01, E-12).
 const completedFollowUpsCountSubquery = `(
@@ -358,6 +385,8 @@ func (r *casesListRepository) List(ctx context.Context, filters CasesListFilters
 			CompletedFollowUpsCount:    row.CompletedFollowUpsCount,
 			LastExecutedFollowUpDateCO: row.LastExecutedFollowUpDateCO,
 			CurrentContactAttempts:     contactAttemptsPtr(row.CurrentContactAttempts),
+			LastUrgentAlertDateCO:      row.LastUrgentAlertDateCO,
+			UrgentAlertsCount:          row.UrgentAlertsCount,
 			OpenBarriers:               barriers,
 		}
 	}
@@ -465,6 +494,17 @@ func buildCasesListWhere(filters CasesListFilters) (string, []interface{}) {
 	// Un valor que no sea YYYY-MM-DD válido se ignora. Sin extremos, no hay cláusula.
 	clauses, args = appendCalendarRange(clauses, args, registrationDateExpr, filters.FilterFechaRegistroDesde, filters.FilterFechaRegistroHasta)
 	clauses, args = appendCalendarRange(clauses, args, lastExecutedFollowUpDateExpr, filters.FilterFechaUltimoSeguimientoDesde, filters.FilterFechaUltimoSeguimientoHasta)
+
+	// Alertas inminentes: rango del día de la alerta más reciente y cantidad de alertas.
+	clauses, args = appendCalendarRange(clauses, args, lastUrgentAlertDateExpr, filters.FilterFechaAlertaDesde, filters.FilterFechaAlertaHasta)
+	switch strings.TrimSpace(filters.FilterCantidadAlertas) {
+	case "0", "1", "2", "3":
+		n, _ := strconv.Atoi(strings.TrimSpace(filters.FilterCantidadAlertas))
+		clauses = append(clauses, urgentAlertsCountSubquery+" = ?")
+		args = append(args, n)
+	case "4_mas":
+		clauses = append(clauses, urgentAlertsCountSubquery+" >= 4")
+	}
 
 	// Casos sin agente y casos de un agente de seguimiento inactivo.
 	// Si los dos filtros están activos, se unen con OR.

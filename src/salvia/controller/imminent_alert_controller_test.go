@@ -9,8 +9,10 @@ const testCaseUUID = "01a1eb12-2826-773b-89ef-6c9b2c971b18"
 
 func validAlert() imminentAlertInput {
 	return imminentAlertInput{
-		CaseID: testCaseUUID, Destination: "medidas", Medidas: []string{"alojamiento"},
-		Scenario: "Riesgo para la vida", Criteria: map[string][]string{"generales": {"Privación de libertad"}},
+		CaseID: testCaseUUID, Scenario: "Riesgo para la vida",
+		SupervisorID: "sv-1", SupervisorName: "Ana Supervisora",
+		ActivatorID: "op-1", ActivatorName: "Luis Agente", ActivatorRole: "Agente integral",
+		Criteria: map[string][]string{"generales": {"Privación de libertad"}},
 	}
 }
 
@@ -23,10 +25,9 @@ func TestImminentAlertValidate(t *testing.T) {
 		{"valida", func(*imminentAlertInput) {}, ""},
 		{"sin caso", func(in *imminentAlertInput) { in.CaseID = "" }, "seleccione el caso"},
 		{"caso que no es uuid", func(in *imminentAlertInput) { in.CaseID = "abc" }, "seleccione el caso"},
-		{"destino inválido", func(in *imminentAlertInput) { in.Destination = "otro" }, "destino"},
 		{"sin escenario", func(in *imminentAlertInput) { in.Scenario = "  " }, "escenario"},
-		{"medidas sin medida", func(in *imminentAlertInput) { in.Medidas = nil }, "al menos una medida"},
-		{"medida inválida", func(in *imminentAlertInput) { in.Medidas = []string{"cohete"} }, "medida inválida"},
+		{"sin supervisor", func(in *imminentAlertInput) { in.SupervisorID = "" }, "supervisor"},
+		{"sin agente activador", func(in *imminentAlertInput) { in.ActivatorName = " " }, "agente activador"},
 		{"sin criterios", func(in *imminentAlertInput) { in.Criteria = nil }, "criterio"},
 	}
 	for _, c := range cases {
@@ -39,25 +40,21 @@ func TestImminentAlertValidate(t *testing.T) {
 	}
 }
 
-func TestImminentAlertPsicosocialIgnoraMedidas(t *testing.T) {
-	in := validAlert()
-	in.Destination = "psicosocial"
-	in.Medidas = []string{"cohete"} // no aplica a Psicosocial: no debe invalidar la alerta
-	if msg := in.validate(); msg != "" {
-		t.Fatalf("validate() = %q", msg)
-	}
-	if in.Medidas != nil {
-		t.Errorf("Medidas debía quedar vacío para Psicosocial, quedó %v", in.Medidas)
-	}
-}
-
-func TestImminentAlertDetalle(t *testing.T) {
+func TestImminentAlertRespuestas(t *testing.T) {
 	in := validAlert()
 	in.Observation = "Está sola"
-	d := in.detalle()
-	for _, want := range []string{"Riesgo para la vida", "Privación de libertad", "Está sola"} {
-		if !strings.Contains(d, want) {
-			t.Errorf("detalle() no incluye %q: %s", want, d)
-		}
+	rs := in.respuestas()
+	porClave := map[string]interface{}{}
+	for _, r := range rs {
+		porClave[r.Clave] = r.Respuesta
+	}
+	if porClave["situacion"] != "Riesgo para la vida" || porClave["observacion"] != "Está sola" {
+		t.Errorf("respuestas() no guarda situación u observación: %+v", rs)
+	}
+	if porClave["agenteActivador"] != "Luis Agente · Agente integral" {
+		t.Errorf("agente activador = %v", porClave["agenteActivador"])
+	}
+	if l, ok := porClave["criterios_generales"].([]string); !ok || len(l) != 1 {
+		t.Errorf("criterios generales = %v", porClave["criterios_generales"])
 	}
 }

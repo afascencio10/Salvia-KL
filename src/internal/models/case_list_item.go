@@ -37,6 +37,11 @@ type CaseListItem struct {
 	LastExecutedFollowUpDateCO string `json:"lastExecutedFollowUpDateCO"`
 	// CurrentContactAttempts es el attempts del seguimiento en curso
 	// (PENDIENTE o REPROGRAMADO más antiguo). nil si no hay seguimiento abierto.
-	CurrentContactAttempts *int              `json:"currentContactAttempts"`
-	OpenBarriers           []OpenBarrierItem `json:"openBarriers"`
+	CurrentContactAttempts *int `json:"currentContactAttempts"`
+	// LastUrgentAlertDateCO día en Colombia (YYYY-MM-DD) de la alerta inminente más
+	// reciente del caso (salvia.urgent_alert). Vacío si nunca tuvo alertas.
+	LastUrgentAlertDateCO string `json:"lastUrgentAlertDateCO"`
+	// UrgentAlertsCount cantidad de alertas inminentes registradas en el caso.
+	UrgentAlertsCount int               `json:"urgentAlertsCount"`
+	OpenBarriers      []OpenBarrierItem `json:"openBarriers"`
 }

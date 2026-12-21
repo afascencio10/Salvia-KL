@@ -367,6 +367,19 @@
                                     <span v-else class="cc-follow-up-none">—</span>
                                 </td>
 
+                                <!-- last_urgent_alert: día de la alerta inminente más reciente -->
+                                <td v-else-if="col.key === 'last_urgent_alert'" class="cc-cell-follow-up">
+                                    <span v-if="caseObj.lastUrgentAlertDateCO" class="cc-follow-up-date">
+                                        ${ formatFechaCO(caseObj.lastUrgentAlertDateCO) }
+                                    </span>
+                                    <span v-else class="cc-follow-up-none">—</span>
+                                </td>
+
+                                <!-- urgent_alerts_count: cantidad de alertas inminentes del caso -->
+                                <td v-else-if="col.key === 'urgent_alerts_count'" class="cc-cell">
+                                    ${ caseObj.urgentAlertsCount || 0 }
+                                </td>
+
                                 <!-- case_status -->
                                 <td v-else-if="col.key === 'case_status'" class="cc-cell">
                                     <span :class="caseStatusBadgeClass(caseObj.status)">${ caseStatusLabel(caseObj.status) }</span>
