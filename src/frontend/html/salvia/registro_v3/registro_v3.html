@@ -592,7 +592,10 @@
 
       <hr>
       <div v-if="errorFinalizar" class="alert alert-danger">${errorFinalizar}</div>
-      <button class="btn btn-success" @click="finalizarRegistro">Finalizar registro y enrutar a Seguimiento</button>
+      <button class="btn btn-success" :disabled="finalizando" @click="finalizarRegistro">
+        <span v-if="finalizando" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+        ${ finalizando ? 'Finalizando…' : 'Finalizar registro y enrutar a Seguimiento' }
+      </button>
     </div>
         </div><!-- /rv3-section-body -->
       </div><!-- /rv3-main-panel -->
