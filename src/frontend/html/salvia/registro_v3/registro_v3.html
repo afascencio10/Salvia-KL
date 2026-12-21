@@ -70,14 +70,22 @@
           <td>
             <span class="badge" :class="r.registroCompleto ? 'bg-success' : 'bg-secondary'">${r.registroCompleto ? 'Completo' : 'Incompleto'}</span>
           </td>
-          <td><button class="btn btn-sm btn-outline-primary" @click="abrirCaso(r.icode)">Abrir</button></td>
+          <td>
+            <button class="btn btn-sm btn-outline-primary" :disabled="!!abriendoCaso" @click="abrirCaso(r.icode)">
+              <span v-if="abriendoCaso === r.icode" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+              ${ abriendoCaso === r.icode ? 'Abriendo…' : 'Abrir' }
+            </button>
+          </td>
         </tr>
       </tbody>
     </table>
     <div v-else-if="buscando">Buscando...</div>
 
     <hr>
-    <button class="btn btn-primary" :disabled="creandoRegistro" @click="crearNuevoRegistro">${ creandoRegistro ? 'Creando…' : '+ Nuevo registro' }</button>
+    <button class="btn btn-primary" :disabled="creandoRegistro" @click="crearNuevoRegistro">
+      <span v-if="creandoRegistro" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+      ${ creandoRegistro ? 'Creando…' : '+ Nuevo registro' }
+    </button>
   </div>
 
   <!-- ───────────────────────── Formulario ────────────────────────── -->
@@ -153,7 +161,8 @@
 
         <textarea v-else-if="campo.tipo==='textarea'" class="form-control" rows="3" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)"></textarea>
 
-        <input v-else-if="campo.tipo==='date'" type="date" class="form-control" :max="hoyISO()" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)">
+        <input v-else-if="campo.tipo==='date'" type="date" class="form-control" :class="{'is-invalid': campoFechaFuturaInvalida(campo)}" :max="hoyISO()" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)">
+        <div v-if="campo.tipo==='date' && campoFechaFuturaInvalida(campo)" class="invalid-feedback d-block">La fecha no puede ser posterior a hoy.</div>
 
         <input v-else-if="campo.tipo==='time'" type="time" step="60" class="form-control" :value="getVal(campo.id)" @input="setVal(campo.id,$event.target.value)">
 
@@ -375,7 +384,7 @@
 
           <div class="small text-muted mt-2" v-if="nuevaEntidad.EntityBranchID && entidadFaltantes().length">Falta: ${entidadFaltantes().join('; ')}</div>
           <div v-if="errorEntidad" class="text-danger small mt-2">${errorEntidad}</div>
-          <button class="btn btn-secondary mt-2" @click="agregarEntidad" :disabled="!nuevaEntidad.EntityBranchID || entidadFaltantes().length>0">+ Siguiente entidad</button>
+          <button class="btn btn-secondary mt-2" @click="agregarEntidad" :disabled="!nuevaEntidad.EntityBranchID || entidadFaltantes().length>0">+ Agregar esta entidad</button>
         </div>
       </div>
 
@@ -489,7 +498,7 @@
 
         <div class="small text-muted mt-2" v-if="nuevaEntidad.EntityBranchID && entidadFaltantes().length">Falta: ${entidadFaltantes().join('; ')}</div>
         <div v-if="errorEntidad" class="text-danger small mt-2">${errorEntidad}</div>
-        <button class="btn btn-secondary mt-2" @click="agregarEntidad" :disabled="!nuevaEntidad.EntityBranchID || entidadFaltantes().length>0">+ Siguiente entidad</button>
+        <button class="btn btn-secondary mt-2" @click="agregarEntidad" :disabled="!nuevaEntidad.EntityBranchID || entidadFaltantes().length>0">+ Agregar esta entidad</button>
       </div>
 
       <!-- e) -->
@@ -583,7 +592,10 @@
 
       <hr>
       <div v-if="errorFinalizar" class="alert alert-danger">${errorFinalizar}</div>
-      <button class="btn btn-success" @click="finalizarRegistro">Finalizar registro y enrutar a Seguimiento</button>
+      <button class="btn btn-success" :disabled="finalizando" @click="finalizarRegistro">
+        <span v-if="finalizando" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+        ${ finalizando ? 'Finalizando…' : 'Finalizar registro y enrutar a Seguimiento' }
+      </button>
     </div>
         </div><!-- /rv3-section-body -->
       </div><!-- /rv3-main-panel -->

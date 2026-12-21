@@ -61,6 +61,8 @@ var RegistroV3App = Vue.createApp({
       creandoRegistro: false,
       // Borrador ya creado que no se pudo abrir: el siguiente clic lo reabre en vez de crear otro.
       borradorSinAbrir: null,
+      // icode del Caso que se está abriendo desde el Cabezote (RV3-B01), o null si ninguno.
+      abriendoCaso: null,
 
       icode: null,
       resumenCaso: null,
@@ -343,7 +345,11 @@ var RegistroV3App = Vue.createApp({
       var self = this;
       if (this.creandoRegistro) return;
       this.errorBusqueda = '';
-      if (this.borradorSinAbrir) { this.abrirCaso(this.borradorSinAbrir); return; }
+      if (this.borradorSinAbrir) {
+        this.creandoRegistro = true;
+        this.abrirCaso(this.borradorSinAbrir).finally(function () { self.creandoRegistro = false; });
+        return;
+      }
       this.creandoRegistro = true;
       fetch('/api/v1/victim-cases-v3/draft', {
         method: 'POST',
@@ -356,7 +362,10 @@ var RegistroV3App = Vue.createApp({
       })
         .then(function (r) { return self.leerRespuesta(r); })
         .then(function (res) {
-          if (res.ok && res.data.icode) { self.borradorSinAbrir = res.data.icode; self.abrirCaso(res.data.icode); return; }
+          // RV3-B02: se encadena abrirCaso() para que "Creando…" no desaparezca hasta que el
+          // Formulario esté listo (antes el botón se reactivaba al terminar solo el POST /draft,
+          // dejando sin feedback los varios segundos que tarda el GET del Caso recién creado).
+          if (res.ok && res.data.icode) { self.borradorSinAbrir = res.data.icode; return self.abrirCaso(res.data.icode); }
           // REG-11: antes, si el borrador no se creaba, no pasaba nada y la persona no sabía por qué.
           self.errorBusqueda = 'No se pudo crear el registro. Intenta de nuevo; si el problema continúa, avisa a soporte.';
         })
@@ -377,8 +386,10 @@ var RegistroV3App = Vue.createApp({
 
     abrirCaso: function (icode) {
       var self = this;
+      if (this.abriendoCaso) return; // RV3-B01: evita doble clic mientras ya se está abriendo un Caso
       this.errorBusqueda = '';
-      fetch('/api/v1/victim-cases-v3/' + icode)
+      this.abriendoCaso = icode;
+      return fetch('/api/v1/victim-cases-v3/' + icode)
         .then(function (r) { return self.leerRespuesta(r); })
         .then(function (res) {
           // REG-11: si el Caso no carga, la pantalla avisa en vez de quedarse en el Cabezote sin decir nada.
@@ -429,7 +440,8 @@ var RegistroV3App = Vue.createApp({
         })
         .catch(function () {
           self.errorBusqueda = 'No se pudo abrir el registro: no hay conexión con el servidor. Intenta de nuevo.';
-        });
+        })
+        .finally(function () { self.abriendoCaso = null; });
     },
 
     cargarEnumCatalog: function () {
@@ -781,6 +793,16 @@ var RegistroV3App = Vue.createApp({
       var self = this;
       return this.camposVisibles(moduloId).filter(function (c) { return self.campoSoloLetrasInvalido(c); });
     },
+    // RV3-B03: el atributo "max" del input[type=date] solo bloquea el selector nativo -- un valor
+    // futuro tecleado a mano (o puesto por un cliente distinto del navegador) igual llega al modelo
+    // y se guardaba sin aviso. Esta validación cierra esa puerta también al guardar la sección.
+    campoFechaFuturaInvalida: function (campo) {
+      return campo.tipo === 'date' && !!this.answers[campo.id] && this.answers[campo.id] > this.hoyISO();
+    },
+    camposFechaFuturaInvalidosModulo: function (moduloId) {
+      var self = this;
+      return this.camposVisibles(moduloId).filter(function (c) { return self.campoFechaFuturaInvalida(c); });
+    },
     // ── Guardar sección ──────────────────────────────────────────────────
     // enviarSeccion -- el POST real, sin ninguna validación. Lo usan tanto
     // guardarModulo (que valida antes de llamarlo) como guardarYSalir (D11,
@@ -862,6 +884,12 @@ var RegistroV3App = Vue.createApp({
       var invalidos = this.camposSoloLetrasInvalidosModulo(moduloId);
       if (invalidos.length) {
         this.mensajeGuardado = 'Estos campos no pueden ser solo números: ' + invalidos.map(function (c) { return c.label; }).join('; ');
+        this.mensajeGuardadoEsError = true;
+        return Promise.resolve(false);
+      }
+      var fechasFuturas = this.camposFechaFuturaInvalidosModulo(moduloId);
+      if (fechasFuturas.length) {
+        this.mensajeGuardado = 'Estas fechas no pueden ser posteriores a hoy: ' + fechasFuturas.map(function (c) { return c.label; }).join('; ');
         this.mensajeGuardadoEsError = true;
         return Promise.resolve(false);
       }

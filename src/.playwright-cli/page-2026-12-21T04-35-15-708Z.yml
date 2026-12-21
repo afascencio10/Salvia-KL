@@ -1,0 +1,25 @@
+- generic [active] [ref=e1]:
+  - navigation
+  - generic [ref=e8]:
+    - img "Logo" [ref=e9]
+    - heading "Ingresar a mi Salvia" [level=2] [ref=e10]
+    - generic [ref=e11]:
+      - generic [ref=e12]: 
+      - generic [ref=e13]: Nombre de usuario
+      - textbox "Nombre de usuario" [ref=e15]:
+        - /placeholder: Escriba un nombre de usuario
+    - generic [ref=e16]:
+      - generic [ref=e17]: 
+      - generic [ref=e18]: Contraseña
+      - textbox "Contraseña" [ref=e20]:
+        - /placeholder: Escriba una contraseña
+    - generic [ref=e21]:
+      - img "CAPTCHA" [ref=e23]
+      - generic [ref=e25]:
+        - generic [ref=e26]: Verificación
+        - textbox "Verificación" [ref=e28]:
+          - /placeholder: Escribe los caracteres que ves en la imagen
+    - button "ingreso" [ref=e29] [cursor=pointer]
+    - link "!Olvidé mi contraseña!" [ref=e32] [cursor=pointer]:
+      - /url: "#"
+  - text:  

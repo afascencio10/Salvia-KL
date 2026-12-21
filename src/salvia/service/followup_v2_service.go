@@ -36,13 +36,16 @@ var ErrFollowUpNotYetDue = errors.New("followup: la fecha programada aún no ha 
 
 // ── Matriz de riesgo (HU-027) ─────────────────────────────────────────────────
 // Días desde HOY para cada nivel (offset absoluto desde la creación del caso,
-// no acumulado entre seguimientos). Actualizada agosto 2026 según nuevo
-// cronograma acordado con el equipo psicosocial.
+// no acumulado entre seguimientos). Actualizada 2026-12-21 según la tabla de
+// tiempos de atención acordada con negocio (equipo Seguimiento a Riesgo para
+// Extremo/Alto, Seguimiento General para Moderado/Bajo): exactamente los
+// seguimientos listados en esa tabla, sin repetir el último para alargar la
+// duración total (esa columna es solo informativa).
 var riskMatrix = map[int][]int{
-	4: {1, 3, 8, 15, 30, 60, 60}, // Extremo  — 7 seguimientos (24h, 72h, 8d, 15d, 30d, 2m, 2m)
-	3: {2, 5, 15, 30, 60, 60},    // Alto     — 6 seguimientos (48h, 5d, 15d, 1m, 2m, 2m)
-	2: {3, 15, 30, 60, 60},       // Moderado — 5 seguimientos (72h, 15d, 1m, 2m, 2m)
-	1: {5, 20, 60, 60},           // Bajo     — 4 seguimientos (5d, 20d, 2m, 2m)
+	4: {1, 5, 15, 30, 60}, // Extremo  — 5 seguimientos (24h, 5d, 15d, 30d, 2m)
+	3: {2, 8, 15, 30, 60}, // Alto     — 5 seguimientos (48h, 8d, 15d, 1m, 2m)
+	2: {5, 15, 30, 60},    // Moderado — 4 seguimientos (5d, 15d, 1m, 2m)
+	1: {5, 30, 60},        // Bajo     — 3 seguimientos (5d, 1m, 2m)
 }
 
 // maxFollowUps retorna la cantidad máxima de seguimientos para un nivel de riesgo.

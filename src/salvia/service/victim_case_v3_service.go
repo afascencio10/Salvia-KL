@@ -100,6 +100,21 @@ type victimCaseV3Service struct {
 	// victim_case_v3_draft.go). nil = comportamiento anterior (escribe directo
 	// en entity_case/barrier_v2).
 	draft *victimCaseV3Draft
+
+	// followUpV2Svc -- RV3-B04: Registro V3 nunca llamaba a GenerateOrRecalculate
+	// al finalizar (a diferencia del flujo viejo, victim_case_form_service.go),
+	// así que el Caso quedaba Terminado sin calendario de seguimientos. nil =
+	// comportamiento anterior (no genera nada, para no romper tests que no la
+	// inyectan).
+	followUpV2Svc FollowUpV2Service
+
+	// victimCaseLightRepo -- RV3-B09: el team/agente del Caso (victim_case,
+	// no el del follow_up_v2) tampoco se actualizaba -- GenerateOrRecalculate
+	// solo escribe el calendario; victim_case_form_service.go hace el UPDATE
+	// aparte con el team/agente del primer seguimiento generado. Sin esto,
+	// todo Caso cerrado por V3 quedaba con el team/agente por defecto sin
+	// importar el riesgo real del Tamizaje.
+	victimCaseLightRepo repository.VictimCaseLightRepository
 }
 
 // NewVictimCaseV3Service -- las opciones (WithVictimCaseV3Draft) son variádicas
@@ -121,6 +136,42 @@ func NewVictimCaseV3Service(
 		opt(s)
 	}
 	return s
+}
+
+// WithVictimCaseV3FollowUp (RV3-B04) activa la generación automática del
+// calendario de seguimientos al Finalizar un Caso -- reutiliza el mismo
+// followUpV2Service que ya usa el flujo viejo (victim_case_form_service.go) y
+// que lee/escribe Seguimiento, en vez de inventar una segunda lógica.
+func WithVictimCaseV3FollowUp(svc FollowUpV2Service) VictimCaseV3Option {
+	return func(s *victimCaseV3Service) {
+		s.followUpV2Svc = svc
+	}
+}
+
+// WithVictimCaseV3TeamAgent (RV3-B09) activa la actualización de
+// team/agente del propio Caso tras generar el calendario -- mismo repo que
+// ya usa el flujo viejo (victim_case_form_service.go) para esto.
+func WithVictimCaseV3TeamAgent(repo repository.VictimCaseLightRepository) VictimCaseV3Option {
+	return func(s *victimCaseV3Service) {
+		s.victimCaseLightRepo = repo
+	}
+}
+
+// riskLevelV3ToInt traduce el TzResultado descriptivo de V3 ("bajo" |
+// "moderado" | "alto" | "extremo") al 1-4 que espera GenerateCalendarInput
+// (inverso de riskLevelToString, followup_v2_service.go). "" (Tamizaje nunca
+// calculó un nivel) cae en 1 -- el valor por defecto de maxFollowUps.
+func riskLevelV3ToInt(level string) int {
+	switch level {
+	case "extremo":
+		return 4
+	case "alto":
+		return 3
+	case "moderado":
+		return 2
+	default:
+		return 1
+	}
 }
 
 // perfilObligatoriasV3 -- D1/D9: "Registro completo" se evalúa solo contra
@@ -527,6 +578,36 @@ func (s *victimCaseV3Service) Finalize(ctx context.Context, icode string) (*Fina
 	if err := s.repo.UpdateStatusIfCurrent(ctx, icode, "in", "te"); err != nil {
 		return nil, err
 	}
+
+	// RV3-B04: el calendario de seguimientos no existía hasta este fix -- la
+	// pestaña "Seguimientos" quedaba vacía para todo Caso Terminado por V3. No
+	// bloquea Finalize si falla (igual criterio que victim_case_form_service.go):
+	// el Caso ya quedó Terminado, y un calendario faltante se puede regenerar
+	// después vía el propio endpoint de Seguimiento.
+	if s.followUpV2Svc != nil {
+		_, riskLevelCode, _, errTz := s.repo.GetTamizajeResult(ctx, icode)
+		if errTz != nil {
+			log.Printf("[WARN] [victimCaseV3] Finalize: no se pudo leer Tamizaje para calendario de caso %s: %v", icode, errTz)
+		}
+		riskLevel := riskLevelV3ToInt(riskLevelFromCodeV3(riskLevelCode))
+		followUps, calErr := s.followUpV2Svc.GenerateOrRecalculate(ctx, icode, GenerateCalendarInput{RiskLevel: riskLevel})
+		if calErr != nil {
+			log.Printf("[WARN] [victimCaseV3] Finalize: error generando calendario de seguimientos para caso %s: %v", icode, calErr)
+		} else if len(followUps) > 0 && s.victimCaseLightRepo != nil {
+			// RV3-B09: sin esto el Caso (victim_case) quedaba con el
+			// team/agente por defecto -- el calendario ya quedaba bien
+			// enrutado por riesgo (follow_up_v2), pero no el Caso mismo.
+			team := followUps[0].Team
+			agentID := ""
+			if followUps[0].AgentID != nil {
+				agentID = *followUps[0].AgentID
+			}
+			if err := s.victimCaseLightRepo.UpdateTeamAndAgent(ctx, icode, team, agentID); err != nil {
+				log.Printf("[WARN] [victimCaseV3] Finalize: no se pudo actualizar team/agent en caso %s: %v", icode, err)
+			}
+		}
+	}
+
 	return result, nil
 }
 

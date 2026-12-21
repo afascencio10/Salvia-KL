@@ -477,6 +477,10 @@ func main() {
 	// WP-4 (REG-38*): WithVictimCaseV3Draft activa el borrador JSON de entidades y
 	// barreras; al pasar el Caso de Borrador a Iniciado se materializan con las
 	// mismas tareas, oficios y remisiones que crea Seguimiento v4.
+	//
+	// RV3-B04: WithVictimCaseV3FollowUp reusa la MISMA instancia de followUpV2Svc
+	// que ya usa el flujo viejo (ver más abajo) -- Finalize ahora sí genera el
+	// calendario de seguimientos, antes la pestaña "Seguimientos" quedaba vacía.
 	victimCaseV3Svc := service.NewVictimCaseV3Service(victimCaseV3Repo, entityCaseRepo, entityCaseObligationRepo, barrierV2Repo,
 		service.WithVictimCaseV3Draft(service.V3DraftDeps{
 			DB:                           gormDB,
@@ -488,7 +492,11 @@ func main() {
 			DiscapacidadRemisionRepo:     discapacidadRemisionRepo,
 			EmergencyMeasureReferralRepo: referralRepo,
 			AgentLightRepo:               agentLightRepo,
-		}))
+		}),
+		service.WithVictimCaseV3FollowUp(followUpV2Svc),
+		// RV3-B09: WithVictimCaseV3TeamAgent -- sin esto el Caso quedaba con
+		// team/agente por defecto aunque el calendario ya se enrutara bien por riesgo.
+		service.WithVictimCaseV3TeamAgent(victimCaseLightRepo))
 
 	// Gestión de reportes (FigJam l25jrzyf)
 	victimContactsListSvc := service.NewVictimContactsListService(victimContactsListRepo)

@@ -1,0 +1,5 @@
+[     355ms] [VERBOSE] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o @ http://127.0.0.1:9090/seguridad/login:0
+[     355ms] [VERBOSE] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o @ http://127.0.0.1:9090/seguridad/login:0
+[     355ms] [VERBOSE] [DOM] Password field is not contained in a form: (More info: https://goo.gl/9p2vKq) %o @ http://127.0.0.1:9090/seguridad/login:0
+[   13349ms] [LOG] 37 B of 37 B loaded! @ http://127.0.0.1:9090/static/js/login.js:72
+[   13350ms] [LOG] {"login":"/salvia/casos","role":"op"} @ http://127.0.0.1:9090/static/js/login.js:39
