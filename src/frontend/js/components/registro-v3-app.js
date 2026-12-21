@@ -793,6 +793,16 @@ var RegistroV3App = Vue.createApp({
       var self = this;
       return this.camposVisibles(moduloId).filter(function (c) { return self.campoSoloLetrasInvalido(c); });
     },
+    // RV3-B03: el atributo "max" del input[type=date] solo bloquea el selector nativo -- un valor
+    // futuro tecleado a mano (o puesto por un cliente distinto del navegador) igual llega al modelo
+    // y se guardaba sin aviso. Esta validación cierra esa puerta también al guardar la sección.
+    campoFechaFuturaInvalida: function (campo) {
+      return campo.tipo === 'date' && !!this.answers[campo.id] && this.answers[campo.id] > this.hoyISO();
+    },
+    camposFechaFuturaInvalidosModulo: function (moduloId) {
+      var self = this;
+      return this.camposVisibles(moduloId).filter(function (c) { return self.campoFechaFuturaInvalida(c); });
+    },
     // ── Guardar sección ──────────────────────────────────────────────────
     // enviarSeccion -- el POST real, sin ninguna validación. Lo usan tanto
     // guardarModulo (que valida antes de llamarlo) como guardarYSalir (D11,
@@ -874,6 +884,12 @@ var RegistroV3App = Vue.createApp({
       var invalidos = this.camposSoloLetrasInvalidosModulo(moduloId);
       if (invalidos.length) {
         this.mensajeGuardado = 'Estos campos no pueden ser solo números: ' + invalidos.map(function (c) { return c.label; }).join('; ');
+        this.mensajeGuardadoEsError = true;
+        return Promise.resolve(false);
+      }
+      var fechasFuturas = this.camposFechaFuturaInvalidosModulo(moduloId);
+      if (fechasFuturas.length) {
+        this.mensajeGuardado = 'Estas fechas no pueden ser posteriores a hoy: ' + fechasFuturas.map(function (c) { return c.label; }).join('; ');
         this.mensajeGuardadoEsError = true;
         return Promise.resolve(false);
       }
