@@ -100,6 +100,13 @@ type victimCaseV3Service struct {
 	// victim_case_v3_draft.go). nil = comportamiento anterior (escribe directo
 	// en entity_case/barrier_v2).
 	draft *victimCaseV3Draft
+
+	// followUpV2Svc -- RV3-B04: Registro V3 nunca llamaba a GenerateOrRecalculate
+	// al finalizar (a diferencia del flujo viejo, victim_case_form_service.go),
+	// así que el Caso quedaba Terminado sin calendario de seguimientos. nil =
+	// comportamiento anterior (no genera nada, para no romper tests que no la
+	// inyectan).
+	followUpV2Svc FollowUpV2Service
 }
 
 // NewVictimCaseV3Service -- las opciones (WithVictimCaseV3Draft) son variádicas
@@ -121,6 +128,33 @@ func NewVictimCaseV3Service(
 		opt(s)
 	}
 	return s
+}
+
+// WithVictimCaseV3FollowUp (RV3-B04) activa la generación automática del
+// calendario de seguimientos al Finalizar un Caso -- reutiliza el mismo
+// followUpV2Service que ya usa el flujo viejo (victim_case_form_service.go) y
+// que lee/escribe Seguimiento, en vez de inventar una segunda lógica.
+func WithVictimCaseV3FollowUp(svc FollowUpV2Service) VictimCaseV3Option {
+	return func(s *victimCaseV3Service) {
+		s.followUpV2Svc = svc
+	}
+}
+
+// riskLevelV3ToInt traduce el TzResultado descriptivo de V3 ("bajo" |
+// "moderado" | "alto" | "extremo") al 1-4 que espera GenerateCalendarInput
+// (inverso de riskLevelToString, followup_v2_service.go). "" (Tamizaje nunca
+// calculó un nivel) cae en 1 -- el valor por defecto de maxFollowUps.
+func riskLevelV3ToInt(level string) int {
+	switch level {
+	case "extremo":
+		return 4
+	case "alto":
+		return 3
+	case "moderado":
+		return 2
+	default:
+		return 1
+	}
 }
 
 // perfilObligatoriasV3 -- D1/D9: "Registro completo" se evalúa solo contra
@@ -527,6 +561,23 @@ func (s *victimCaseV3Service) Finalize(ctx context.Context, icode string) (*Fina
 	if err := s.repo.UpdateStatusIfCurrent(ctx, icode, "in", "te"); err != nil {
 		return nil, err
 	}
+
+	// RV3-B04: el calendario de seguimientos no existía hasta este fix -- la
+	// pestaña "Seguimientos" quedaba vacía para todo Caso Terminado por V3. No
+	// bloquea Finalize si falla (igual criterio que victim_case_form_service.go):
+	// el Caso ya quedó Terminado, y un calendario faltante se puede regenerar
+	// después vía el propio endpoint de Seguimiento.
+	if s.followUpV2Svc != nil {
+		_, riskLevelCode, _, errTz := s.repo.GetTamizajeResult(ctx, icode)
+		if errTz != nil {
+			log.Printf("[WARN] [victimCaseV3] Finalize: no se pudo leer Tamizaje para calendario de caso %s: %v", icode, errTz)
+		}
+		riskLevel := riskLevelV3ToInt(riskLevelFromCodeV3(riskLevelCode))
+		if _, calErr := s.followUpV2Svc.GenerateOrRecalculate(ctx, icode, GenerateCalendarInput{RiskLevel: riskLevel}); calErr != nil {
+			log.Printf("[WARN] [victimCaseV3] Finalize: error generando calendario de seguimientos para caso %s: %v", icode, calErr)
+		}
+	}
+
 	return result, nil
 }
 

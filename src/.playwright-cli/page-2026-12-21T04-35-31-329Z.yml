@@ -1,0 +1,690 @@
+- generic [active] [ref=f1e1]:
+  - navigation [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - generic [ref=f1e6]: 
+        - text: Hola, Brayan Operador
+      - link " Cerrar sesión" [ref=f1e8] [cursor=pointer]:
+        - /url: "#"
+        - generic [ref=f1e9]: 
+        - text: Cerrar sesión
+    - img "Ministerio de la igualdad" [ref=f1e10]
+  - main [ref=f1e11]:
+    - generic [ref=f1e12]:
+      - generic [ref=f1e13]:
+        - heading "Casos Salvia" [level=2] [ref=f1e14]
+        - generic [ref=f1e15]:
+          - link [ref=f1e16] [cursor=pointer]:
+            - /url: /salvia/casos/nuevo
+            - button "Crear Nuevo caso " [ref=f1e17]:
+              - text: Crear Nuevo caso
+              - generic [ref=f1e18]: 
+          - link [ref=f1e19] [cursor=pointer]:
+            - /url: /salvia/mis-casos
+            - button "Mis Casos " [ref=f1e20]:
+              - text: Mis Casos
+              - generic [ref=f1e21]: 
+      - generic [ref=f1e22]:
+        - heading "Encontrar caso" [level=3] [ref=f1e23]
+        - generic [ref=f1e24]:
+          - generic [ref=f1e25]:
+            - generic [ref=f1e26]: Tipo de documento
+            - combobox "Tipo de documento" [ref=f1e28]:
+              - option [selected]
+              - option "Cédula de Ciudadanía"
+              - option "Carné Diplomático"
+              - option "Cédula de Extranjería"
+              - option "Documento Extranjero o Documento Nacional de Identidad (del país de origen -DNI )"
+              - option "Certificado de Registro Administrativo de Migrantes Venezolanos - RAMV"
+              - option "Certificado de Nacido Vivo en Colombia"
+              - option "NIT"
+              - option "Certificado de Nacido Vivo del país de origen"
+              - option "NIT de otro país"
+              - option "Otro no especificado"
+              - option "Permiso Especial de Permanencia para el Fomento de la Formalización (PEP FF)"
+              - option "Partida de Nacimiento de su país de origen"
+              - option "Permiso Especial de Permanencia (PEP)"
+              - option "Pasaporte"
+              - option "Permiso por Protección Temporal"
+              - option "Registro Civil de Nacimiento"
+              - option "Salvoconducto"
+              - option "Persona sin identificación"
+              - option "Sin información SN"
+              - option "Tarjeta de Extranjería"
+              - option "Tarjeta Identidad"
+              - option "Visa de Refugiado"
+              - option "Visa"
+          - generic [ref=f1e29]:
+            - generic [ref=f1e30]: Número de documento
+            - textbox "Número de documento" [ref=f1e32]:
+              - /placeholder: Escriba el número de documento
+          - generic [ref=f1e33]:
+            - button "Buscar caso" [ref=f1e34] [cursor=pointer]
+            - button "Nueva búsqueda" [ref=f1e35] [cursor=pointer]
+      - separator [ref=f1e36]
+      - list [ref=f1e37]:
+        - listitem [ref=f1e38]:
+          - link " Recontacto" [ref=f1e39] [cursor=pointer]:
+            - /url: "#"
+            - generic [ref=f1e40]: 
+            - text: Recontacto
+        - listitem [ref=f1e41]:
+          - link " Enrutados" [ref=f1e42] [cursor=pointer]:
+            - /url: "#"
+            - generic [ref=f1e43]: 
+            - text: Enrutados
+        - listitem [ref=f1e44]:
+          - link " Enrutados por aprobar" [ref=f1e45] [cursor=pointer]:
+            - /url: "#"
+            - generic [ref=f1e46]: 
+            - text: Enrutados por aprobar
+        - listitem [ref=f1e47]:
+          - link " Vencidos" [ref=f1e48] [cursor=pointer]:
+            - /url: "#"
+            - generic [ref=f1e49]: 
+            - text: Vencidos
+        - listitem [ref=f1e50]:
+          - link " Completados" [ref=f1e51] [cursor=pointer]:
+            - /url: "#"
+            - generic [ref=f1e52]: 
+            - text: Completados
+        - listitem [ref=f1e53]:
+          - link " Con novedades" [ref=f1e54] [cursor=pointer]:
+            - /url: "#"
+            - generic [ref=f1e55]: 
+            - text: Con novedades
+        - listitem [ref=f1e56]:
+          - link " Inválidos" [ref=f1e57] [cursor=pointer]:
+            - /url: "#"
+            - generic [ref=f1e58]: 
+            - text: Inválidos
+        - listitem [ref=f1e59]:
+          - button "" [ref=f1e60] [cursor=pointer]:
+            - generic "Notificaciones" [ref=f1e61]: 
+      - generic [ref=f1e63]:
+        - table [ref=f1e65]:
+          - rowgroup [ref=f1e66]:
+            - row [ref=f1e67]:
+              - columnheader "Fecha Creación" [ref=f1e68]
+              - columnheader "Nombres y Apellidos" [ref=f1e69]
+              - columnheader "Riesgo de feminicidio" [ref=f1e70]
+              - columnheader "Estado" [ref=f1e71]
+              - columnheader "Acciones" [ref=f1e72]
+          - rowgroup [ref=f1e73]:
+            - row [ref=f1e74]:
+              - cell "14/12/2026" [ref=f1e75]
+              - cell "PRUEBA, PRUEBA" [ref=f1e76]
+              - cell [ref=f1e77]
+              - cell "Recontacto" [ref=f1e78]
+              - cell [ref=f1e80]:
+                - generic [ref=f1e81]:
+                  - link " Ver" [ref=f1e82] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a27649-2beb-7bfc-9eb2-ac2c55723ecd/
+                  - link " Crear caso" [ref=f1e83] [cursor=pointer]:
+                    - /url: /salvia/casos/01a27649-2beb-7bfc-9eb2-ac2c55723ecd/nuevo
+            - row [ref=f1e84]:
+              - cell "04/12/2026" [ref=f1e85]
+              - cell "Hernandez, Sofia" [ref=f1e86]
+              - cell [ref=f1e87]
+              - cell "Recontacto" [ref=f1e88]
+              - cell [ref=f1e90]:
+                - generic [ref=f1e91]:
+                  - link " Ver" [ref=f1e92] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a242a8-1200-74af-80ab-76a418ec11f3/
+                  - link " Crear caso" [ref=f1e93] [cursor=pointer]:
+                    - /url: /salvia/casos/01a242a8-1200-74af-80ab-76a418ec11f3/nuevo
+            - row [ref=f1e94]:
+              - cell "03/12/2026" [ref=f1e95]
+              - cell "PRUEBAS APELLIDO, REPORTE PRUEBAS" [ref=f1e96]
+              - cell [ref=f1e97]
+              - cell "Recontacto" [ref=f1e98]
+              - cell [ref=f1e100]:
+                - generic [ref=f1e101]:
+                  - link " Ver" [ref=f1e102] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a23cae-fc2d-7229-8591-a9316b1f1a20/
+                  - link " Crear caso" [ref=f1e103] [cursor=pointer]:
+                    - /url: /salvia/casos/01a23cae-fc2d-7229-8591-a9316b1f1a20/nuevo
+            - row [ref=f1e104]:
+              - cell "05/11/2026" [ref=f1e105]
+              - cell "Sanchez, Marta" [ref=f1e106]
+              - cell [ref=f1e107]
+              - cell "Recontacto" [ref=f1e108]
+              - cell [ref=f1e110]:
+                - generic [ref=f1e111]:
+                  - link " Ver" [ref=f1e112] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a1ad32-6b6d-74a4-b774-17ecddfee228/
+                  - link " Crear caso" [ref=f1e113] [cursor=pointer]:
+                    - /url: /salvia/casos/01a1ad32-6b6d-74a4-b774-17ecddfee228/nuevo
+            - row [ref=f1e114]:
+              - cell "20/10/2026" [ref=f1e115]
+              - cell "De Vila Angulo, Klly Yohana De Ávila Angulo" [ref=f1e116]
+              - cell [ref=f1e117]
+              - cell "Recontacto" [ref=f1e118]
+              - cell [ref=f1e120]:
+                - generic [ref=f1e121]:
+                  - link " Ver" [ref=f1e122] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a15987-3ce2-796a-8711-d57b32bd49d8/
+                  - link " Crear caso" [ref=f1e123] [cursor=pointer]:
+                    - /url: /salvia/casos/01a15987-3ce2-796a-8711-d57b32bd49d8/nuevo
+            - row [ref=f1e124]:
+              - cell "16/10/2026" [ref=f1e125]
+              - cell "González Velasco, Laura Daniela" [ref=f1e126]
+              - cell [ref=f1e127]
+              - cell "Recontacto" [ref=f1e128]
+              - cell [ref=f1e130]:
+                - generic [ref=f1e131]:
+                  - link " Ver" [ref=f1e132] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a14532-ff70-7a7a-96a3-b341d2a5e4d1/
+                  - link " Crear caso" [ref=f1e133] [cursor=pointer]:
+                    - /url: /salvia/casos/01a14532-ff70-7a7a-96a3-b341d2a5e4d1/nuevo
+            - row [ref=f1e134]:
+              - cell "14/10/2026" [ref=f1e135]
+              - cell "Rojas Vélez, Madeleine" [ref=f1e136]
+              - cell [ref=f1e137]
+              - cell "Recontacto" [ref=f1e138]
+              - cell [ref=f1e140]:
+                - generic [ref=f1e141]:
+                  - link " Ver" [ref=f1e142] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a13c06-0cb5-7661-84a9-e815089334e2/
+                  - link " Crear caso" [ref=f1e143] [cursor=pointer]:
+                    - /url: /salvia/casos/01a13c06-0cb5-7661-84a9-e815089334e2/nuevo
+            - row [ref=f1e144]:
+              - cell "07/10/2026" [ref=f1e145]
+              - cell "Martinez Perez, nombre de la madre Marcela" [ref=f1e146]
+              - cell [ref=f1e147]
+              - cell "Recontacto" [ref=f1e148]
+              - cell [ref=f1e150]:
+                - generic [ref=f1e151]:
+                  - link " Ver" [ref=f1e152] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a11814-4a38-7581-8572-6655b9f7fa19/
+                  - link " Crear caso" [ref=f1e153] [cursor=pointer]:
+                    - /url: /salvia/casos/01a11814-4a38-7581-8572-6655b9f7fa19/nuevo
+            - row [ref=f1e154]:
+              - cell "30/09/2026" [ref=f1e155]
+              - cell "Hernandez, Lucia" [ref=f1e156]
+              - cell [ref=f1e157]
+              - cell "Recontacto" [ref=f1e158]
+              - cell [ref=f1e160]:
+                - generic [ref=f1e161]:
+                  - link " Ver" [ref=f1e162] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0f313-4e85-7228-b9df-343a72f3943c/
+                  - link " Crear caso" [ref=f1e163] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0f313-4e85-7228-b9df-343a72f3943c/nuevo
+            - row [ref=f1e164]:
+              - cell "29/09/2026" [ref=f1e165]
+              - cell "Suarez, Andrea Culea" [ref=f1e166]
+              - cell [ref=f1e167]
+              - cell "Recontacto" [ref=f1e168]
+              - cell [ref=f1e170]:
+                - generic [ref=f1e171]:
+                  - link " Ver" [ref=f1e172] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0edda-9555-7217-a0ba-1c3d9dd1b48f/
+                  - link " Crear caso" [ref=f1e173] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0edda-9555-7217-a0ba-1c3d9dd1b48f/nuevo
+            - row [ref=f1e174]:
+              - cell "27/09/2026" [ref=f1e175]
+              - cell "Test, Regresion" [ref=f1e176]
+              - cell [ref=f1e177]
+              - cell "Recontacto" [ref=f1e178]
+              - cell [ref=f1e180]:
+                - generic [ref=f1e181]:
+                  - link " Ver" [ref=f1e182] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0e277-1afe-763d-9ab6-ad153532f195/
+                  - link " Crear caso" [ref=f1e183] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0e277-1afe-763d-9ab6-ad153532f195/nuevo
+            - row [ref=f1e184]:
+              - cell "27/09/2026" [ref=f1e185]
+              - cell "Ruiz, Ana" [ref=f1e186]
+              - cell [ref=f1e187]
+              - cell "Recontacto" [ref=f1e188]
+              - cell [ref=f1e190]:
+                - generic [ref=f1e191]:
+                  - link " Ver" [ref=f1e192] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0e273-a0f5-7e8e-bff4-90120b59fded/
+                  - link " Crear caso" [ref=f1e193] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0e273-a0f5-7e8e-bff4-90120b59fded/nuevo
+            - row [ref=f1e194]:
+              - cell "27/09/2026" [ref=f1e195]
+              - cell "Test \"DROP TABLE\" 😀 ñoño, O'Brien Núñez" [ref=f1e196]
+              - cell [ref=f1e197]
+              - cell "Recontacto" [ref=f1e198]
+              - cell [ref=f1e200]:
+                - generic [ref=f1e201]:
+                  - link " Ver" [ref=f1e202] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0e273-1e3c-7a35-8f0d-26ab99c467b2/
+                  - link " Crear caso" [ref=f1e203] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0e273-1e3c-7a35-8f0d-26ab99c467b2/nuevo
+            - row [ref=f1e204]:
+              - cell "27/09/2026" [ref=f1e205]
+              - cell "," [ref=f1e206]
+              - cell [ref=f1e207]
+              - cell "Recontacto" [ref=f1e208]
+              - cell [ref=f1e210]:
+                - generic [ref=f1e211]:
+                  - link " Ver" [ref=f1e212] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0e271-7c79-7cd5-b28e-b1156dc7bbcd/
+                  - link " Crear caso" [ref=f1e213] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0e271-7c79-7cd5-b28e-b1156dc7bbcd/nuevo
+            - row [ref=f1e214]:
+              - cell "27/09/2026" [ref=f1e215]
+              - cell "Pardo, Daniela" [ref=f1e216]
+              - cell [ref=f1e217]
+              - cell "Recontacto" [ref=f1e218]
+              - cell [ref=f1e220]:
+                - generic [ref=f1e221]:
+                  - link " Ver" [ref=f1e222] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0e26b-9283-7a87-a61d-36c34c011daf/
+                  - link " Crear caso" [ref=f1e223] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0e26b-9283-7a87-a61d-36c34c011daf/nuevo
+            - row [ref=f1e224]:
+              - cell "18/09/2026" [ref=f1e225]
+              - cell "Uuuu, Yuuu" [ref=f1e226]
+              - cell [ref=f1e227]
+              - cell "Recontacto" [ref=f1e228]
+              - cell [ref=f1e230]:
+                - generic [ref=f1e231]:
+                  - link " Ver" [ref=f1e232] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0b60f-4ebf-7128-9382-7b93ea275648/
+                  - link " Crear caso" [ref=f1e233] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0b60f-4ebf-7128-9382-7b93ea275648/nuevo
+            - row [ref=f1e234]:
+              - cell "15/09/2026" [ref=f1e235]
+              - cell "Ruiz, Luisa" [ref=f1e236]
+              - cell [ref=f1e237]
+              - cell "Recontacto" [ref=f1e238]
+              - cell [ref=f1e240]:
+                - generic [ref=f1e241]:
+                  - link " Ver" [ref=f1e242] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0a6e8-77ce-7bd0-b873-bb00f71a20aa/
+                  - link " Crear caso" [ref=f1e243] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0a6e8-77ce-7bd0-b873-bb00f71a20aa/nuevo
+            - row [ref=f1e244]:
+              - cell "15/09/2026" [ref=f1e245]
+              - cell "Ruiz, Sofia" [ref=f1e246]
+              - cell [ref=f1e247]
+              - cell "Recontacto" [ref=f1e248]
+              - cell [ref=f1e250]:
+                - generic [ref=f1e251]:
+                  - link " Ver" [ref=f1e252] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0a6ba-7e67-7b9f-8805-7fc9ddb0cc8f/
+                  - link " Crear caso" [ref=f1e253] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0a6ba-7e67-7b9f-8805-7fc9ddb0cc8f/nuevo
+            - row [ref=f1e254]:
+              - cell "15/09/2026" [ref=f1e255]
+              - cell "Salgado, Luisa" [ref=f1e256]
+              - cell [ref=f1e257]
+              - cell "Recontacto" [ref=f1e258]
+              - cell [ref=f1e260]:
+                - generic [ref=f1e261]:
+                  - link " Ver" [ref=f1e262] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0a6ae-b570-7487-b2d0-fc47350c5964/
+                  - link " Crear caso" [ref=f1e263] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0a6ae-b570-7487-b2d0-fc47350c5964/nuevo
+            - row [ref=f1e264]:
+              - cell "15/09/2026" [ref=f1e265]
+              - cell "Ruiz, Feder" [ref=f1e266]
+              - cell [ref=f1e267]
+              - cell "Recontacto" [ref=f1e268]
+              - cell [ref=f1e270]:
+                - generic [ref=f1e271]:
+                  - link " Ver" [ref=f1e272] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0a6a2-39aa-7aaf-b4e9-2ce4eb9c2bae/
+                  - link " Crear caso" [ref=f1e273] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0a6a2-39aa-7aaf-b4e9-2ce4eb9c2bae/nuevo
+            - row [ref=f1e274]:
+              - cell "15/09/2026" [ref=f1e275]
+              - cell "Trujillo, Juana" [ref=f1e276]
+              - cell [ref=f1e277]
+              - cell "Recontacto" [ref=f1e278]
+              - cell [ref=f1e280]:
+                - generic [ref=f1e281]:
+                  - link " Ver" [ref=f1e282] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/01a0a5ba-958c-7d9a-9fa9-b61941dcb8c5/
+                  - link " Crear caso" [ref=f1e283] [cursor=pointer]:
+                    - /url: /salvia/casos/01a0a5ba-958c-7d9a-9fa9-b61941dcb8c5/nuevo
+            - row [ref=f1e284]:
+              - cell "03/07/2026" [ref=f1e285]
+              - cell "dasdadas, test123" [ref=f1e286]
+              - cell [ref=f1e287]
+              - cell "Recontacto" [ref=f1e288]
+              - cell [ref=f1e290]:
+                - generic [ref=f1e291]:
+                  - link " Ver" [ref=f1e292] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019f2a53-59b1-7ab7-8d98-5e2407fecc88/
+                  - link " Crear caso" [ref=f1e293] [cursor=pointer]:
+                    - /url: /salvia/casos/019f2a53-59b1-7ab7-8d98-5e2407fecc88/nuevo
+            - row [ref=f1e294]:
+              - cell "19/06/2026" [ref=f1e295]
+              - cell "Rojas, Vecina Perez" [ref=f1e296]
+              - cell [ref=f1e297]
+              - cell "Recontacto" [ref=f1e298]
+              - cell [ref=f1e300]:
+                - generic [ref=f1e301]:
+                  - link " Ver" [ref=f1e302] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ee164-a83d-71f4-8d4d-ed620bcacfe9/
+                  - link " Crear caso" [ref=f1e303] [cursor=pointer]:
+                    - /url: /salvia/casos/019ee164-a83d-71f4-8d4d-ed620bcacfe9/nuevo
+            - row [ref=f1e304]:
+              - cell "17/06/2026" [ref=f1e305]
+              - cell "RODRIGUEZ, KAROLINA" [ref=f1e306]
+              - cell [ref=f1e307]
+              - cell "Recontacto" [ref=f1e308]
+              - cell [ref=f1e310]:
+                - generic [ref=f1e311]:
+                  - link " Ver" [ref=f1e312] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ed781-5ba2-79a0-8fb4-9189152d849c/
+                  - link " Crear caso" [ref=f1e313] [cursor=pointer]:
+                    - /url: /salvia/casos/019ed781-5ba2-79a0-8fb4-9189152d849c/nuevo
+            - row [ref=f1e314]:
+              - cell "17/06/2026" [ref=f1e315]
+              - cell "ROJAS, LUISA CASTRO" [ref=f1e316]
+              - cell [ref=f1e317]
+              - cell "Recontacto" [ref=f1e318]
+              - cell [ref=f1e320]:
+                - generic [ref=f1e321]:
+                  - link " Ver" [ref=f1e322] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ed779-1184-7065-a053-f49e9e36fb85/
+                  - link " Crear caso" [ref=f1e323] [cursor=pointer]:
+                    - /url: /salvia/casos/019ed779-1184-7065-a053-f49e9e36fb85/nuevo
+            - row [ref=f1e324]:
+              - cell "10/06/2026" [ref=f1e325]
+              - cell "Beltrán Rivas, Sara Valentina" [ref=f1e326]
+              - cell [ref=f1e327]
+              - cell "Recontacto" [ref=f1e328]
+              - cell [ref=f1e330]:
+                - generic [ref=f1e331]:
+                  - link " Ver" [ref=f1e332] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019eb1f1-b55f-793e-8b76-3de3ad00f3f5/
+                  - link " Crear caso" [ref=f1e333] [cursor=pointer]:
+                    - /url: /salvia/casos/019eb1f1-b55f-793e-8b76-3de3ad00f3f5/nuevo
+            - row [ref=f1e334]:
+              - cell "10/06/2026" [ref=f1e335]
+              - cell "Beltrán Rivas, Sara Valentina" [ref=f1e336]
+              - cell [ref=f1e337]
+              - cell "Recontacto" [ref=f1e338]
+              - cell [ref=f1e340]:
+                - generic [ref=f1e341]:
+                  - link " Ver" [ref=f1e342] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019eb1f1-6780-78c9-ae8c-f5b3a1ba271b/
+                  - link " Crear caso" [ref=f1e343] [cursor=pointer]:
+                    - /url: /salvia/casos/019eb1f1-6780-78c9-ae8c-f5b3a1ba271b/nuevo
+            - row [ref=f1e344]:
+              - cell "09/06/2026" [ref=f1e345]
+              - cell "CAMACHO CALDERON , KAROL ANDREA" [ref=f1e346]
+              - cell [ref=f1e347]
+              - cell "Recontacto" [ref=f1e348]
+              - cell [ref=f1e350]:
+                - generic [ref=f1e351]:
+                  - link " Ver" [ref=f1e352] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019eaf4d-c9a2-72e8-a51a-7962a33c68b3/
+                  - link " Crear caso" [ref=f1e353] [cursor=pointer]:
+                    - /url: /salvia/casos/019eaf4d-c9a2-72e8-a51a-7962a33c68b3/nuevo
+            - row [ref=f1e354]:
+              - cell "09/06/2026" [ref=f1e355]
+              - cell "ALMANZA, CLEINER" [ref=f1e356]
+              - cell [ref=f1e357]
+              - cell "Recontacto" [ref=f1e358]
+              - cell [ref=f1e360]:
+                - generic [ref=f1e361]:
+                  - link " Ver" [ref=f1e362] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019eacf8-7904-7469-8d2f-dcdccb69074b/
+                  - link " Crear caso" [ref=f1e363] [cursor=pointer]:
+                    - /url: /salvia/casos/019eacf8-7904-7469-8d2f-dcdccb69074b/nuevo
+            - row [ref=f1e364]:
+              - cell "09/06/2026" [ref=f1e365]
+              - cell "Ruiz calderón , Angela Damaris" [ref=f1e366]
+              - cell [ref=f1e367]
+              - cell "Recontacto" [ref=f1e368]
+              - cell [ref=f1e370]:
+                - generic [ref=f1e371]:
+                  - link " Ver" [ref=f1e372] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019eac00-a609-71ae-9514-05d6c82c01c7/
+                  - link " Crear caso" [ref=f1e373] [cursor=pointer]:
+                    - /url: /salvia/casos/019eac00-a609-71ae-9514-05d6c82c01c7/nuevo
+            - row [ref=f1e374]:
+              - cell "08/06/2026" [ref=f1e375]
+              - cell "MORENO GARCIA , LAURA MICHELL" [ref=f1e376]
+              - cell [ref=f1e377]
+              - cell "Recontacto" [ref=f1e378]
+              - cell [ref=f1e380]:
+                - generic [ref=f1e381]:
+                  - link " Ver" [ref=f1e382] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ea9d8-77d0-7697-a4e0-e6c62d2c8438/
+                  - link " Crear caso" [ref=f1e383] [cursor=pointer]:
+                    - /url: /salvia/casos/019ea9d8-77d0-7697-a4e0-e6c62d2c8438/nuevo
+            - row [ref=f1e384]:
+              - cell "08/06/2026" [ref=f1e385]
+              - cell "CUELLO, MARIA ALEJANDRA" [ref=f1e386]
+              - cell [ref=f1e387]
+              - cell "Recontacto" [ref=f1e388]
+              - cell [ref=f1e390]:
+                - generic [ref=f1e391]:
+                  - link " Ver" [ref=f1e392] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ea90b-9dfb-7545-8923-a7f5c4b1c2e1/
+                  - link " Crear caso" [ref=f1e393] [cursor=pointer]:
+                    - /url: /salvia/casos/019ea90b-9dfb-7545-8923-a7f5c4b1c2e1/nuevo
+            - row [ref=f1e394]:
+              - cell "08/06/2026" [ref=f1e395]
+              - cell "Ortiz bejarano , karen" [ref=f1e396]
+              - cell [ref=f1e397]
+              - cell "Recontacto" [ref=f1e398]
+              - cell [ref=f1e400]:
+                - generic [ref=f1e401]:
+                  - link " Ver" [ref=f1e402] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ea90b-84be-7ce3-845c-7b99d1374401/
+                  - link " Crear caso" [ref=f1e403] [cursor=pointer]:
+                    - /url: /salvia/casos/019ea90b-84be-7ce3-845c-7b99d1374401/nuevo
+            - row [ref=f1e404]:
+              - cell "08/06/2026" [ref=f1e405]
+              - cell "Cenon Medina , Angy Katherine" [ref=f1e406]
+              - cell [ref=f1e407]
+              - cell "Recontacto" [ref=f1e408]
+              - cell [ref=f1e410]:
+                - generic [ref=f1e411]:
+                  - link " Ver" [ref=f1e412] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ea804-da97-7058-be43-df6034d0835c/
+                  - link " Crear caso" [ref=f1e413] [cursor=pointer]:
+                    - /url: /salvia/casos/019ea804-da97-7058-be43-df6034d0835c/nuevo
+            - row [ref=f1e414]:
+              - cell "07/06/2026" [ref=f1e415]
+              - cell "Castro de Camargo, Flor Maria" [ref=f1e416]
+              - cell [ref=f1e417]
+              - cell "Recontacto" [ref=f1e418]
+              - cell [ref=f1e420]:
+                - generic [ref=f1e421]:
+                  - link " Ver" [ref=f1e422] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ea33a-96b3-701b-9dd4-d87dfc11c3ae/
+                  - link " Crear caso" [ref=f1e423] [cursor=pointer]:
+                    - /url: /salvia/casos/019ea33a-96b3-701b-9dd4-d87dfc11c3ae/nuevo
+            - row [ref=f1e424]:
+              - cell "07/06/2026" [ref=f1e425]
+              - cell "Córdoba Feria , Laura Daniela" [ref=f1e426]
+              - cell [ref=f1e427]
+              - cell "Recontacto" [ref=f1e428]
+              - cell [ref=f1e430]:
+                - generic [ref=f1e431]:
+                  - link " Ver" [ref=f1e432] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019ea2b2-c1bb-7bc2-8e41-03ec15308e41/
+                  - link " Crear caso" [ref=f1e433] [cursor=pointer]:
+                    - /url: /salvia/casos/019ea2b2-c1bb-7bc2-8e41-03ec15308e41/nuevo
+            - row [ref=f1e434]:
+              - cell "06/06/2026" [ref=f1e435]
+              - cell "Sarria Cano, Nicole" [ref=f1e436]
+              - cell [ref=f1e437]
+              - cell "Recontacto" [ref=f1e438]
+              - cell [ref=f1e440]:
+                - generic [ref=f1e441]:
+                  - link " Ver" [ref=f1e442] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e9f3c-d944-7c33-b473-4abce6ad16c3/
+                  - link " Crear caso" [ref=f1e443] [cursor=pointer]:
+                    - /url: /salvia/casos/019e9f3c-d944-7c33-b473-4abce6ad16c3/nuevo
+            - row [ref=f1e444]:
+              - cell "06/06/2026" [ref=f1e445]
+              - cell "YESENIA, YESENIA" [ref=f1e446]
+              - cell [ref=f1e447]
+              - cell "Recontacto" [ref=f1e448]
+              - cell [ref=f1e450]:
+                - generic [ref=f1e451]:
+                  - link " Ver" [ref=f1e452] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e9ef6-83ca-792c-a534-8dcf15bbbd52/
+                  - link " Crear caso" [ref=f1e453] [cursor=pointer]:
+                    - /url: /salvia/casos/019e9ef6-83ca-792c-a534-8dcf15bbbd52/nuevo
+            - row [ref=f1e454]:
+              - cell "06/06/2026" [ref=f1e455]
+              - cell "Jimenez Cortinez, Giovana" [ref=f1e456]
+              - cell [ref=f1e457]
+              - cell "Recontacto" [ref=f1e458]
+              - cell [ref=f1e460]:
+                - generic [ref=f1e461]:
+                  - link " Ver" [ref=f1e462] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e9dbd-095f-77bb-902a-fb1e18edc80c/
+                  - link " Crear caso" [ref=f1e463] [cursor=pointer]:
+                    - /url: /salvia/casos/019e9dbd-095f-77bb-902a-fb1e18edc80c/nuevo
+            - row [ref=f1e464]:
+              - cell "05/06/2026" [ref=f1e465]
+              - cell "gonzalez cordoba , ana del camen" [ref=f1e466]
+              - cell [ref=f1e467]
+              - cell "Recontacto" [ref=f1e468]
+              - cell [ref=f1e470]:
+                - generic [ref=f1e471]:
+                  - link " Ver" [ref=f1e472] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e9884-4079-7c67-bd2f-604ce5164b4b/
+                  - link " Crear caso" [ref=f1e473] [cursor=pointer]:
+                    - /url: /salvia/casos/019e9884-4079-7c67-bd2f-604ce5164b4b/nuevo
+            - row [ref=f1e474]:
+              - cell "04/06/2026" [ref=f1e475]
+              - cell "LOAIZA PRADA, EBELIN TATIANA" [ref=f1e476]
+              - cell [ref=f1e477]
+              - cell "Recontacto" [ref=f1e478]
+              - cell [ref=f1e480]:
+                - generic [ref=f1e481]:
+                  - link " Ver" [ref=f1e482] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e95b0-5d25-75c5-8422-63530ef992e4/
+                  - link " Crear caso" [ref=f1e483] [cursor=pointer]:
+                    - /url: /salvia/casos/019e95b0-5d25-75c5-8422-63530ef992e4/nuevo
+            - row [ref=f1e484]:
+              - cell "04/06/2026" [ref=f1e485]
+              - cell "BLANCO, LINA" [ref=f1e486]
+              - cell [ref=f1e487]
+              - cell "Recontacto" [ref=f1e488]
+              - cell [ref=f1e490]:
+                - generic [ref=f1e491]:
+                  - link " Ver" [ref=f1e492] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e94ca-05a9-7418-ab51-982a0b672956/
+                  - link " Crear caso" [ref=f1e493] [cursor=pointer]:
+                    - /url: /salvia/casos/019e94ca-05a9-7418-ab51-982a0b672956/nuevo
+            - row [ref=f1e494]:
+              - cell "03/06/2026" [ref=f1e495]
+              - cell "\"Alvis\" Posible apellido, Paola" [ref=f1e496]
+              - cell [ref=f1e497]
+              - cell "Recontacto" [ref=f1e498]
+              - cell [ref=f1e500]:
+                - generic [ref=f1e501]:
+                  - link " Ver" [ref=f1e502] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e908d-509a-7a0b-8d68-7523ced485dc/
+                  - link " Crear caso" [ref=f1e503] [cursor=pointer]:
+                    - /url: /salvia/casos/019e908d-509a-7a0b-8d68-7523ced485dc/nuevo
+            - row [ref=f1e504]:
+              - cell "03/06/2026" [ref=f1e505]
+              - cell "BEDOYA, MELANNY DANIELA" [ref=f1e506]
+              - cell [ref=f1e507]
+              - cell "Recontacto" [ref=f1e508]
+              - cell [ref=f1e510]:
+                - generic [ref=f1e511]:
+                  - link " Ver" [ref=f1e512] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e8e92-101f-7379-a96a-9b0455e58d35/
+                  - link " Crear caso" [ref=f1e513] [cursor=pointer]:
+                    - /url: /salvia/casos/019e8e92-101f-7379-a96a-9b0455e58d35/nuevo
+            - row [ref=f1e514]:
+              - cell "01/06/2026" [ref=f1e515]
+              - cell "MARTINEZ, INGRID" [ref=f1e516]
+              - cell [ref=f1e517]
+              - cell "Recontacto" [ref=f1e518]
+              - cell [ref=f1e520]:
+                - generic [ref=f1e521]:
+                  - link " Ver" [ref=f1e522] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e838b-013a-7bd2-9d11-fa29deb7d6ef/
+                  - link " Crear caso" [ref=f1e523] [cursor=pointer]:
+                    - /url: /salvia/casos/019e838b-013a-7bd2-9d11-fa29deb7d6ef/nuevo
+            - row [ref=f1e524]:
+              - cell "31/05/2026" [ref=f1e525]
+              - cell "MUJICA MARTINEZ, ASHLEY NICOLE" [ref=f1e526]
+              - cell [ref=f1e527]
+              - cell "Recontacto" [ref=f1e528]
+              - cell [ref=f1e530]:
+                - generic [ref=f1e531]:
+                  - link " Ver" [ref=f1e532] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e7dfb-9df7-74ce-8663-eacc06526085/
+                  - link " Crear caso" [ref=f1e533] [cursor=pointer]:
+                    - /url: /salvia/casos/019e7dfb-9df7-74ce-8663-eacc06526085/nuevo
+            - row [ref=f1e534]:
+              - cell "30/05/2026" [ref=f1e535]
+              - cell "HENAO FAJARDO , ZULEYMA SURI" [ref=f1e536]
+              - cell [ref=f1e537]
+              - cell "Recontacto" [ref=f1e538]
+              - cell [ref=f1e540]:
+                - generic [ref=f1e541]:
+                  - link " Ver" [ref=f1e542] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e7b53-3505-78ab-b5e1-0bbb64693b81/
+                  - link " Crear caso" [ref=f1e543] [cursor=pointer]:
+                    - /url: /salvia/casos/019e7b53-3505-78ab-b5e1-0bbb64693b81/nuevo
+            - row [ref=f1e544]:
+              - cell "30/05/2026" [ref=f1e545]
+              - cell "Jímenez, Johana Constanza" [ref=f1e546]
+              - cell [ref=f1e547]
+              - cell "Recontacto" [ref=f1e548]
+              - cell [ref=f1e550]:
+                - generic [ref=f1e551]:
+                  - link " Ver" [ref=f1e552] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e7a3e-fc75-70a3-b8dc-0b13798cd8e4/
+                  - link " Crear caso" [ref=f1e553] [cursor=pointer]:
+                    - /url: /salvia/casos/019e7a3e-fc75-70a3-b8dc-0b13798cd8e4/nuevo
+            - row [ref=f1e554]:
+              - cell "30/05/2026" [ref=f1e555]
+              - cell "SUARES GIL , ANGELA MARIANA" [ref=f1e556]
+              - cell [ref=f1e557]
+              - cell "Recontacto" [ref=f1e558]
+              - cell [ref=f1e560]:
+                - generic [ref=f1e561]:
+                  - link " Ver" [ref=f1e562] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e790b-1ec1-7db2-9229-aca4955bc253/
+                  - link " Crear caso" [ref=f1e563] [cursor=pointer]:
+                    - /url: /salvia/casos/019e790b-1ec1-7db2-9229-aca4955bc253/nuevo
+            - row [ref=f1e564]:
+              - cell "30/05/2026" [ref=f1e565]
+              - cell "Garzon Paez, Giset Yulieth" [ref=f1e566]
+              - cell [ref=f1e567]
+              - cell "Recontacto" [ref=f1e568]
+              - cell [ref=f1e570]:
+                - generic [ref=f1e571]:
+                  - link " Ver" [ref=f1e572] [cursor=pointer]:
+                    - /url: /salvia/primer_contacto/019e78e6-179c-74b6-b149-ce5e476cf7fa/
+                  - link " Crear caso" [ref=f1e573] [cursor=pointer]:
+                    - /url: /salvia/casos/019e78e6-179c-74b6-b149-ce5e476cf7fa/nuevo
+        - navigation "Paginación" [ref=f1e574]:
+          - list [ref=f1e575]:
+            - listitem [ref=f1e576]:
+              - link "Anterior":
+                - /url: "#"
+            - listitem [ref=f1e577]:
+              - link "1" [ref=f1e578] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=f1e579]:
+              - link "2" [ref=f1e580] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=f1e581]:
+              - link "3" [ref=f1e582] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=f1e583]:
+              - generic: ...
+            - listitem [ref=f1e584]:
+              - link "23" [ref=f1e585] [cursor=pointer]:
+                - /url: "#"
+            - listitem [ref=f1e586]:
+              - link "Siguiente" [ref=f1e587] [cursor=pointer]:
+                - /url: "#"
+  - text:  
+  - generic [ref=f1e589]:
+    - button "Abrir menú de navegación" [ref=f1e590] [cursor=pointer]:
+      - generic [aria-hidden] [ref=f1e591]: 
+    - text:        
