@@ -492,7 +492,10 @@ func main() {
 			EmergencyMeasureReferralRepo: referralRepo,
 			AgentLightRepo:               agentLightRepo,
 		}),
-		service.WithVictimCaseV3FollowUp(followUpV2Svc))
+		service.WithVictimCaseV3FollowUp(followUpV2Svc),
+		// RV3-B09: WithVictimCaseV3TeamAgent -- sin esto el Caso quedaba con
+		// team/agente por defecto aunque el calendario ya se enrutara bien por riesgo.
+		service.WithVictimCaseV3TeamAgent(victimCaseLightRepo))
 
 	// Gestión de reportes (FigJam l25jrzyf)
 	victimContactsListSvc := service.NewVictimContactsListService(victimContactsListRepo)
