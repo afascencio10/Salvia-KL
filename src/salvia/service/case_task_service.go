@@ -3538,9 +3538,10 @@ func (s *caseTaskService) SaveArticulacionTerritorial(ctx context.Context, userI
 		Color:       models.TimelineColorPurple,
 		Date:        now,
 		EventUserID: userID,
+		ActorName:   s.nombreUsuarioEnlace(ctx, userID),
 		BarrierID:   barrierID,
 		TaskID:      task.ID,
-		Description: fd.Compromiso,
+		Description: descripcionGestionEnlace(fd),
 	}
 	if err := s.timelineRepo.Create(ctx, event); err != nil {
 		log.Printf("[CaseTaskService.SaveArticulacionTerritorial] WARN: timeline: %v", err)
@@ -3635,8 +3636,9 @@ func (s *caseTaskService) saveArticulacionSinBarrera(ctx context.Context, userID
 		Color:       models.TimelineColorPurple,
 		Date:        now,
 		EventUserID: userID,
+		ActorName:   s.nombreUsuarioEnlace(ctx, userID),
 		TaskID:      task.ID,
-		Description: fd.Compromiso,
+		Description: descripcionGestionEnlace(fd),
 	}
 	if err := s.timelineRepo.Create(ctx, event); err != nil {
 		log.Printf("[CaseTaskService.SaveArticulacionTerritorial] WARN: timeline (sin barrera): %v", err)

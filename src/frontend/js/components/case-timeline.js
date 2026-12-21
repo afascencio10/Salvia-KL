@@ -150,6 +150,7 @@
             color: #374151;
             line-height: 1.5;
             word-break: break-word;
+            white-space: pre-line;
         }
         .ct-actor {
             margin-top: 6px;
