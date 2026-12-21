@@ -61,6 +61,8 @@ var RegistroV3App = Vue.createApp({
       creandoRegistro: false,
       // Borrador ya creado que no se pudo abrir: el siguiente clic lo reabre en vez de crear otro.
       borradorSinAbrir: null,
+      // icode del Caso que se está abriendo desde el Cabezote (RV3-B01), o null si ninguno.
+      abriendoCaso: null,
 
       icode: null,
       resumenCaso: null,
@@ -377,7 +379,9 @@ var RegistroV3App = Vue.createApp({
 
     abrirCaso: function (icode) {
       var self = this;
+      if (this.abriendoCaso) return; // RV3-B01: evita doble clic mientras ya se está abriendo un Caso
       this.errorBusqueda = '';
+      this.abriendoCaso = icode;
       fetch('/api/v1/victim-cases-v3/' + icode)
         .then(function (r) { return self.leerRespuesta(r); })
         .then(function (res) {
@@ -429,7 +433,8 @@ var RegistroV3App = Vue.createApp({
         })
         .catch(function () {
           self.errorBusqueda = 'No se pudo abrir el registro: no hay conexión con el servidor. Intenta de nuevo.';
-        });
+        })
+        .finally(function () { self.abriendoCaso = null; });
     },
 
     cargarEnumCatalog: function () {

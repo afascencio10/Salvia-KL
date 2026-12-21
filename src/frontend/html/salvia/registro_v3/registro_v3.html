@@ -70,7 +70,12 @@
           <td>
             <span class="badge" :class="r.registroCompleto ? 'bg-success' : 'bg-secondary'">${r.registroCompleto ? 'Completo' : 'Incompleto'}</span>
           </td>
-          <td><button class="btn btn-sm btn-outline-primary" @click="abrirCaso(r.icode)">Abrir</button></td>
+          <td>
+            <button class="btn btn-sm btn-outline-primary" :disabled="!!abriendoCaso" @click="abrirCaso(r.icode)">
+              <span v-if="abriendoCaso === r.icode" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+              ${ abriendoCaso === r.icode ? 'Abriendo…' : 'Abrir' }
+            </button>
+          </td>
         </tr>
       </tbody>
     </table>
