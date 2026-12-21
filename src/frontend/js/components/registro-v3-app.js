@@ -345,7 +345,11 @@ var RegistroV3App = Vue.createApp({
       var self = this;
       if (this.creandoRegistro) return;
       this.errorBusqueda = '';
-      if (this.borradorSinAbrir) { this.abrirCaso(this.borradorSinAbrir); return; }
+      if (this.borradorSinAbrir) {
+        this.creandoRegistro = true;
+        this.abrirCaso(this.borradorSinAbrir).finally(function () { self.creandoRegistro = false; });
+        return;
+      }
       this.creandoRegistro = true;
       fetch('/api/v1/victim-cases-v3/draft', {
         method: 'POST',
@@ -358,7 +362,10 @@ var RegistroV3App = Vue.createApp({
       })
         .then(function (r) { return self.leerRespuesta(r); })
         .then(function (res) {
-          if (res.ok && res.data.icode) { self.borradorSinAbrir = res.data.icode; self.abrirCaso(res.data.icode); return; }
+          // RV3-B02: se encadena abrirCaso() para que "Creando…" no desaparezca hasta que el
+          // Formulario esté listo (antes el botón se reactivaba al terminar solo el POST /draft,
+          // dejando sin feedback los varios segundos que tarda el GET del Caso recién creado).
+          if (res.ok && res.data.icode) { self.borradorSinAbrir = res.data.icode; return self.abrirCaso(res.data.icode); }
           // REG-11: antes, si el borrador no se creaba, no pasaba nada y la persona no sabía por qué.
           self.errorBusqueda = 'No se pudo crear el registro. Intenta de nuevo; si el problema continúa, avisa a soporte.';
         })
@@ -382,7 +389,7 @@ var RegistroV3App = Vue.createApp({
       if (this.abriendoCaso) return; // RV3-B01: evita doble clic mientras ya se está abriendo un Caso
       this.errorBusqueda = '';
       this.abriendoCaso = icode;
-      fetch('/api/v1/victim-cases-v3/' + icode)
+      return fetch('/api/v1/victim-cases-v3/' + icode)
         .then(function (r) { return self.leerRespuesta(r); })
         .then(function (res) {
           // REG-11: si el Caso no carga, la pantalla avisa en vez de quedarse en el Cabezote sin decir nada.

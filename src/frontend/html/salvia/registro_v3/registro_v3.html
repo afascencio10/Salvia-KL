@@ -82,7 +82,10 @@
     <div v-else-if="buscando">Buscando...</div>
 
     <hr>
-    <button class="btn btn-primary" :disabled="creandoRegistro" @click="crearNuevoRegistro">${ creandoRegistro ? 'Creando…' : '+ Nuevo registro' }</button>
+    <button class="btn btn-primary" :disabled="creandoRegistro" @click="crearNuevoRegistro">
+      <span v-if="creandoRegistro" class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+      ${ creandoRegistro ? 'Creando…' : '+ Nuevo registro' }
+    </button>
   </div>
 
   <!-- ───────────────────────── Formulario ────────────────────────── -->
