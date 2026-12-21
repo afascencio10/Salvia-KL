@@ -384,7 +384,7 @@
 
           <div class="small text-muted mt-2" v-if="nuevaEntidad.EntityBranchID && entidadFaltantes().length">Falta: ${entidadFaltantes().join('; ')}</div>
           <div v-if="errorEntidad" class="text-danger small mt-2">${errorEntidad}</div>
-          <button class="btn btn-secondary mt-2" @click="agregarEntidad" :disabled="!nuevaEntidad.EntityBranchID || entidadFaltantes().length>0">+ Siguiente entidad</button>
+          <button class="btn btn-secondary mt-2" @click="agregarEntidad" :disabled="!nuevaEntidad.EntityBranchID || entidadFaltantes().length>0">+ Agregar esta entidad</button>
         </div>
       </div>
 
@@ -498,7 +498,7 @@
 
         <div class="small text-muted mt-2" v-if="nuevaEntidad.EntityBranchID && entidadFaltantes().length">Falta: ${entidadFaltantes().join('; ')}</div>
         <div v-if="errorEntidad" class="text-danger small mt-2">${errorEntidad}</div>
-        <button class="btn btn-secondary mt-2" @click="agregarEntidad" :disabled="!nuevaEntidad.EntityBranchID || entidadFaltantes().length>0">+ Siguiente entidad</button>
+        <button class="btn btn-secondary mt-2" @click="agregarEntidad" :disabled="!nuevaEntidad.EntityBranchID || entidadFaltantes().length>0">+ Agregar esta entidad</button>
       </div>
 
       <!-- e) -->
