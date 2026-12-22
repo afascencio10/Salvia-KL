@@ -66,15 +66,35 @@ ok('inmediata no pide fecha', !tiene(c, 'primer', 'pc.fecha'), '');
 set(c, 'pc.voluntariedad', 'si'); set(c, 'pc.ajustes', 'no'); set(c, 'poblacion', 'osignh'); set(c, 'pc.ajustesTexto', '');
 ok('primer contacto completo no falta nada', c.missingOf(c.sections[0]).length === 0, JSON.stringify(c.missingOf(c.sections[0]).map((m) => m.path)));
 
-// Atención inmediata: al terminar el primer contacto se abre sola la Primera atención
-for (const [pob, esperada] of [['mujeres', 'primera'], ['osignh', 'identidad']]) {
+// Atención inmediata: las secciones de la Primera atención se suman al mismo formulario
+for (const [pob, esperadas] of [['mujeres', 'primer,primera,segEntidades,idEntidades'], ['osignh', 'primer,identidad,primera,segEntidades,idEntidades']]) {
     const d = nuevo();
     set(d, 'pc.voluntariedad', 'si'); set(d, 'pc.ajustes', 'no'); set(d, 'pc.programar', 'inmediata'); set(d, 'poblacion', pob);
-    ok('inmediata: no menciona que la profesional deba salir', !JSON.stringify(d.sections).includes('sale de este formulario'), '');
+    ok(`inmediata (${pob}): agrega las secciones de la Primera atención`, ids(d) === esperadas, ids(d));
     d.next();
-    ok(`inmediata (${pob}): abre la Primera atención en la sección ${esperada}`,
-        d.ctx.momento === 'primera' && d.currentSectionId === esperada && d.done === false && d.popup === true,
+    ok(`inmediata (${pob}): sigue en el mismo formulario, en la sección siguiente`,
+        d.ctx.momento === 'primer' && d.currentSectionId === esperadas.split(',')[1] && d.done === false && d.popup === false,
         `${d.ctx.momento}/${d.currentSectionId}/done=${d.done}`);
+    // Contesta 'no' a lo obligatorio de una sección, incluido lo que se va abriendo.
+    const rellenar = (id) => {
+        for (let i = 0; i < 5; i++) {
+            const sec = d.sections.find((s) => s.id === id);
+            const porPath = Object.fromEntries(campos(sec).map((f) => [f.path, f]));
+            d.missingOf(sec).forEach((m) => set(d, m.path, porPath[m.path].type === 'multi' ? [porPath[m.path].options[0].v] : 'no'));
+        }
+    };
+    rellenar('idEntidades'); d.goTo('idEntidades'); d.next();
+    ok(`inmediata (${pob}): no termina sin llenar la Primera atención`,
+        d.done === false && d.currentSectionId === esperadas.split(',')[1], `${d.currentSectionId}/done=${d.done}`);
+    set(d, 'pa.consentimiento', 'si');
+    ids(d).split(',').forEach(rellenar);
+    d.goTo('idEntidades'); d.next();
+    ok(`inmediata (${pob}): el formulario completo termina de una sola vez`, d.done === true, `${d.currentSectionId}/done=${d.done}`);
+    set(d, 'pa.consentimiento', 'no');
+    ok(`inmediata (${pob}): sin consentimiento no hay secciones de entidades`,
+        ids(d) === esperadas.replace(',segEntidades,idEntidades', ''), ids(d));
+    set(d, 'pc.programar', 'agenda');
+    ok(`inmediata (${pob}): al volver a agendar quedan solo las del primer contacto`, ids(d) === 'primer', ids(d));
 }
 const e = nuevo();
 set(e, 'pc.voluntariedad', 'si'); set(e, 'pc.ajustes', 'no'); set(e, 'pc.programar', 'agenda');
@@ -198,6 +218,10 @@ c = nuevo(); c.casoId = 'X1';
 c.aplicarCaso(infoCaso, [], [], { psychosocialSupports: [] });
 c.caso && c.avanzarDemo();
 ok('demo: finalizar el primer contacto deja la primera atención', c.proximo === 'Primera atención', c.proximo);
+const f = nuevo(); f.casoId = 'X3';
+f.aplicarCaso(infoCaso, [], [], { psychosocialSupports: [] });
+set(f, 'pc.programar', 'inmediata'); f.avanzarDemo();
+ok('demo: con atención inmediata quedan hechos el primer contacto y la primera atención', f.proximo === 'Seguimiento psicosocial', f.proximo);
 c = nuevo(); c.casoId = 'X1';
 c.aplicarCaso(infoCaso, [], [], { psychosocialSupports: [] });
 ok('demo: al reabrir el caso abre la primera atención', c.ctx.momento === 'primera', c.ctx.momento);

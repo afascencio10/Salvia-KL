@@ -147,7 +147,8 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
         avanzarDemo: function () {
             var p = this.remEstado, m = this.ctx.momento;
             p.yaHizoPrimerContacto = true;
-            if (m !== 'primer') {
+            // Con atención inmediata, el primer contacto ya incluye la Primera atención.
+            if (m !== 'primer' || this.a.pc.programar === 'inmediata') {
                 p.yaHizoPrimeraAtencion = true;
                 p.sessionCount = (p.sessionCount || 0) + 1;
             }
@@ -177,31 +178,24 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
             }
             return out;
         },
-        // Atención inmediata: el formulario de la Primera atención se abre solo.
         next: function () {
             var antes = this.done;
             PSICO_BASE.methods.next.call(this);
             if (this.done && !antes && this.caso) this.avanzarDemo();
-            if (this.done && this.ctx.momento === 'primer' && this.a.pc.programar === 'inmediata') {
-                this.done = false;
-                this.passed = {};
-                this.ctx.momento = 'primera';
-                this.currentSectionId = this.esOsignh() ? 'identidad' : 'primera';
-                this.popupText = 'Atención inmediata: se abrió la Primera atención.';
-                this.popup = true;
-            }
         },
         // Entidades y barreras: las secciones de V.4 tal cual, sin preguntas propias.
         buildSections: function () {
             var m = this.ctx.momento;
+            // Atención inmediata: la Primera atención sigue en este mismo formulario.
+            var primera = m === 'primera' || (m === 'primer' && this.a.pc.programar === 'inmediata');
             var s = [];
             if (m === 'primer') s.push(this.sectionPrimerContacto());
-            if (m === 'primera') {
+            if (primera) {
                 if (this.esOsignh()) s.push(this.sectionIdentidad());
                 s.push(this.sectionPrimeraAtencion());
             }
             if (m === 'seguimiento' || m === 'cierre') s.push(this.sectionSeguimiento());
-            if (m !== 'primer' && !(m === 'primera' && this.a.pa.consentimiento === 'no')) {
+            if (m === 'seguimiento' || m === 'cierre' || (primera && this.a.pa.consentimiento !== 'no')) {
                 if (this.ctx.hasEntidades) s.push(this.sectionSegEntidades());
                 s.push(this.sectionIdent());
             }
@@ -229,7 +223,7 @@ var PrototipoPsicosocialApp = Object.assign({}, PSICO_BASE, {
                 b.push(this.field('pc.hora', 'time', 'Hora de la atención', { required: true, pairDate: 'pc.fecha' }));
             }
             if (this.a.pc.programar === 'inmediata') {
-                b.push(this.info('pc-inm', 'Con atención inmediata, al guardar se abre sola la Primera atención.'));
+                b.push(this.info('pc-inm', 'Con atención inmediata, las secciones de la Primera atención se agregan a este mismo formulario.'));
             }
             b.push(this.info('pc-form', 'El formulario (A — Mujeres o B — Personas OSIGNH) se abre solo, según los datos del registro del caso.'));
             return { id: 'primer', title: 'Primer contacto', desc: 'Voluntariedad, ajustes y programación', blocks: b };
